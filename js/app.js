@@ -389,7 +389,11 @@ if(ms){
 //      element wins "now playing" over Web Audio (bestEligibleSessionForRemoteControls). So while a session plays, a
 //      hidden <audio> loops two seconds of silence (it must be longer than 0.95 s and not muted to be eligible). With it,
 //      Play and Pause reach the handlers above too. It pauses with a hold and lets go of its source at a stop, so the
-//      car can't start anything after a stop and the page's audio session can still switch off (the CarPlay rate fix). ----
+//      car can't start anything after a stop and the page's audio session can still switch off (the CarPlay rate fix).
+//      Its two seconds must not show as the session's length (David saw "0:00 … −0:02" on the lock screen), so while it
+//      plays the position state says the length is endless: WebKit's MediaSession::updateNowPlayingInfo puts the position
+//      state's duration over the element's, and MediaSessionManagerCocoa leaves a duration that isn't finite out of
+//      Now Playing, so the lock screen and the car show no time bar or countdown. ----
 let quiet = null, quietUrl = '';
 function silence(){                                    // a 2 s, 8 kHz, 16-bit mono WAV of zeros
   const sr = 8000, n = sr * 2, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
@@ -402,11 +406,17 @@ function quietOn(){                                    // (first from a tap: sta
   if(!ms) return;
   if(!quiet){ quiet = new Audio(); quiet.loop = true; quiet.setAttribute('playsinline', ''); }
   if(!quiet.getAttribute('src')){ quietUrl = quietUrl || silence(); quiet.src = quietUrl; }
+  endless();
   if(!quiet.paused) return;
   const p = quiet.play(); if(p) p.then(() => emit('remote', 'silent player on (the car’s ⏭ ⏮ can reach the app)'), e => emit('remote', `silent player refused: ${e.name}`));
 }
 const quietPause = () => { if(quiet && !quiet.paused) quiet.pause(); };
-function quietOff(){ if(!quiet || !quiet.getAttribute('src')) return; quiet.pause(); quiet.removeAttribute('src'); quiet.load(); emit('remote', 'silent player off'); }
+function quietOff(){
+  try{ ms && ms.setPositionState && ms.setPositionState(); }catch(e){}   // nothing playing: no position at all
+  if(!quiet || !quiet.getAttribute('src')) return; quiet.pause(); quiet.removeAttribute('src'); quiet.load(); emit('remote', 'silent player off');
+}
+// no end: a duration of Infinity is the spec's "live" (WebKit and Chrome accept it); browsers without it keep the old bar
+function endless(){ try{ ms && ms.setPositionState && ms.setPositionState({ duration: Infinity, playbackRate: 1, position: 0 }); }catch(e){} }
 
 const UP = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const keySel = () => ({ groove:'key', breathe:'bkey', tune:'tkey' })[S.mode];
