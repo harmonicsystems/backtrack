@@ -7,12 +7,12 @@ import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
 import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, walk, machineChange } from './groove.js';
 import { loadKit, kitOf } from './machine.js';
-import { $, reduced, render, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, recUI, takesCount, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg } from './ui.js';
-import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow } from './tune.js';
+import { $, reduced, render, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg } from './ui.js';
+import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow, initMicPicker, refreshMics } from './tune.js';
 import { createTracker } from './pitch.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
-import * as rec from './rec.js';
-import { initTakes, refreshTakes, refreshHistory, stopPlayback, takePlaying, initMicPicker, refreshMics } from './takes.js';
+import { openMic, releaseMic, micSource, micActive, micGranted, setMicHooks } from './mic.js';
+import { logSession, listSessions } from './history.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged } from './viewer.js';
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
@@ -24,9 +24,8 @@ if(LAB) import('./lab.js').then(m => { lab = m; m.initLab({ running: () => runni
 // close the context now instead of after the fades; the next start (a later tap, once WebKit's audio session is off
 // and its stored rate refreshed) builds a fresh one. A new context in the same tap would read the stale rate.
 if(XRAY) import('./xray.js').then(m => m.initXray({ running: () => running, held: () => held, runMode: () => runMode, close: () => {
-  if(rec.micActive()) return 'The mic is open: stop Tune or the take first.';
+  if(micActive()) return 'The mic is open: stop Tune first.';
   if(running) stop();
-  stopPlayback();
   return closeCtx('asked') ? '' : 'Nothing to close: the audio is already closed.';
 } })).catch(e => console.error(e));
 
@@ -122,8 +121,8 @@ function sleep(){ if(lock){ lock.release().catch(() => {}); lock = null; } }
 // keepWash: settings changed mid-session restart the groove but let the drone keep flowing.
 // explained: called from the mic explainer's own button, so it mustn't show the explainer again.
 async function start(keepWash, explained){
-  if(S.mode === 'tune' && !tuneCap && !explained && !rec.micGranted()){ micSheet(true); return; }   // first time: say what Tune does with the mic
-  unlock(); stopPlayback();                            // a take playing in the Takes sheet gives way to the groove
+  if(S.mode === 'tune' && !tuneCap && !explained && !micGranted()){ micSheet(); return; }   // first time: say what Tune does with the mic
+  unlock();
   settle(bus.session.gain, 1, .03);                    // back from a session length's fade-out
   clearTimeout(tempoTimer); tapReset();                // a tap or nudge still pending would only restart what is starting now
   const sid = ++session; held = false; pendingRestart = false;
@@ -147,7 +146,6 @@ async function start(keepWash, explained){
   tick();
 }
 function stop(keepWash){
-  if(recState === 'recording') recStop();
   const wasRunning = running;
   if(held) pausedMs += performance.now() - heldAt;
   if(keepWash && running && ctx){                      // a settings restart: the bars or cycles done so far still count
@@ -174,7 +172,6 @@ function restart(){ if(!running) return; if(held){ pendingRestart = true; return
 function hold(){
   if(runMode === 'tune'){ stop(); return; }            // Tune closes the mic when paused from outside (a call, the lock screen)
   held = true; heldAt = performance.now(); cancelAnimationFrame(raf); sleep(); quietPause(); if(ms) ms.playbackState = 'paused'; face.held(true); logIt();
-  if(recState === 'recording') recStop();              // a paused background app can be ended by iOS: save the take now
 }
 function unhold(){
   held = false; face.held(false); pausedMs += performance.now() - heldAt;
@@ -189,7 +186,7 @@ function resumeHeld(){ unlock(); if(ctx.state === 'running') unhold(); }   // ot
 const walking = () => { const R = walk(); return !!R && R.to !== R.from; };   // the session's key walk (a routine)
 const moving = () => (S.mode === 'groove' || S.mode === 'tune') && (progCode() !== 'off' || walking());
 const movesIn = () => runMode === 'groove' || runMode === 'tune';
-setHooks({ running: () => running, held: () => held, busy: () => rec.micActive() || takePlaying(), hold, unhold,
+setHooks({ running: () => running, held: () => held, busy: () => micActive(), hold, unhold,
   drone: () => { if(!(running && movesIn() && moving() && clock.live && clock.tl)) return null; const b = clock.tl.at(ctx.currentTime - clock.t0).bar; return { ...droneAt(b, S, walk()), minor: progMinor(b) }; },
   voicing: () => running && movesIn() && moving() && clock.live && clock.tl ? synthVoicing(clock.tl.at(ctx.currentTime - clock.t0).bar, S, walk(), tuning()) : null });
 // Every recording a progression (or a key walk) will use, fetched ahead (~400 KB each; decoding waits for the bar it's needed in).
@@ -256,17 +253,17 @@ async function tuneStart(sid){
   tuneReset(); tracker.reset();
   if(!tuneCap){
     let cap;
-    try{ cap = await rec.openMic({ capture:false }); }   // getUserMedia starts inside the tap, before this await
+    try{ cap = await openMic(); }   // getUserMedia starts inside the tap, before this await
     catch(e){
       if(sid !== session) return;
       stop(); toast(e && e.name === 'NotAllowedError' ? 'Tune needs the microphone to show your pitch. You can turn it on in Settings.' : 'Couldn’t open the microphone.');
       return;
     }
-    if(sid !== session || !running){ rec.releaseMic(cap); return; }
+    if(sid !== session || !running){ releaseMic(cap); return; }
     tuneCap = cap;
     const lp = ctx.createBiquadFilter(), an = ctx.createAnalyser(), sink = ctx.createGain();
     lp.type = 'lowpass'; lp.frequency.value = 4000; lp.Q.value = .707; an.fftSize = 2048; sink.gain.value = 0;   // the analyser must reach the destination to run; silently
-    rec.micSource(cap).connect(lp).connect(an).connect(sink).connect(ctx.destination);
+    micSource(cap).connect(lp).connect(an).connect(sink).connect(ctx.destination);
     tuneGraph = { lp, an, sink, buf: new Float32Array(an.fftSize) };
     refreshMics();                                     // the browser names the inputs once the mic is on
   }
@@ -277,19 +274,19 @@ async function tuneStart(sid){
   else if(progCode() === 'ld' && washWanted()) grooveStart(() => sid === session && running, { ...TUNE_DRUMS, sound:'click', meter:'4', group:'', bpm: 240 / +S.tlsec });
 }
 function tuneStop(){
-  if(tuneGraph){ try{ rec.micSource(tuneCap).disconnect(tuneGraph.lp); tuneGraph.lp.disconnect(); tuneGraph.an.disconnect(); tuneGraph.sink.disconnect(); }catch(e){} tuneGraph = null; }
-  if(tuneCap){ rec.releaseMic(tuneCap); tuneCap = null; }
+  if(tuneGraph){ try{ micSource(tuneCap).disconnect(tuneGraph.lp); tuneGraph.lp.disconnect(); tuneGraph.an.disconnect(); tuneGraph.sink.disconnect(); }catch(e){} tuneGraph = null; }
+  if(tuneCap){ releaseMic(tuneCap); tuneCap = null; }
 }
-rec.setMicHooks({
-  ended: () => { if(recState === 'recording') recStop(); if(running && runMode === 'tune'){ stop(); toast('The microphone turned off, so Tune stopped.'); } },
+setMicHooks({
+  ended: () => { if(running && runMode === 'tune'){ stop(); toast('The microphone turned off, so Tune stopped.'); } },
   input: () => { refreshMics(); if(running && runMode === 'tune') relearn(); },
 });
 
 // ---- a session length. Minutes count wall time minus held time (the history's formula, so a settings restart doesn't
 //      reset them); loops and cycles count bars and cycles across restarts. The end is always musical: the next bar
 //      line, or the end of the breath cycle in progress, with bus.session fading out over the last bar (at most 1.5 s)
-//      on the audio clock, so silence lands on the line whatever the timers do. A take in progress ends before the fade. ----
-let endT = 0, endFade = 0, endTimer = 0, doneBefore = 0, lastTakeToast = -1e9, untilCache = null;
+//      on the audio clock, so silence lands on the line whatever the timers do. ----
+let endT = 0, endFade = 0, endTimer = 0, doneBefore = 0, untilCache = null;
 // '@19:30' ends at that time of day (today, or tomorrow once it has passed), fixed when the session starts.
 const untilFor = len => { if(!untilCache || untilCache.len !== len) untilCache = { len, ms: untilMs(len) }; return untilCache.ms; };
 const lenSpec = () => { const v = S.len; if(!v || v === '0') return null; return v[0] === 'l' ? { loops:+v.slice(1) } : v[0] === 'c' ? { cycles:+v.slice(1) } : v[0] === '@' ? { until: untilFor(v) } : { min:+v }; };
@@ -331,12 +328,11 @@ function checkEnd(){
       endT = bclock.t0 + k * cyc; bclock.endT = endT; armEnd(f);
     }
   }
-  if(recState === 'recording' && now >= endFade) recStop();
   if(now >= endT){
     const n = spec.min || spec.loops || spec.cycles, unit = spec.min ? 'min' : spec.loops ? 'loop' : 'cycle', at = spec.until ? lenLabel(S.len).replace('until ', '') : '';
     if(runMode === 'groove' && pgPart != null && programming().parts[pgPart].noise){ toNoise(); return; }   // Programming: Before sleep goes on as the Noise
     stop();
-    if(performance.now() - lastTakeToast > 4000) toast(at ? `Session done · ${at}` : `Session done · ${n} ${unit}${unit !== 'min' && n !== 1 ? 's' : ''}`);   // a take's toast keeps its Listen
+    toast(at ? `Session done · ${at}` : `Session done · ${n} ${unit}${unit !== 'min' && n !== 1 ? 's' : ''}`);
   }
 }
 function sessionLeft(){
@@ -358,13 +354,13 @@ const grooveLogName = () => `${S.bpm} bpm ${describe().long}`;
 function logIt(){
   const sec = Math.round(((held ? heldAt : performance.now()) - logStart - pausedMs) / 1000);
   if(sec < 20) return;
-  rec.logSession({ id:logId, mode:runMode, name:logName, preset:logSetup.preset, home:logSetup.name, icon:logSetup.icon, start: Date.now() - sec * 1000, seconds: sec }).then(refreshHistory, () => {});
+  logSession({ id:logId, mode:runMode, name:logName, preset:logSetup.preset, home:logSetup.name, icon:logSetup.icon, start: Date.now() - sec * 1000, seconds: sec }).catch(() => {});
 }
 addEventListener('pagehide', () => { if(running) logIt(); });
 
 // ---- startup ----
 restore(); adoptChords(); initControls(); initSheet(); initNight(); initShortcutCard(); update();
-initAudioFile(() => recState !== 'idle' || rec.micBusy());   // Save as audio waits while a take records or Measure listens
+initAudioFile();
 if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {}); prefetchDrones();
 
 // ---- the transport controls ----
@@ -391,7 +387,7 @@ function toNoise(){
   toast(`${partName(pgPart)} done · ${noiseName()}`);
 }
 go.addEventListener('click', toggle);
-beats.addEventListener('click', e => { if(e.target.closest('.labbar, .brec, .vpick')) return; if(held) resumeHeld(); else if(running) stop(); });
+beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick')) return; if(held) resumeHeld(); else if(running) stop(); });
 addEventListener('keydown', e => {
   if(sheetOpen() || e.metaKey || e.ctrlKey || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
   if(e.code === 'Space'){ e.preventDefault(); toggle(); }
@@ -507,98 +503,41 @@ function quickShow(){
 $('qkeydn').addEventListener('click', () => stepKey(-1)); $('qkeyup').addEventListener('click', () => stepKey(1));
 $('qbpmdn').addEventListener('click', () => quickTempo(-1)); $('qbpmup').addEventListener('click', () => quickTempo(1));
 
-// ---- Recording: ● opens the mic (only while recording) and captures on the audio clock; ■ saves the take.
-//      From stopped it starts the groove too, count-in included; mid-session the take begins at the next bar line. ----
-let recState = 'idle', recTimer = 0, recSnap = null, recFromStopped = false, recCap = null;
-async function recStart(){
-  if(recState !== 'idle' || held || S.mode === 'noise') return;   // (Noise has no Rec)
-  if(rec.micBusy()){ toast('Measuring sync… one moment.'); return; }
-  unlock(); stopPlayback();                            // inside the tap, before any await (iOS)
-  clearTimeout(tempoTimer); tapReset();                // a pending tap would end this take with a restart
-  const wasRunning = running, sid = session;
-  recState = 'opening'; recUI('opening');
-  let cap;
-  try{ cap = await rec.openMic(); }
-  catch(e){
-    recState = 'idle'; recUI('idle');
-    toast(e && e.name === 'NotAllowedError' ? 'Microphone access is off for BackTrack. You can turn it on in Settings.' : 'Couldn’t open the microphone.');
-    return;
-  }
-  // stopped (or restarted) while the mic was opening: close it again and start nothing
-  if(wasRunning && (!running || session !== sid)){ await rec.endCapture(cap); recState = 'idle'; recUI('idle'); return; }
-  recCap = cap; recSnap = rec.snapshot(); recFromStopped = !running;
-  rec.beginCapture(cap, () => { recStop(); toast('Takes stop at 10 minutes. This one is saved.'); });
-  recState = 'recording'; recUI('recording', 0);
-  recTimer = setInterval(() => recUI('recording', rec.capturedSec(cap)), 250);
-  if(!running) start();
-}
-async function recStop(){
-  if(recState !== 'recording') return;
-  // the session's clock, taken now: stop() calls this before the groove goes away
-  const sess = runMode === 'breathe' ? { mode:'breathe', live: bclock.live, t0: bclock.t0 }
-    : { mode:runMode, live: clock.live, t0: clock.t0, tl: clock.tl, countin: runMode === 'groove' && clock.countBars > 0 };   // (rec.js keeps it only when the take begins at bar 0)
-  recState = 'saving'; clearInterval(recTimer); recUI('saving');
-  const cap = recCap; recCap = null;
-  let r = null;
-  try{ r = await rec.finishTake(cap, sess, recSnap); }catch(e){}
-  recState = 'idle'; recUI('idle');
-  if(r && r.unsaved){
-    // storage failed: the audio still exists in memory, so offer it straight away (the mic file needs no render)
-    const file = rec.micWav(r.take, r.pcm, `BackTrack ${r.take.name.replace('♭', 'b')} (unsaved).wav`);
-    toast('Couldn’t save the take on this phone.', { action:'Share it', ms:15000, onAction: () => rec.shareFile(file).catch(() => {}) });
-  } else if(r){
-    const m = Math.floor(r.take.seconds / 60), sec = String(Math.floor(r.take.seconds % 60)).padStart(2, '0');
-    lastTakeToast = performance.now();
-    toast(`Take saved · ${m}:${sec}`, { action:'Listen', onAction: () => openSheet('takes') });
-    refreshTakes();
-  }
-}
-function recToggle(){
-  if(recState === 'recording') recStop();
-  else if(recState === 'idle' && !held){ if(rec.micGranted()) recStart(); else micSheet(false); }
-}
-$('recbtn').addEventListener('click', recToggle);
-$('brec').addEventListener('click', recToggle);
-$('micallow').addEventListener('click', () => { closeSheet(); if($('panel-mic').dataset.for === 'tune') start(false, true); else recStart(); });
-initTakes({ running: () => running, recording: () => recState !== 'idle', stopSession: () => stop(), count: takesCount });
-refreshTakes();
-$('takesbtn').addEventListener('click', () => { refreshTakes(); openSheet('takes'); });
+$('micallow').addEventListener('click', () => { closeSheet(); start(false, true); });
 
 // ---- Setup ----
 $('setupbtn').addEventListener('click', () => openSheet());
 $('guidebtn').addEventListener('click', () => openSheet());
-// A take has exactly one setup: anything that changes the groove itself ends the take first (volumes don't).
-const endTake = () => { if(recState === 'recording') recStop(); };
 
 // Tempo: the labels follow the drag; the groove (and its download) waits until you let go.
 const tempo = $('tempo');
-const pickTempo = () => { if(running && clock.live && clock.tl && clock.tl.setup.bpm === S.bpm) return; endTake(); conform(); update(); if(!isClick()) fetchFile('drums-' + S.bpm).catch(() => {}); restart(); };   // (conform: a destination equal to the new tempo is no move)
+const pickTempo = () => { if(running && clock.live && clock.tl && clock.tl.setup.bpm === S.bpm) return; conform(); update(); if(!isClick()) fetchFile('drums-' + S.bpm).catch(() => {}); restart(); };   // (conform: a destination equal to the new tempo is no move)
 tempo.addEventListener('input', () => { S.bpm = TEMPOS[+tempo.value]; update(); });
 tempo.addEventListener('change', pickTempo);
 $('ticks').addEventListener('click', e => { const t = e.target.closest('[data-bpm]'); if(!t) return; S.bpm = +t.dataset.bpm; update(); pickTempo(); });
 
-const bind = (id, ev, after, ends) => $(id).addEventListener(ev, () => { if(ends) endTake(); S[id] = $(id).value; update(); if(after) after(); });
-bind('bars', 'change', restart, true);
-bind('countin', 'change', restart, true);
-bind('fine', 'input'); $('fine').addEventListener('change', () => { endTake(); restart(); });
+const bind = (id, ev, after) => $(id).addEventListener(ev, () => { S[id] = $(id).value; update(); if(after) after(); });
+bind('bars', 'change', restart);
+bind('countin', 'change', restart);
+bind('fine', 'input'); $('fine').addEventListener('change', () => { restart(); });
 bind('dvol', 'input', () => { if(ctx) fadeTo(bus.drums.gain, +S.dvol, .05); });
 // where the session arrives (Tempo ramp ▸ Over the session): a tempo, a key, or both; a change restarts the move
-for(const id of ['tobpm', 'tokey']) $(id).addEventListener('change', () => { endTake(); S[id] = $(id).value; conform(); update(); prefetchDrones(); prefetchLoops(); restart(); });
-// Setup ▸ Groove ▸ Effects: heard at once, nothing restarts (and, like the volumes, they don't end a take)
+for(const id of ['tobpm', 'tokey']) $(id).addEventListener('change', () => { S[id] = $(id).value; conform(); update(); prefetchDrones(); prefetchLoops(); restart(); });
+// Setup ▸ Groove ▸ Effects: heard at once, nothing restarts
 for(const k of ['fxc', 'fxr', 'fxd']) $(k).addEventListener('click', e => { const b = e.target.closest(`[data-${k}]`); if(!b) return; S[k] = b.dataset[k]; update(); });
 // a level moved while its effect is off turns it on (a Room reverb, a dotted-8th delay)
 $('fxrl').addEventListener('input', () => { S.fxrl = $('fxrl').value; if(S.fxr === '0' && +S.fxrl > 0) S.fxr = 'room'; update(); });
 $('fxdl').addEventListener('input', () => { S.fxdl = $('fxdl').value; if(S.fxd === '0' && +S.fxdl > 0) S.fxd = '8d'; update(); });
 bind('wvol', 'input', () => { if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
-bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); } } }, true);   // (a key walk starts over from the new key)
+bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); } } });   // (a key walk starts over from the new key)
 // The Drone menu (Wash · Synth · Off): a new source crossfades in over 1.5 s, the moves already scheduled follow it.
 $('wash').addEventListener('change', () => {
-  endTake(); const v = $('wash').value, was = S.wash; S.wash = v === 'off' ? 'off' : 'on'; if(v !== 'off') S.dsrc = v; update(); prefetchDrones();
+  const v = $('wash').value, was = S.wash; S.wash = v === 'off' ? 'off' : 'on'; if(v !== 'off') S.dsrc = v; update(); prefetchDrones();
   if(running){ if(S.wash === 'on'){ washStop(1.5); washStart(was === 'off' ? 3 : 1.5); droneRefresh(); } else washStop(2); }
 });
 // a progression change starts the groove over, so the moves begin from home on bar 1
 for(const id of ['prog', 'pbars', 'lscale', 'lspan']) $(id).addEventListener('change', () => {
-  endTake(); const was = S.prog, named = was === 'x' && !!S.pname, v = $(id).value;
+  const was = S.prog, named = was === 'x' && !!S.pname, v = $(id).value;
   if(id !== 'prog') S[id] = v;
   else if(v[0] === '~'){                                             // one of yours: its chords, its name, its bars a chord
     const k = keptFind(v.slice(1)); if(k){ S.prog = 'x'; S.pcust = k.c; S.pname = k.n; S.pbars = k.b; }
@@ -614,7 +553,7 @@ for(const id of ['prog', 'pbars', 'lscale', 'lspan']) $(id).addEventListener('ch
 // the new progression has for the bar under way and its moves are issued again; the groove itself keeps going.
 // A named one is kept as it changes (state.js keepChords): the list always has its latest chords and bars a chord.
 setChordHooks({ edit(pcust){
-  endTake(); S.pcust = pcust; conform(); keepChords(); chordBar = null; update(); prefetchDrones();
+  S.pcust = pcust; conform(); keepChords(); chordBar = null; update(); prefetchDrones();
   if(running && runMode === 'groove' && washWanted()){ washStop(.8); washStart(.8); droneRefresh(); }
 },
 // The Name field: a name keeps the progression on this phone (Moves ▸ Yours); a new name renames it; no name stops
@@ -648,11 +587,11 @@ function ladderCheck(){
 }
 // Tune's ladder: on or off, its scale and span (the same fields as Groove's), and how long a step lasts
 for(const [id, f] of [['tlad','tlad'], ['tlscale','lscale'], ['tlspan','lspan'], ['tlsec','tlsec'], ['tlbars','tlbars']]) $(id).addEventListener('change', () => {
-  endTake(); S[f] = $(id).value; conform(); ladderCheck(); update(); prefetchDrones(); restart(); });
-bind('drop', 'change', () => { if(running) rescheduleFromNextBar(); }, true);
+  S[f] = $(id).value; conform(); ladderCheck(); update(); prefetchDrones(); restart(); });
+bind('drop', 'change', () => { if(running) rescheduleFromNextBar(); });
 
 // ---- Sound, free tempo, meter, the click pattern, the ramp, the session length ----
-// (the name follows too: a pattern or grouping change renames the groove without a restart, and History takes the last name)
+// (the name follows too: a pattern or grouping change renames the groove without a restart, and the history takes the last name)
 const resched = () => { if(running){ rescheduleFromNextBar(); if(runMode === 'groove') logName = grooveLogName(); } };
 // Machine is a drum machine's beat on the click's free tempo: S.sound 'click' with S.beat set (the last one comes back).
 let prevBeat = 'rock';
@@ -660,7 +599,7 @@ const soundNow = () => S.sound === 'click' && S.beat ? 'machine' : S.sound;
 $('soundsw').addEventListener('click', e => {
   const b = e.target.closest('[data-sound]'); if(!b || b.dataset.sound === soundNow()) return;
   const want = b.dataset.sound;
-  endTake(); if(S.beat) prevBeat = S.beat;
+  if(S.beat) prevBeat = S.beat;
   if(want === 'machine'){ if(!S.beat) S.click = 'off'; S.sound = 'click'; S.beat = prevBeat; }   // the beat alone; a click can go on top
   else { S.sound = want; S.beat = ''; if(isClick() && S.click === 'off') S.click = '1'; }
   conform(); update();
@@ -670,8 +609,8 @@ $('soundsw').addEventListener('click', e => {
 });
 // the beat and the machine: a new beat plays from the next bar line; a new machine as soon as its sounds are in
 const prefetchKit = () => loadKit(S.kit, getUrlBuf).then(k => { if(!k.count && S.beat) toast(`Couldn’t load the ${kitOf(S.kit).name} sounds. They come from archive.org the first time.`); });
-$('mbeat').addEventListener('change', () => { endTake(); S.beat = prevBeat = $('mbeat').value; conform(); update(); if(running && runMode === 'groove'){ rescheduleFromNextBar(); logName = grooveLogName(); } });
-$('mkit').addEventListener('change', () => { endTake(); S.kit = $('mkit').value; conform(); update(); prefetchKit(); if(running && runMode === 'groove') machineChange(); });
+$('mbeat').addEventListener('change', () => { S.beat = prevBeat = $('mbeat').value; conform(); update(); if(running && runMode === 'groove'){ rescheduleFromNextBar(); logName = grooveLogName(); } });
+$('mkit').addEventListener('change', () => { S.kit = $('mkit').value; conform(); update(); prefetchKit(); if(running && runMode === 'groove') machineChange(); });
 const bpmfree = $('bpmfree');
 bpmfree.addEventListener('input', () => { S.bpm = +bpmfree.value; update(); });
 bpmfree.addEventListener('change', pickTempo);
@@ -693,22 +632,21 @@ function tapTempo(t){
 $('tap').addEventListener('pointerdown', e => { if(e.pointerType !== '') tapTempo(e.timeStamp); });
 $('tap').addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && !e.repeat){ e.preventDefault(); tapTempo(e.timeStamp); } });
 $('tap').addEventListener('click', e => { if(e.detail === 0 && e.pointerType === undefined && !e.isTrusted) tapTempo(e.timeStamp); });   // synthetic activation (assistive tech)
-$('meters').addEventListener('click', e => { const b = e.target.closest('[data-meter]'); if(!b || !isClick() || b.dataset.meter === S.meter) return; endTake(); S.meter = b.dataset.meter; S.group = ''; conform(); update(); restart(); });
-$('groups').addEventListener('click', e => { const b = e.target.closest('[data-group]'); if(!b || b.dataset.group === meter().group) return; endTake(); S.group = b.dataset.group; conform(); update(); resched(); });
+$('meters').addEventListener('click', e => { const b = e.target.closest('[data-meter]'); if(!b || !isClick() || b.dataset.meter === S.meter) return; S.meter = b.dataset.meter; S.group = ''; conform(); update(); restart(); });
+$('groups').addEventListener('click', e => { const b = e.target.closest('[data-group]'); if(!b || b.dataset.group === meter().group) return; S.group = b.dataset.group; conform(); update(); resched(); });
 $('cpat').addEventListener('change', () => {
   const code = $('cpat').value; if(code === S.click){ update(); return; }
-  endTake();
   if(code === 'c'){ const c = cells(); S.csub = String(c.sub); S.cells = Array.from(c.cells).join(''); }   // custom starts as the pattern showing
   S.click = code; conform(); update(); resched();
 });
 $('csub').addEventListener('click', e => {
   const b = e.target.closest('[data-sub]'); if(!b || b.dataset.sub === S.csub) return;
-  endTake(); S.cells = Array.from(fitCells(S.cells, +S.csub, +b.dataset.sub, meter())).join(''); S.csub = b.dataset.sub; conform(); update(); resched();
+  S.cells = Array.from(fitCells(S.cells, +S.csub, +b.dataset.sub, meter())).join(''); S.csub = b.dataset.sub; conform(); update(); resched();
 });
 $('cgrid').addEventListener('click', e => {
   const b = e.target.closest('[data-i]'); if(!b) return;
   const a = [...S.cells], i = +b.dataset.i, v = +a[i] || 0; a[i] = String(v <= 1 ? 2 : v === 2 ? 3 : 0);   // off → on → accent → off
-  endTake(); S.cells = a.join(''); update(); resched();
+  S.cells = a.join(''); update(); resched();
 });
 bind('cvol', 'input', () => { if(ctx) fadeTo(bus.click.gain, +S.cvol, .05); });
 
@@ -731,13 +669,13 @@ $('nswell').addEventListener('change', () => { wavesRestart(); noiseSync(); });
 for(const id of ['tosound', 'towave', 'toswell']) $(id).addEventListener('change', () => { S[id] = $(id).value; conform(); update(); noiseSync(); });
 $('ramps').addEventListener('click', e => {
   const b = e.target.closest('[data-r]'), r = ramp(), arr = !r && !!(S.tobpm || S.tokey); if(!b) return;
-  if(b.dataset.r === 'to'){ if(arr) return; const was = !!r; endTake(); S.ramp = '0'; setArriveOpen(true); update(); if(was) restart(); return; }   // the row opens; a tempo or key picked there moves the groove
+  if(b.dataset.r === 'to'){ if(arr) return; const was = !!r; S.ramp = '0'; setArriveOpen(true); update(); if(was) restart(); return; }   // the row opens; a tempo or key picked there moves the groove
   if(b.dataset.r === (r ? `${r.step}-${r.every}` : arr ? 'to' : '0')) return;
-  endTake(); setArriveOpen(false); const had = S.tobpm || S.tokey; S.tobpm = S.tokey = ''; S.ramp = b.dataset.r === '0' ? '0' : `${b.dataset.r}-${+$('rampcap').value || 240}`; conform(); update();
+  setArriveOpen(false); const had = S.tobpm || S.tokey; S.tobpm = S.tokey = ''; S.ramp = b.dataset.r === '0' ? '0' : `${b.dataset.r}-${+$('rampcap').value || 240}`; conform(); update();
   if(S.ramp !== '0' || had || r) restart();
 });
 $('rampcap').addEventListener('input', () => { $('rampcapout').textContent = $('rampcap').value; });
-$('rampcap').addEventListener('change', () => { const r = ramp(); if(!r) return; endTake(); S.ramp = `${r.step}-${r.every}-${+$('rampcap').value}`; conform(); update(); restart(); });
+$('rampcap').addEventListener('change', () => { const r = ramp(); if(!r) return; S.ramp = `${r.step}-${r.every}-${+$('rampcap').value}`; conform(); update(); restart(); });
 // A length chosen mid-session takes effect at once (a routine restarts, so its move fits the time left).
 const lenChanged = () => {
   conform(); untilCache = null; update();
@@ -784,8 +722,8 @@ $('modes').addEventListener('click', e => {
   prefetchDrones();
 });
 
-// ---- Breathe controls: a pattern, the drone (Wash / Hum / none), cues, swell. Changes end a take and restart the breath. ----
-const breathChanged = () => { endTake(); update(); restart(); };
+// ---- Breathe controls: a pattern, the drone (Wash / Hum / none), cues, swell. Changes restart the breath. ----
+const breathChanged = () => { update(); restart(); };
 $('pchips').addEventListener('click', e => { const c = e.target.closest('[data-p]'); if(!c || c.dataset.p === S.pattern) return; S.pattern = c.dataset.p; breathChanged(); });
 [0, 1, 2, 3].forEach(i => $('d' + i).addEventListener('change', () => {
   const d = [0, 1, 2, 3].map(k => Math.max(0, Math.min(30, Math.round((parseFloat($('d' + k).value) || 0) * 2) / 2)));
@@ -794,30 +732,30 @@ $('pchips').addEventListener('click', e => { const c = e.target.closest('[data-p
   S.pattern = p; breathChanged();
 }));
 $('bsound').addEventListener('change', () => {
-  endTake(); const v = $('bsound').value; S.bsound = v === 'synth' ? 'wash' : v; if(v === 'wash' || v === 'synth') S.dsrc = v; update();
+  const v = $('bsound').value; S.bsound = v === 'synth' ? 'wash' : v; if(v === 'wash' || v === 'synth') S.dsrc = v; update();
   if(running){ washStop(1.5); if(washWanted()) washStart(1.5); restart(); }
   prefetchDrones();
 });
 $('bcue').addEventListener('change', () => { S.bcue = $('bcue').value; breathChanged(); });
 $('swell').addEventListener('input', () => { S.swell = $('swell').value; update(); });
-$('swell').addEventListener('change', () => { endTake(); if(running) restart(); else if(S.mode === 'breathe') breathRest(); });
+$('swell').addEventListener('change', () => { if(running) restart(); else if(S.mode === 'breathe') breathRest(); });
 $('bkey').addEventListener('change', () => {
-  endTake(); S.key = $('bkey').value; update(); fetchFile('wash-' + S.key).catch(() => {});
+  S.key = $('bkey').value; update(); fetchFile('wash-' + S.key).catch(() => {});
   if(running){ washStop(2.5); washStart(2.5); restart(); }
 });
 $('bwvol').addEventListener('input', () => { S.wvol = $('bwvol').value; update(); if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
 
-// ---- Tune controls. Key, tuning, drone and drums end a take (one setup per take); the rest only change the display.
+// ---- Tune controls. Key, tuning, drone and drums change the sound; the rest only change the display.
 //      Anything that changes what reaches the mic tells the tracker to re-learn the room's floor. ----
 $('tkey').addEventListener('change', () => {
-  endTake(); S.key = $('tkey').value; ladderCheck(); update(); prefetchDrones();
+  S.key = $('tkey').value; ladderCheck(); update(); prefetchDrones();
   if(running && washWanted()){ washStop(2.5); relearnAfter(washStart(2.5)); droneRefresh(); }
 });
 $('tinst').addEventListener('change', () => { S.tinst = $('tinst').value; update(); });
 // The tuning (the phone's own, every mode; a menu in Drone, Sound and Key): the drone retunes in place; Breathe's cues
 // and hum are scheduled ahead, so its breath restarts with them; Tune re-learns the room once the drone plays.
 function setTuning(v){
-  endTake(); S.a4 = v; update();
+  S.a4 = v; update();
   if(!running) return;
   if(washWanted()){ washStop(1.5); const w = washStart(1.5); if(runMode === 'tune') relearnAfter(w); droneRefresh(); }
   if(runMode === 'breathe') restart();
@@ -826,12 +764,12 @@ for(const id of ['a4', 'ga4', 'ba4']) $(id).addEventListener('change', () => set
 for(const id of ['tcents','treg','tspeed']) $(id).addEventListener('change', () => { S[id] = $(id).value; update(); });
 $('lchips').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if(!c) return; S.tlines = c.dataset.l; update(); });
 $('tdrone').addEventListener('change', () => {
-  endTake(); const v = $('tdrone').value; S.tdrone = v === 'off' ? 'off' : 'wash'; if(v !== 'off') S.dsrc = v; update();
+  const v = $('tdrone').value; S.tdrone = v === 'off' ? 'off' : 'wash'; if(v !== 'off') S.dsrc = v; update();
   prefetchDrones();
   if(running){ washStop(1.5); if(washWanted()){ relearnAfter(washStart(1.5)); droneRefresh(); } else relearn(); if(progCode() === 'ld') restart(); }
 });
 
-// ---- Setup ▸ Synth. Every change ends a take first (one setup per take). Note levels glide and a tone crossfades in
+// ---- Setup ▸ Synth. Note levels glide and a tone crossfades in
 //      place (audio.js → synth.js); Octave and Pure | Even rebuild the drone, like a key change. Tune re-learns the
 //      room after anything that changes what reaches the mic. ----
 function synthRebuild(){
@@ -851,7 +789,6 @@ function synthToneSoon(){                                  // drawbar drags: at 
   toneTimer = setTimeout(() => { toneAt = performance.now(); synthLive('tone'); }, Math.max(0, 125 - (performance.now() - toneAt)));
 }
 setSynthHooks({
-  start: () => endTake(),
   edit(kind, i, v){
     const key = kind === 'notes' ? 'snotes' : 'stone', lv = levelsOf(S[key]); lv[i] = v;
     S[key] = hexOf(lv); update();
@@ -860,17 +797,17 @@ setSynthHooks({
 });
 $('snp').addEventListener('change', () => {
   const p = NOTES.find(x => x[0] === $('snp').value); if(!p) return;
-  endTake(); const moved = S.soct !== p[3]; S.snotes = p[2]; S.soct = p[3]; update();
+  const moved = S.soct !== p[3]; S.snotes = p[2]; S.soct = p[3]; update();
   if(moved) synthRebuild(); else synthLive('notes');
 });
-$('soct').addEventListener('change', () => { endTake(); S.soct = $('soct').value; update(); synthRebuild(); });
-$('stemp').addEventListener('click', e => { const b = e.target.closest('[data-temp]'); if(!b || b.dataset.temp === S.stemp) return; endTake(); S.stemp = b.dataset.temp; update(); synthRebuild(); });
+$('soct').addEventListener('change', () => { S.soct = $('soct').value; update(); synthRebuild(); });
+$('stemp').addEventListener('click', e => { const b = e.target.closest('[data-temp]'); if(!b || b.dataset.temp === S.stemp) return; S.stemp = b.dataset.temp; update(); synthRebuild(); });
 $('stp').addEventListener('click', e => {
   const b = e.target.closest('[data-stone]'), p = b && TONES.find(x => x[0] === b.dataset.stone); if(!p || p[2] === S.stone) return;
-  endTake(); S.stone = p[2]; update(); synthLive('tone');
+  S.stone = p[2]; update(); synthLive('tone');
 });
 $('tdrums').addEventListener('change', () => {
-  endTake(); S.tdrums = $('tdrums').value; update();
+  S.tdrums = $('tdrums').value; update();
   if(+S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});
   if(running){ relearn(); restart(); }
 });
@@ -892,7 +829,7 @@ function loadPreset(str){
   if(S.mode === 'tune' && +S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});
   prefetchDrones();
 }
-setGlanceHooks({ load:loadPreset, sessions:rec.listSessions });
+setGlanceHooks({ load:loadPreset, sessions:listSessions });
 
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(() => {});

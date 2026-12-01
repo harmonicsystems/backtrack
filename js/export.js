@@ -1,5 +1,5 @@
 // Save as audio: the setup on screen rendered offline to a WAV file for the share sheet (Files, AirDrop, another app,
-// a speaker). Groove, Breathe and Tune go through the take renderer's backing (rec.js), so a file sounds like the app:
+// a speaker). Groove, Breathe and Tune go through the offline backing (render.js), so a file sounds like the app:
 // the count-in if there is one, then the minutes, ending as a session does: on the 4-bar phrase line nearest them (Groove,
 // Tune's drums), after the whole breath nearest them (Breathe) or on the minute (a drone alone), fading over
 // min(1.5 s, the last bar or phase). Peaks are brought to −1 dBFS. Noise is whole buffer periods at the app's level
@@ -7,13 +7,13 @@
 import { S, durs, tuning, walkOf, noiseTo, progCode, progEvery, ladderOffs } from './state.js';
 import { renderRate } from './audio.js';
 import { setupOf, makeTimeline } from './timeline.js';
-import { backing, mixWav, serial } from './rec.js';
+import { backing, mixWav, serial } from './render.js';
 import { renderNoise } from './noise.js';
-export { shareFile } from './rec.js';
+export { shareFile } from './render.js';
 
 const LEAD = .2, TOP = .891;                      // a moment of silence before the first sound; −1 dBFS
 
-// What the backing renderer reads (the fields a take stores), for the setup on screen. Tune's drums are a plain loop.
+// What the backing renderer reads (the fields a take used to store), for the setup on screen. Tune's drums are a plain loop.
 function takeOf(sr){
   const tune = S.mode === 'tune', breathe = S.mode === 'breathe', drums = tune ? +S.tdrums > 0 : S.sound === 'drums';
   const steps = tune && !drums && progCode() === 'ld';   // Tune's ladder without drums: the silent timeline, a bar a step
@@ -64,7 +64,7 @@ function fadeOut(buf, a, b){                      // linear, like a session's en
 }
 
 // The setup as a WAV File, `min` minutes long (Noise: the nearest whole number of buffer periods). progress(f) hears how
-// far the render is (0…1). The settings are read now; the render waits its turn behind any take being prepared.
+// far the render is (0…1). The settings are read now; renders run one at a time.
 export function renderSetup(min, name, progress){
   const sr = renderRate(), noise = S.mode === 'noise' ? { ...S } : null, take = noise ? null : takeOf(sr);
   const tick = (oc, total) => {                   // progress stops at 5.37 s, 10.37 s… (the drone's own stops are at multiples of 6 s)

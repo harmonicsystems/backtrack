@@ -429,7 +429,7 @@ async function shareSetup(){
 }
 // ---- Save as audio: the first tap makes the file (export.js, loaded on demand), the second opens the share sheet, which
 //      iOS opens only straight from a tap. A file made for other settings is dropped, and so is one once it's shared. ----
-let aud = null, audMod = null, audBusy = () => false;            // aud = { key, file, pct } while being made or ready
+let aud = null, audMod = null;            // aud = { key, file, pct } while being made or ready
 const AUDLEN = 'backtrack-audlen';
 const audKey = () => [presetString(), S.a4, S.dvol, S.wvol, S.cvol, $('audlen').value].join('|');
 const mbOf = bytes => `${Math.max(1, Math.round(bytes / 1048576))} MB`;
@@ -462,7 +462,6 @@ async function audTap(){
     return;
   }
   if(aud || !audible()) return;
-  if(audBusy()){ toast('Finish the take first.'); return; }
   const min = +$('audlen').value, mine = aud = { key:audKey(), file:null, pct:0 };
   audSync();
   try{
@@ -472,8 +471,7 @@ async function audTap(){
     if(aud === mine){ mine.file = file; audSync(); }
   }catch(e){ if(aud === mine){ aud = null; audSync(); toast('Couldn’t make the audio file.'); } }
 }
-export function initAudioFile(busy){
-  audBusy = busy;
+export function initAudioFile(){
   try{ const v = localStorage.getItem(AUDLEN); if(v && $('audlen').querySelector(`option[value="${v}"]`)) $('audlen').value = v; }catch(e){}
   $('audlen').addEventListener('change', () => { try{ localStorage.setItem(AUDLEN, $('audlen').value); }catch(e){} audSync(); });
   $('audsave').addEventListener('click', audTap);
@@ -580,9 +578,9 @@ const sheet = $('sheet'), scrim = $('scrim'), sheetHead = $('sheethead'), tabs =
 const behind = [document.querySelector('.nav'), document.querySelector('main')];
 let lastFocus = null, closing = 0, sheetState = 'closed';   // 'closed' | 'open' | 'closing' — the one source of truth
 export const sheetOpen = () => sheetState === 'open';
-// One sheet, three modes: 'setup' (the glance list, and the section panels behind it), 'takes' (the recordings),
-// 'mic' (the one-time explainer before the iOS prompt). In Setup, `currentTab` is 'list' or a section's panel.
-const MODES = { takes:'Takes', mic:'Record along' };
+// One sheet, two modes: 'setup' (the glance list, and the section panels behind it) and 'mic' (Tune's one-time
+// explainer before the iOS prompt). In Setup, `currentTab` is 'list' or a section's panel.
+const MODES = { mic:'Tune listens while it runs' };
 let currentTab = 'list';
 const modeTabs = () => tabs.filter(t => (t.dataset.modes || '').split(' ').includes(S.mode) && !(t.dataset.tab === 'lab' && !LAB) && !(t.dataset.tab === 'view' && LAB));   // the lab has its own view controls
 // Called when the mode changes: show that mode's rows; a section panel open from another mode goes back to the list.
@@ -593,17 +591,13 @@ export function syncTabs(){
   if(sheet.dataset.mode === 'setup') selectTab(currentTab); else { listPanel.hidden = true; for(const t of tabs) $(t.getAttribute('aria-controls')).hidden = true; }
 }
 function showMode(mode){
-  sheet.dataset.mode = mode; if(mode !== 'setup') $('sheettitle').textContent = mode === 'mic' && $('panel-mic').dataset.for === 'tune' ? 'Tune listens while it runs' : MODES[mode] || '';
+  sheet.dataset.mode = mode; if(mode !== 'setup') $('sheettitle').textContent = MODES[mode] || '';
   for(const p of document.querySelectorAll('.panel[data-mode]')) p.hidden = p.dataset.mode !== mode;
   if(mode === 'setup') selectTab(currentTab);
   else { listPanel.hidden = true; $('sheetback').hidden = true; delete sheet.dataset.view; for(const t of tabs) $(t.getAttribute('aria-controls')).hidden = true; }
 }
-// The one-time microphone explainer, worded for ● Rec or for Tune.
-export function micSheet(forTune){
-  $('panel-mic').dataset.for = forTune ? 'tune' : 'rec';
-  $('micallow').textContent = forTune ? 'Allow the microphone and start' : 'Allow the microphone and record';
-  openSheet('mic');
-}
+// The one-time microphone explainer, before Tune first listens.
+export function micSheet(){ openSheet('mic'); }
 export function openSheet(name){
   const mode = MODES[name] ? name : 'setup';
   if(mode === 'setup'){ currentTab = 'list'; refreshRecents(); }   // Setup always opens on the list
@@ -657,7 +651,7 @@ function selectTab(name){
 }
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
-//      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S, ends a take and tells the drone. ----
+//      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
 const SUBS = ['synth', 'chords', 'fx'];   // panels opened from another panel (Chords: below; Effects from Groove)
 let subBack = null, sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { start(){}, edit(){} };
 export const setSynthHooks = h => { synthHooks = h; };
@@ -687,7 +681,7 @@ const toneText = m => m == null ? (TONE_NOTE[(tonePreset(S.stone) || [])[0]] || 
 // ---- Setup ▸ Chords: a progression of your own (Moves ▸ Custom), opened from the Drone panel as the Synth is. The
 //      steps in order (tap one to change or remove it; the dashed one adds), then the chords to pick from, by name
 //      with the numeral under: the key's own six, then the other six roots. Major | Minor turns the chosen step.
-//      Edits go to app.js (setChordHooks), which writes S.pcust, ends a take and tells the drone. ----
+//      Edits go to app.js (setChordHooks), which writes S.pcust and tells the drone. ----
 //      The Name field keeps the progression on this phone: Moves lists the named ones under "Yours" (fillProg).
 //      The hint sits in the steps' third line while that line is free (up to seven chords).
 let chordSel = 0, chordAt = -1, chordHooks = { edit(){}, name(){} }, progSig = null;
@@ -789,7 +783,7 @@ function renderSynth(){
 // A 16-bar harmonic editor. Paint levels by dragging across the bars (also on the turned layout, where the page's "up"
 // is the screen's right); a finger that leaves the bars keeps setting the last one, so a push past the top is 100 %.
 // Each bar is a slider for the keyboard and VoiceOver (↑/→ a step up, ↓/← down, Page ↑/↓ a quarter, Home/End).
-// start() comes before a gesture's first change (a take in progress ends first); edit(i, level) per change.
+// start() comes before a gesture's first change; edit(i, level) per change.
 function makeBars(el, o){
   el.innerHTML = Array.from({ length: H }, (_, i) => `<div class="hbar${[1, 2, 4, 8, 16].includes(i + 1) ? ' rootk' : ''}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" data-i="${i}"><div class="ht"><div class="hf"></div></div><span class="hn" aria-hidden="true">${i + 1}</span></div>`).join('');
   const bars = [...el.children], fills = bars.map(b => b.querySelector('.hf'));
@@ -954,17 +948,3 @@ export function toast(text, { action, onAction, ms = 3500 } = {}){
   toastEl.classList.add('on');
   toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms);
 }
-
-// ---- the Rec button (main screen, and in the full-screen beat view): idle · opening · recording m:ss · saving ----
-const recBtns = [$('recbtn'), $('brec')];
-export function recUI(state, sec = 0){
-  document.body.classList.toggle('recording', state === 'recording');
-  const label = state === 'opening' ? 'Opening mic…' : state === 'saving' ? 'Saving…'
-    : state === 'recording' ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : 'Rec';
-  for(const b of recBtns){
-    put(b.querySelector('.rlabel'), label);
-    b.setAttribute('aria-pressed', state === 'recording'); b.disabled = state === 'opening' || state === 'saving';
-    b.setAttribute('aria-label', state === 'recording' ? 'Stop recording' : 'Record');
-  }
-}
-export function takesCount(n){ put($('takescount'), n ? String(n) : ''); $('takesbtn').classList.toggle('empty', !n); }
