@@ -11,13 +11,18 @@ import { createPitchModel, createTraceView } from './trace.js';
 // Minor lines, and a minor ladder, read from the relative major's signature (D minor: B♭, not A♯).
 const FLAT = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], SHARP = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const MIXED = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
-const spelling = () => {
+const BOTH = SHARP.map((n, i) => n === FLAT[i] ? n : `${n}/${FLAT[i]}`);
+// Note names set to Sharps, Flats or Both (S.acc) name every note that way; Both's guide labels stay spelled for the key.
+const spelling = (guide = false) => {
+  if(S.acc === 'sharp') return SHARP;
+  if(S.acc === 'flat') return FLAT;
+  if(S.acc === 'both' && !guide) return BOTH;
   const minor = S.tlines === 'min' || (S.tlad === 'on' && S.lscale === 'min');
   const w0 = writtenKey(), w = minor ? CHROMA[(CHROMA.indexOf(w0) + 3) % 12] : w0;
   return ['G','D','A','E','B'].includes(w) ? SHARP : w === 'C' ? MIXED : FLAT;
 };
 const SAY = { '♯':' sharp', '♭':' flat' };
-export const noteName = midi => spelling()[(((midi + inst()[2]) % 12) + 12) % 12];     // written pitch for the chosen instrument
+export const noteName = (midi, guide = false) => spelling(guide)[(((midi + inst()[2]) % 12) + 12) % 12];     // written pitch for the chosen instrument
 
 // The lines: [semitones above the root, kind]. Scale tones are faint; root, fifth and octave carry the key.
 const DEG = { rfo:[[0,'root'],[7,'fifth'],[12,'octave']], ro:[[0,'root'],[12,'octave']],
@@ -50,7 +55,7 @@ const go = $('go'), word = $('word'), barno = $('barno'), cents = $('cents'), bw
 export function tuneGuides(){
   const r = rootLow() + stepOff + 12 * (S.treg === 'auto' ? 1 : +S.treg - 1);
   model.setGuides({ root:r, follow: S.treg === 'auto',
-    degrees: DEG[S.tlines].map(([semi, kind]) => ({ semi, kind, label: noteName(r + semi) })) });
+    degrees: DEG[S.tlines].map(([semi, kind]) => ({ semi, kind, label: noteName(r + semi, true) })) });
 }
 export function tuneTheme(){ strip.theme(); big.theme(); strip.resize(); big.resize(); if(document.body.dataset.running !== 'true') tuneIdle(); }
 addEventListener('resize', () => { strip.resize(); big.resize(); if(document.body.dataset.running !== 'true') tuneIdle(); });
@@ -131,7 +136,7 @@ export function tuneFrame(r, now){
   // Spoken only when a phrase ends (0.7 s of quiet after a steady note), so speech never talks over singing.
   if(!voiced && phrase.note != null && now - lastVoice >= .7){
     if(phrase.steady && now - lastSaid >= 2.5){
-      const spoken = phrase.name.replace(/[♯♭]/, m => SAY[m]);
+      const spoken = phrase.name.replace(/[♯♭]/g, m => SAY[m]).replace('/', ' or ');
       const c = Math.round(phrase.cents), where = c === 0 ? (phrase.onLine ? 'on the line' : 'on the note') : `${Math.abs(c)} cents ${c > 0 ? 'above' : 'below'}`;
       speak([spoken, phrase.word ? `the ${phrase.word.toLowerCase()}` : '', S.tcents === 'show' ? where : ''].filter(Boolean).join(', '));
       lastSaid = now;

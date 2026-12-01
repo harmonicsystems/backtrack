@@ -53,9 +53,9 @@ const ROLE = [, 'the root', 'the octave', 'the fifth', 'the root', 'a pure major
   'a pure 9th', 'a pure major 3rd', 'the 11th harmonic', 'the fifth', 'the 13th harmonic', 'the harmonic 7th', 'a pure major 7th', 'the root'];
 // Harmonic n over a fundamental at midi m0 (named at A = 440): its note and octave, how far a pure one sits from the
 // piano key (cents; 0 in Even), and what it is against the root.
-export function harmonicInfo(n, m0, temp){
+export function harmonicInfo(n, m0, temp, name = pc => PC[pc]){   // name: a pitch class (C = 0) as the app's setting names it
   const midi = m0 + 12 * Math.log2(n), key = Math.round(midi);
-  return { name: PC[((key % 12) + 12) % 12] + (Math.floor(key / 12) - 1), cents: temp === 'even' ? 0 : Math.round((midi - key) * 100), role: ROLE[n] };
+  return { name: name(((key % 12) + 12) % 12) + (Math.floor(key / 12) - 1), cents: temp === 'even' ? 0 : Math.round((midi - key) * 100), role: ROLE[n] };
 }
 
 // A tone's waveform peaks above its levels' sum or below it; each wave is scaled to a peak of 1 here, so a browser that

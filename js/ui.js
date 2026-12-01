@@ -1,5 +1,5 @@
 // Everything on screen: readouts, the circle and the four-beat view, the Setup sheet, night mode, the shortcut card.
-import { S, TEMPOS, KEYS, keyLabel, groove, presetString, deviceTokens, LAB, XRAY, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
+import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
          LINES, inst, writtenKey, tuneLabel, tuneHome, isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
@@ -134,6 +134,7 @@ export function render(){
   // Tune: the key menu names keys as the player reads them ("C · sounds B♭" on a B♭ instrument)
   for(const o of $('tkey').options) o.textContent = S.tinst === 'C' ? keyLabel(o.value) : `${keyLabel(writtenKey(o.value))} · sounds ${keyLabel(o.value)}`;
   for(const id of ['tinst','a4','tcents','treg','tspeed','tdrums']) $(id).value = S[id];
+  accNames();
   $('ga4').value = $('ba4').value = S.a4;                           // the tuning: one setting, a menu in each mode
   $('tkey').value = S.key; $('twvol').value = S.wvol; $('tdvol').value = S.dvol; $('tdvolrow').hidden = S.tdrums === '0';
   document.querySelectorAll('#lchips [data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === S.tlines));
@@ -403,11 +404,20 @@ if(!isIOS){ manifestLink = document.createElement('link'); manifestLink.rel = 'm
 // The home-screen name and icon of the current setup ("72 E♭ Ballad", icons/p/72-Eb.png); the session log keeps them
 // so the Setup list's Recents can show a played setup as its tile.
 export function homeInfo(){
-  const k = keyLabel();
+  const k = keyShort();
   const name = S.mode === 'noise' ? noiseName() : S.mode === 'breathe' ? breathHome() : S.mode === 'tune' ? tuneHome() : grooveHome(S, k);
   const icon = S.mode === 'noise' ? `icons/n/${S.ncolor}.png` : S.mode === 'breathe' ? `icons/b/${(breath() || [0, 0, 0, 'custom'])[3]}.png`
     : S.mode === 'tune' ? `icons/t/${S.key}${S.tinst === 'C' ? '' : '-' + S.tinst}.png` : isClick() ? `icons/c/${S.bpm}.png` : `icons/p/${S.bpm}-${S.key}.png`;
   return { name, icon };
+}
+// Note names (S.acc, one setting with a small menu beside each Key): the menus' short text, and the key menus' names
+let accShown = '';
+function accNames(){
+  if(accShown === S.acc) return; accShown = S.acc;
+  const short = { key:'by key', sharp:'♯', flat:'♭', both:'♯/♭' }[S.acc], word = (ACCS.find(a => a[0] === S.acc) || ACCS[0])[1];
+  for(const id of ['gacc', 'bacc', 'tacc']){ const sel = $(id); sel.value = S.acc; sel.previousElementSibling.textContent = short; sel.setAttribute('aria-label', `Note names: ${word}`); }
+  for(const id of ['key', 'bkey']) for(const o of $(id).options) o.textContent = keyLabel(o.value);
+  for(const o of $('tokey').options) if(o.value) o.textContent = keyLabel(o.value);
 }
 function homeScreen(preset){
   const { name, icon } = homeInfo(), base = new URL('./', document.baseURI).href;   // baseURI, not location: about:srcdoc can't resolve './'
@@ -466,7 +476,7 @@ async function audTap(){
   audSync();
   try{
     audMod ||= await import('./export.js');
-    const file = await audMod.renderSetup(min, `BackTrack ${homeInfo().name.replace('♭', 'b')} ${min} min.wav`,
+    const file = await audMod.renderSetup(min, `BackTrack ${homeInfo().name.replace(/♭/g, 'b').replace(/♯/g, '#')} ${min} min.wav`,
                                           p => { if(aud === mine){ mine.pct = p; audSync(); } });
     if(aud === mine){ mine.file = file; audSync(); }
   }catch(e){ if(aud === mine){ aud = null; audSync(); toast('Couldn’t make the audio file.'); } }
@@ -667,13 +677,13 @@ const TONE_NOTE = { pure:'A sine: the fundamental alone, nothing above it.', flu
 const fundMidi = () => 69 + 12 * Math.log2(FREQ[S.key] * Math.pow(2, +S.soct - 2) / 440);   // harmonic 1, named at A = 440
 // "5 · E5, a pure major 3rd, 14¢ below a piano's"; in Even, how far the note moved to its piano key
 function harmonicText(n){
-  const h = harmonicInfo(n, fundMidi(), 'pure'), even = S.stemp === 'even';
+  const h = harmonicInfo(n, fundMidi(), 'pure', pcName), even = S.stemp === 'even';
   const off = !h.cents ? '' : even ? `, moved ${Math.abs(h.cents)}¢ to the piano key` : `, ${Math.abs(h.cents)}¢ ${h.cents < 0 ? 'below' : 'above'} a piano’s`;
   return `${n} · ${h.name}, ${h.role}${off}`;
 }
 function notesSummary(){
   const lv = levelsOf(S.snotes), names = [];
-  for(let n = 1; n <= H; n++) if(lv[n - 1] > 0) names.push(harmonicInfo(n, fundMidi(), 'pure').name);
+  for(let n = 1; n <= H; n++) if(lv[n - 1] > 0) names.push(harmonicInfo(n, fundMidi(), 'pure', pcName).name);
   return `${notesName()}: ${names.length > 7 ? names.slice(0, 6).join(' · ') + ' … ' + names[names.length - 1] : names.join(' · ')}`;
 }
 const toneText = m => m == null ? (TONE_NOTE[(tonePreset(S.stone) || [])[0]] || 'Your own tone: each bar is a harmonic of every note.')

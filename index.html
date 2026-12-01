@@ -407,6 +407,14 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .fields.movesrow > *{min-width:0}
 .fields.movesrow:has(#pbarsf[hidden]) #progf{grid-column:span 2}
 .field label{display:block; font-size:var(--fs-sm); font-weight:600; margin-bottom:var(--sp-1)}
+/* Note names (S.acc): a small menu in the Key label's line, so no panel grows. The select is invisible over its short
+   text (♯, ♭, ♯/♭, by key) and its picker shows the full choices; its hit area reaches past the line. */
+.flab{display:flex; align-items:baseline; justify-content:space-between; gap:var(--sp-1); margin-bottom:var(--sp-1)}
+.flab label{margin-bottom:0}
+.accsel{position:relative; font-size:var(--fs-sm); line-height:1.2; color:var(--text-muted); white-space:nowrap}
+.accsel::after{content:" ▾"; font-size:10px}
+.field .accsel select{position:absolute; inset:-10px -8px -6px -10px; width:auto; height:auto; padding:0; opacity:0; font-size:16px; cursor:pointer; border:0}
+.accsel:has(select:focus-visible){outline:2px solid var(--primary); outline-offset:3px; border-radius:4px}
 .field select{width:100%; font-size:var(--fs-base); padding:9px 26px 9px var(--sp-2); border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); color:var(--text);
   -webkit-appearance:none; appearance:none; background-repeat:no-repeat; background-size:5px 5px;
   background-image:linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
@@ -706,7 +714,7 @@ body.lab #bhint{margin-left:auto}
 
     <section class="panel" id="panel-drone" role="tabpanel" hidden>
       <div class="fields three">
-        <div class="field"><label for="key">Key</label>
+        <div class="field"><div class="flab"><label for="key">Key</label><span class="accsel"><span class="accshow" aria-hidden="true">by key</span><select id="gacc" class="acc" aria-label="Note names"><option value="key">Names by key (B♭ in F, C♯ in A)</option><option value="sharp">Sharps: C♯ D♯ F♯ G♯ A♯</option><option value="flat">Flats: D♭ E♭ G♭ A♭ B♭</option><option value="both">Both: C♯/D♭</option></select></span></div>
           <select id="key">
             <option value="C">C</option><option value="B">B</option><option value="Bb">B♭</option><option value="A">A</option>
             <option value="Ab">A♭</option><option value="G">G</option><option value="Gb">G♭</option><option value="F">F</option>
@@ -800,7 +808,7 @@ body.lab #bhint{margin-left:auto}
       <div class="fields three">
         <div class="field"><label for="bsound">Drone</label>
           <select id="bsound"><option value="wash">Wash</option><option value="synth">Synth</option><option value="hum">Hum</option><option value="off">None</option></select></div>
-        <div class="field"><label for="bkey">Key</label>
+        <div class="field"><div class="flab"><label for="bkey">Key</label><span class="accsel"><span class="accshow" aria-hidden="true">by key</span><select id="bacc" class="acc" aria-label="Note names"><option value="key">Names by key (B♭ in F, C♯ in A)</option><option value="sharp">Sharps: C♯ D♯ F♯ G♯ A♯</option><option value="flat">Flats: D♭ E♭ G♭ A♭ B♭</option><option value="both">Both: C♯/D♭</option></select></span></div>
           <select id="bkey">
             <option value="C">C</option><option value="B">B</option><option value="Bb">B♭</option><option value="A">A</option>
             <option value="Ab">A♭</option><option value="G">G</option><option value="Gb">G♭</option><option value="F">F</option>
@@ -821,7 +829,7 @@ body.lab #bhint{margin-left:auto}
 
     <section class="panel" id="panel-tkey" role="tabpanel" hidden>
       <div class="fields two">
-        <div class="field"><label for="tkey">Key</label><select id="tkey"></select></div>
+        <div class="field"><div class="flab"><label for="tkey">Key</label><span class="accsel"><span class="accshow" aria-hidden="true">by key</span><select id="tacc" class="acc" aria-label="Note names"><option value="key">Names by key (B♭ in F, C♯ in A)</option><option value="sharp">Sharps: C♯ D♯ F♯ G♯ A♯</option><option value="flat">Flats: D♭ E♭ G♭ A♭ B♭</option><option value="both">Both: C♯/D♭</option></select></span></div><select id="tkey"></select></div>
         <div class="field"><label for="tinst">Instrument</label>
           <select id="tinst"><option value="C">Concert</option><option value="Bb">B♭</option><option value="Eb">E♭</option><option value="F">F</option></select></div>
       </div>

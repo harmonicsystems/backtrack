@@ -1,5 +1,5 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
-import { S, TEMPOS, keyLabel, SIG, sigLabel, restore, save, applyPreset, presetString, LAB, XRAY, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderFits, solfa, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
+import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderFits, solfa, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
@@ -56,7 +56,7 @@ function mediaMeta(){
 let guideKey = '';
 function update(){
   render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply();
-  const gk = [S.key, S.tinst, S.tlines, S.treg].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
+  const gk = [S.key, S.tinst, S.tlines, S.treg, S.acc].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
   if(!running) tuneIdle();
 }
 
@@ -489,7 +489,7 @@ function stepKey(d){
   const sel = keySel(); if(!sel) return '';
   const k = UP[(UP.indexOf(S.key) + (by4ths() ? (d > 0 ? 5 : 7) : d) + 12) % 12];
   $(sel).value = k; $(sel).dispatchEvent(new Event('change'));
-  return keyLabel(k) + (S.mode === 'groove' ? ` · ${sigLabel(SIG[k], true)}` : '');
+  return S.mode === 'groove' ? keySig(k) : keyLabel(k);
 }
 function stepTexture(d){
   const n = TEXTURES.length, cur = TEXTURES.findIndex(t => t[2] === S.ncolor && t[3] === S.neq && (t[4] === '0' || (t[4] === S.nwave && t[5] === S.nswell)));
@@ -785,6 +785,9 @@ function setTuning(v){
   if(runMode === 'breathe') restart();
 }
 for(const id of ['a4', 'ga4', 'ba4']) $(id).addEventListener('change', () => setTuning($(id).value));
+// Note names (the phone's own, every mode; a small menu beside each Key): only what's shown changes. The cue and the staff
+// are worked out per bar, so they follow from the next bar.
+for(const id of ['gacc', 'bacc', 'tacc']) $(id).addEventListener('change', () => { S.acc = $(id).value; update(); });
 for(const id of ['tcents','treg','tspeed']) $(id).addEventListener('change', () => { S[id] = $(id).value; update(); });
 $('lchips').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if(!c) return; S.tlines = c.dataset.l; update(); });
 $('tdrone').addEventListener('change', () => {
