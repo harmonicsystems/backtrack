@@ -168,21 +168,26 @@ export const solfa = (off, g = S) => progCode(g) !== 'ld' ? '' : (g.lscale === '
 // A ladder's notes, spelled for its key: sharps from the sharp keys (A major: C♯, not D♭), flats from the rest.
 // A minor ladder reads its relative major's signature (G minor: B♭, not A♯), so only E and B minor take sharps.
 const SHARPN = { Db:'C♯', Eb:'D♯', Gb:'F♯', Ab:'G♯', Bb:'A♯' };
+// With note names set to Sharps, Flats or Both, the setting's names instead.
 export const ladNote = (g, off) => { const id = WASH_UP[(((WASH_UP.indexOf(g.key) + off) % 12) + 12) % 12];
-  return (g.lscale === 'min' ? ['E','B'] : ['G','D','A','E','B']).includes(g.key) && SHARPN[id] ? SHARPN[id] : keyLabel(id); };
+  if(S.acc !== 'key') return keyLabel(id);
+  return (g.lscale === 'min' ? ['E','B'] : ['G','D','A','E','B']).includes(g.key) && SHARPN[id] ? SHARPN[id] : plain(id); };
 const noteFrom = (g, off) => keyLabel(WASH_UP[(((WASH_UP.indexOf(g.key) + off) % 12) + 12) % 12]);
 // A note's name by its degree in the major key (III in A is C♯, ♭VII in A is G, IV in F is B♭). A name that would
-// need a double accidental, or C♭ F♭ E♯ B♯, takes the plain one (IV in G♭ reads B).
+// need a double accidental, or C♭ F♭ E♯ B♯, takes the plain one (IV in G♭ reads B). Note names set to Sharps or Flats
+// name every chord that way instead (Moon in A, Flats: D♭m); Both keeps the key's spelling (a chord can't be "C♯/D♭m").
 const LETTER = 'CDEFGAB', LPC = [0,2,4,5,7,9,11], DEGREE = [0,1,1,2,2,3,3,4,5,5,6,6];
 export const degName = (off, g = S) => {
   off = ((off % 12) + 12) % 12;
-  const pc = (CHROMA.indexOf(g.key) + off) % 12, li = (LETTER.indexOf(keyLabel(g.key)[0]) + DEGREE[off]) % 7, acc = ((pc - LPC[li] + 18) % 12) - 6;
+  const pc = (CHROMA.indexOf(g.key) + off) % 12;
+  if(S.acc === 'sharp' || S.acc === 'flat') return keyLabel(CHROMA[pc]);
+  const li = (LETTER.indexOf(plain(g.key)[0]) + DEGREE[off]) % 7, acc = ((pc - LPC[li] + 18) % 12) - 6;
   const nm = LETTER[li] + (acc === 1 ? '♯' : acc === -1 ? '♭' : '');
-  return Math.abs(acc) > 1 || ['C♭','F♭','E♯','B♯'].includes(nm) ? keyLabel(CHROMA[pc]) : nm;
+  return Math.abs(acc) > 1 || ['C♭','F♭','E♯','B♯'].includes(nm) ? plain(CHROMA[pc]) : nm;
 };
 // A chord's name in the major-key progressions (I – IV – V, Moon, Miles, your own): spelled for the key (Moon in A: C♯m, not D♭m)
 export const chordLabel = (id, g = S, minor = false) =>
-  (['iv','mn','mi','x'].includes(progCode(g)) ? degName(CHROMA.indexOf(id) - CHROMA.indexOf(g.key), g) : keyLabel(id)) + (minor ? 'm' : '');
+  (['iv','mn','mi','x'].includes(progCode(g)) || minor ? degName(CHROMA.indexOf(id) - CHROMA.indexOf(g.key), g) : keyLabel(id)) + (minor ? 'm' : '');
 // Your own progression, as names ("C", "Am") and numerals ("I", "vi"); short: its own name, else the numerals up to four chords, then a count
 export const chordNames = (g = S) => chordSteps(g).map(([o, m]) => degName(o, g) + (m ? 'm' : ''));
 export const chordNumerals = (g = S) => chordSteps(g).map(([o, m]) => numeral(o, m));
@@ -289,7 +294,7 @@ export const CHROMA = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 export const inst = (i = S.tinst) => INSTS.find(x => x[0] === i) || INSTS[0];
 export const writtenKey = (k = S.key, i = S.tinst) => CHROMA[(CHROMA.indexOf(k) + inst(i)[2]) % 12];
 export const tuneLabel = () => `Tune in ${keyLabel(writtenKey())}` + (S.tinst === 'C' ? '' : ` (${inst()[1]})`);      // "Tune in C (B♭)"
-export const tuneHome = () => (S.tinst === 'C' ? '' : inst()[1] + ' ') + `Tune in ${keyLabel(writtenKey())}`;        // "B♭ Tune in C": fits under an icon
+export const tuneHome = () => (S.tinst === 'C' ? '' : inst()[1] + ' ') + `Tune in ${keyShort(writtenKey())}`;        // "B♭ Tune in C": fits under an icon
 
 // what the drone plays depends on the mode: the Wash on/off in Groove, the sound choice in Breathe, on/off in Tune
 export const washWanted = () => S.mode === 'noise' ? false : S.mode === 'breathe' ? S.bsound === 'wash' : S.mode === 'tune' ? S.tdrone === 'wash' : S.wash === 'on';
@@ -357,13 +362,30 @@ export function synthToken(t){
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', tspeed:'8', tcents:'show', a4:'440', kstep:'1' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', tspeed:'8', tcents:'show', a4:'440', kstep:'1', acc:'key' };
 
-// Each major key's signature: sharps (+) or flats (−). G♭ is six flats (the app spells that key G♭, never F♯).
+// Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
 export const sigLabel = (n, short = false) => n === 0 ? (short ? 'no ♯ or ♭' : 'no sharps or flats') : short ? `${Math.abs(n)}${n > 0 ? '♯' : '♭'}`
   : `${Math.abs(n)} ${n > 0 ? 'sharp' : 'flat'}${Math.abs(n) === 1 ? '' : 's'}`;
-export const keyLabel = (k = S.key) => (KEYS.find(x => x[0] === k) || [k, k])[1];
+// ---- Note names (2026-12-01, David: "view as sharps or flats or both globally"): S.acc, the phone's own setting like the
+//      tuning (Drone ▸ Key, Sound ▸ Key, Tune ▸ Key all show it; `ns`/`nf`/`nb` in &d=). 'key' (the default, as before):
+//      the key menu in flats, notes and chords spelled for the key (C♯ in A, B♭ in F). 'sharp' / 'flat': every black key
+//      named that way, everywhere. 'both': "C♯/D♭" for a key or a single pitch; chords and the staff stay spelled for the
+//      key. The staff always shows a real signature (keyWritten). ----
+export const ACCS = [['key','By key'],['sharp','Sharps'],['flat','Flats'],['both','Both']];
+const FLATN = { Db:'D♭', Eb:'E♭', Gb:'G♭', Ab:'A♭', Bb:'B♭' };
+const plain = k => FLATN[k] || k;                                              // the app's own name (flats), whatever S.acc
+export const keyLabel = (k = S.key) => !SHARPN[k] ? k : S.acc === 'sharp' ? SHARPN[k] : S.acc === 'both' ? `${SHARPN[k]}/${FLATN[k]}` : FLATN[k];
+// One name, for places that fit only one (the home-screen name, a file name): Both reads as the flat
+export const keyShort = (k = S.key) => S.acc === 'sharp' && SHARPN[k] ? SHARPN[k] : plain(k);
+export const pcName = pc => keyLabel(CHROMA[((pc % 12) + 12) % 12]);          // a pitch class (C = 0) as the setting names it
+// The key as it is written, with a real signature. Sharps writes D♭ and G♭ as C♯ (7♯) and F♯ (6♯); D♯, G♯ and A♯ major
+// would need double sharps, so those keys are written E♭, A♭ and B♭ (the staff's line says so: "D♯ = E♭ major").
+export const keyWritten = (k = S.key) => S.acc === 'sharp' && (k === 'Db' || k === 'Gb') ? { name: SHARPN[k], sig: k === 'Db' ? 7 : 6 } : { name: plain(k), sig: SIG[k] };
+// "D♯", or "A♯ · as B♭, 2♭" when the name isn't a key you can write (the key toast)
+export const keySig = (k = S.key) => { const w = keyWritten(k), n = keyLabel(k);
+  return n.split('/').includes(w.name) ? `${n} · ${sigLabel(w.sig, true)}` : `${n} · as ${w.name}, ${sigLabel(w.sig, true)}`; };
 export const groove = (bpm = S.bpm) => GROOVES[TEMPOS.indexOf(bpm)];   // [bpm, genre, classical]; undefined for a click tempo
 export const isClick = () => S.sound === 'click';                          // a free tempo: the click alone, or a drum machine
 export const isMachine = (g = S) => g.sound === 'click' && !!g.beat;      // a drum machine's beat (4/4, on the click's timeline)
@@ -437,7 +459,7 @@ export function describe(g = S){
 // back to the meter rather than being cut. Drums keep their genre whatever the length ("88 D♭ Hip-hop"). Short names are
 // ≤ 5 characters so "240 G♭ Clave" fits, except Shuffle (7), which shows only below 100 bpm in a natural key.
 // Takes (fit: false) have room, so they always keep the short name.
-export function grooveHome(g = S, k = keyLabel(g.key), fit = true){
+export function grooveHome(g = S, k = keyShort(g.key), fit = true){
   const d = describe(g), a = `${g.bpm} ${k} ${d.short}`;
   return !fit || g.sound !== 'click' || g.beat || a.length <= 12 ? a : `${g.bpm} ${k} ${d.meter.split(' ').pop()}`;
 }
@@ -688,7 +710,7 @@ export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol,
-                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4, kstep:S.kstep })); }catch(e){}
+                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4, kstep:S.kstep, acc:S.acc })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
@@ -713,6 +735,7 @@ export function deviceTokens(){
   if(S.tspeed !== '8') t.push('ts' + S.tspeed);
   if(S.tcents !== 'show') t.push('th');
   if(S.kstep === '5') t.push('k4');
+  if(S.acc !== 'key') t.push('n' + S.acc[0]);
   return t;
 }
 function seedDevice(saved){
@@ -724,12 +747,14 @@ function seedDevice(saved){
     else if((m = /^ts(4|8|12)$/.exec(t))){ if(saved.tspeed == null) S.tspeed = m[1]; }
     else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
     else if(t === 'k4'){ if(saved.kstep == null) S.kstep = '5'; }
+    else if((m = /^n([sfb])$/.exec(t))){ if(saved.acc == null) S.acc = { s:'sharp', f:'flat', b:'both' }[m[1]]; }
   }
 }
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','drop','click','tspeed','tcents','a4','kstep']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','drop','click','tspeed','tcents','a4','kstep','acc']) if(saved[k] != null) S[k] = String(saved[k]);
+  if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns
   if(!applyPreset(new URLSearchParams(location.search).get('p')) && !applyPreset(location.hash) && !applyPreset(saved.preset || '')){

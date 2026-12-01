@@ -5,17 +5,19 @@
 // ladder's solfège syllable), over it the key and its signature. A minor ladder shows its own signature (G minor: two
 // flats, its relative major's), and a routine walking to another key changes signature as it walks.
 // staffInfo() reads the settings (S) and the drone's pure functions; drawStaff() only draws.
-import { S, droneAt, synthVoicing, progMinor, progCode, numeral, solfa, ladderOff, keyLabel, SIG, sigLabel, FREQ, tuning, walkOff, CHROMA } from './state.js';
+import { S, droneAt, synthVoicing, progMinor, progCode, numeral, solfa, ladderOff, keyLabel, keyWritten, sigLabel, FREQ, tuning, walkOff, CHROMA } from './state.js';
 
 const LET = 'CDEFGAB', LPC = [0, 2, 4, 5, 7, 9, 11], DEG = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
 const midiOf = hz => Math.round(69 + 12 * Math.log2(hz / 440));
 const pcOf = m => ((m % 12) + 12) % 12;
 // A pitch spelled in a major key K (by its degree: IV in G♭ is C♭, ♭VII in A is G). A spelling that would need a double
 // accidental takes the app's own name for that pitch. pos: the staff step (C4 = 28, each letter one step).
+// K = { id, name, sig } (keyWritten: with note names set to Sharps, D♭ is written C♯ major).
+const FLATS = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 function spell(midi, K){
-  const kp = CHROMA.indexOf(K), pc = pcOf(midi), off = (pc - kp + 12) % 12;
-  let li = (LET.indexOf(keyLabel(K)[0]) + DEG[off]) % 7, acc = ((pc - LPC[li] + 18) % 12) - 6;
-  if(Math.abs(acc) > 1){ const nm = keyLabel(CHROMA[pc]); li = LET.indexOf(nm[0]); acc = nm[1] === '♭' ? -1 : 0; }
+  const kp = CHROMA.indexOf(K.id), pc = pcOf(midi), off = (pc - kp + 12) % 12;
+  let li = (LET.indexOf(K.name[0]) + DEG[off]) % 7, acc = ((pc - LPC[li] + 18) % 12) - 6;
+  if(Math.abs(acc) > 1){ const nm = FLATS[pc]; li = LET.indexOf(nm[0]); acc = nm[1] === '♭' ? -1 : 0; }
   const oct = Math.floor((midi - acc) / 12) - 1;
   return { midi, li, acc, pos: oct * 7 + li, name: LET[li] + (acc > 0 ? '♯' : acc < 0 ? '♭' : '') };
 }
@@ -35,9 +37,11 @@ function chordAt(bar, R, K, home){
 // Everything the view needs for one bar: worked out once per bar (viewer.js caches it), never per frame.
 export function staffInfo(bar, R = null){
   const home = (CHROMA.indexOf(S.key) + walkOff(bar, R) + 120) % 12, minorLad = progCode(S) === 'ld' && S.lscale === 'min';
-  const K = CHROMA[minorLad ? (home + 3) % 12 : home], sig = SIG[K];
-  const tonic = spell(60 + home, K).name;
-  const I = { sig, keyLine: `${tonic} ${minorLad ? 'minor' : 'major'} · ${sigLabel(sig)}`, on: S.wash === 'on', count: bar < 0, cur: null, next: null };
+  const id = CHROMA[minorLad ? (home + 3) % 12 : home], K = { id, ...keyWritten(id) }, sig = K.sig;
+  const tonic = spell(60 + home, K).name, called = keyLabel(CHROMA[home]);
+  // the key as the menu names it, where that isn't how it's written: "D♯ = E♭ major" (Sharps), "A♭ = G♯ minor"
+  const as = called.split('/').includes(tonic) ? '' : `${called} = `;
+  const I = { sig, keyLine: `${as}${tonic} ${minorLad ? 'minor' : 'major'} · ${sigLabel(sig)}`, on: S.wash === 'on', count: bar < 0, cur: null, next: null };
   if(!I.on) return I;
   I.cur = chordAt(bar, R, K, home);
   const nx = chordAt(bar + 1, R, K, home);
