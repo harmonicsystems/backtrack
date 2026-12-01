@@ -1,4 +1,5 @@
 // Everything a preset is made of, plus the device-only mix. No DOM in here.
+import { FXDEFAULTS, COMPS, ROOMS, DELAYS } from './fx.js';
 import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
@@ -223,12 +224,13 @@ export function progNote(g = S){
   if(p[2].length === 12) return `${ns.slice(0, 4).join(', ')} … ${ns[11]}, then home${every}. Each note sits in the octave nearest ${ns[0]}.`;
   return `${(p[2].length === 2 ? [...ns, ...ns] : ns).join(' → ')}${NUMERALS[p[0]] ? ` (${NUMERALS[p[0]]})` : ''}${every}. Each note sits in the octave nearest ${ns[0]}.`;   // the menu says only the name
 }
+// fxc / fxr fxrl / fxd fxdl: the backing's effects (fx.js): compression, reverb room and level, echo length and level.
 // sound: the drum loop, or the click alone at any tempo. meter/group: pulses per bar and their grouping (click only;
 // the loops are 4/4). click: the pattern code (see PATTERNS); csub/cells: the custom grid. ramp: 'step-every-cap'.
 // len: a session length ('0', minutes, 'l8' loops, 'c20' cycles). count: what the beats view writes in its cells.
 // beat / kit: a drum machine's beat on the click's timeline (machine.js; '' = none) and the machine that plays it.
 // tobpm / tokey: where a session with a length arrives (Setup ▸ Practice ▸ Tempo ramp ▸ Over the session): '' keeps.
-export const DEFAULTS = {beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:''};
+export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:''};
 // Classical terms by tempo, matching the grooves' column (60 Largo · 72 Adagio · 88/96 Andante · 108 Moderato · 120/128 Allegro).
 export const TERMS = [[40,'Largo'],[66,'Adagio'],[76,'Andante'],[108,'Moderato'],[120,'Allegro'],[156,'Vivace'],[176,'Presto'],[200,'Prestissimo']];
 export function termFor(bpm){ let i = 0; while(i + 1 < TERMS.length && bpm >= TERMS[i + 1][0]) i++; return { name:TERMS[i][1], lo:TERMS[i][0], hi: i + 1 < TERMS.length ? TERMS[i + 1][0] - 1 : 240 }; }
@@ -504,6 +506,10 @@ export function conform(){
   if(!NWAVES.includes(S.towave)) S.towave = '';
   if(S.toswell !== '' && !(+S.toswell >= 0 && +S.toswell <= 100)) S.toswell = ''; else if(S.toswell !== '') S.toswell = String(Math.round(+S.toswell));
   if(!['off','num','syl'].includes(S.count)) S.count = 'off';
+  if(!COMPS.some(c => c[0] === S.fxc)) S.fxc = '0';
+  if(!ROOMS.some(c => c[0] === S.fxr)) S.fxr = '0';
+  if(!DELAYS.some(c => c[0] === S.fxd)) S.fxd = '0';
+  for(const k of ['fxrl', 'fxdl']) S[k] = isFinite(+S[k]) && S[k] !== '' ? String(Math.max(0, Math.min(100, Math.round(+S[k])))) : FXDEFAULTS[k];
 }
 
 // ---- the preset lives in the URL: "72-Eb" plus only the settings that differ from the defaults,
@@ -559,7 +565,24 @@ export function presetString(mode = S.mode){
   if(S.len !== '0') t.push('t' + lenToken(S.len));
   if(S.tobpm || S.tokey) t.push('a' + S.tobpm + (S.tokey ? '.' + S.tokey : ''));   // where the session arrives: a60.E, a60, a.E
   if(S.count !== 'off') t.push('n' + S.count[0]);
+  t.push(...fxTokens());
   return t.join('/');
+}
+// The effects: ec1 / ec2 compression · er (Room) / eh (Hall) with .level when not 30 · ed8 / ed8d / ed4 echo, the same.
+function fxTokens(){
+  const t = [], lv = v => v === FXDEFAULTS.fxrl ? '' : '.' + v;
+  if(S.fxc !== '0') t.push('ec' + S.fxc);
+  if(S.fxr !== '0') t.push((S.fxr === 'hall' ? 'eh' : 'er') + lv(S.fxrl));
+  if(S.fxd !== '0') t.push('ed' + S.fxd + lv(S.fxdl));
+  return t;
+}
+function fxToken(t){
+  let g;
+  if((g = /^ec([12])$/.exec(t))) S.fxc = g[1];
+  else if((g = /^e([rh])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxr = g[1] === 'h' ? 'hall' : 'room'; if(g[2]) S.fxrl = g[2]; }
+  else if((g = /^ed(8d|8|4)(?:\.(\d{1,3}))?$/.exec(t))){ S.fxd = g[1]; if(g[2]) S.fxdl = g[2]; }
+  else return false;
+  return true;
 }
 // '@19:30' travels as t@1930; the rest as they are.
 const lenToken = len => len[0] === '@' ? '@' + len.slice(1).replace(':', '') : len;
@@ -629,7 +652,7 @@ export function applyPreset(str){
   let kSeen = false;
   for(const t of tokens){
     const v = t.slice(1);
-    if(synthToken(t)) continue;
+    if(synthToken(t) || fxToken(t)) continue;
     if(t[0]==='g' && click){ const g = /^([a-z]+)(?:\.([a-z0-9]+))?$/.exec(v); if(g && beatOf(g[1])){ S.beat = g[1]; S.kit = g[2] && KITS.some(k => k.id === g[2]) ? g[2] : '808'; } }
     else if(t[0]==='b' && ['4','8','16'].includes(v)) S.bars = v;
     else if(t[0]==='c' && ['0','1'].includes(v)) S.countin = v;

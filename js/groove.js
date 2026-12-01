@@ -1,6 +1,6 @@
 // The groove: the drum loop (or the click alone), its clock, and the bar scheduler (drop-outs, rate steps, clicks).
 import { S, droneAt, progCode, progEvery, progMinor, washWanted } from './state.js';
-import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit } from './audio.js';
+import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo } from './audio.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn, rampString } from './timeline.js';
 import { loadKit, scheduleBeat } from './machine.js';
 
@@ -26,6 +26,8 @@ export function firstHit(buf){
   return 0;
 }
 
+// The groove's quarter note at bar b, for the echo (fx.js): the pulse in x/4, two pulses in x/8.
+const quarterOf = (tl, b) => tl.pulseSecOf(b) * (tl.meter.compound ? 2 : 1);
 const liveT = () => ({ t0: clock.t0, click: (t, f, l) => clickAt(ctx, clickDest(), t, f, l) });
 // A drum machine (machine.js): the loaded machine, and one clock object kept across passes, so a closed hat can choke
 // an open hat scheduled in an earlier pass.
@@ -86,7 +88,7 @@ export async function grooveStart(isCurrent, g = S, extra = null){
     src.loopStart = firstHit(buf); src.loopEnd = src.loopStart + setup.bars * 240 / loop0;   // buffer seconds, pre-rate
     out = ctx.createGain(); src.connect(out).connect(bus.drums);   // per-loop gain: drop-outs and the stop fade live here
   } else { src = null; out = null; }
-  newClickBus();
+  newClickBus(); fxTempo(quarterOf(tl, 0), 0);
   clock.t0 = ctx.currentTime + .1 + clock.countBars * tl.barSecOf(0);
   if(src) src.start(clock.t0, src.loopStart);
   scheduleClicks(liveT(), tl, -clock.countBars, 0);               // the count-in: one bar of the meter's pulses
@@ -165,6 +167,7 @@ function scheduleAhead(){
       if(src && (b === 0 || switched || rate !== lastRate)) src.playbackRate.setValueAtTime(rate, Math.max(t, now));
       lastRate = rate;
       scheduleClicks(liveT(), tl, b, b + 1);
+      fxTempo(quarterOf(tl, b), t);                              // the echo keeps time through ramps and glides
       if(tl.setup.beat) scheduleBeat(liveM(tl), tl, b, b + 1);
       droneBar(b);
       scheduled++;

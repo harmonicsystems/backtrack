@@ -8,6 +8,7 @@ import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { renderRate } from './audio.js';
+import { COMPS, ROOMS, DELAYS } from './fx.js';
 import { grid, place } from './grid.js';
 
 export const $ = id => document.getElementById(id);
@@ -42,6 +43,8 @@ export function initControls(){
   fillProg();
   for(const id of ['lscale', 'tlscale']) $(id).innerHTML = LSCALES.map(([c, l]) => `<option value="${c}">${l}</option>`).join('');
   initSynth(); initChords();
+  for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd']])
+    $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
   $('csub').innerHTML = [1, 2, 3, 4].map(n => `<button class="btn" data-sub="${n}">${n}</button>`).join('');
   $('ramps').innerHTML = RAMPS.map(([r, l]) => `<button class="btn" data-r="${r}">${l}</button>`).join('') + '<button class="btn" data-r="to">Over the session</button>';
   $('tokey').innerHTML = '<option value="">Same key</option>' + KEYS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
@@ -66,7 +69,18 @@ function pickOption(sel, value, label){
   if(!o){ o = sel.querySelector('.extra') || sel.appendChild(Object.assign(document.createElement('option'), { className:'extra' })); o.value = value; o.textContent = label; }
   sel.value = value;
 }
+// Setup ▸ Groove ▸ Effects: the chips, the levels, and the button that opens it (a dot when anything is on).
+function renderFx(){
+  for(const k of ['fxc', 'fxr', 'fxd']) document.querySelectorAll(`#${k} [data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === S[k]));
+  for(const k of ['fxrl', 'fxdl']){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
+  const on = [S.fxc !== '0' && (COMPS.find(c => c[0] === S.fxc) || [])[1] + ' compression', S.fxr !== '0' && (S.fxr === 'hall' ? 'Hall' : 'Room') + ' reverb',
+              S.fxd !== '0' && (DELAYS.find(c => c[0] === S.fxd) || [])[1] + ' delay'].filter(Boolean);
+  const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}Effects <span aria-hidden="true">›</span>`;
+  const b = $('gfx'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
+  b.setAttribute('aria-label', 'Effects: ' + (on.length ? on.join(', ') : 'off'));
+}
 export function render(){
+  renderFx();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
   if(document.body.dataset.mode !== S.mode){ document.body.dataset.mode = S.mode; syncTabs(); }
@@ -625,7 +639,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S, ends a take and tells the drone. ----
-const SUBS = ['synth', 'chords'];   // panels opened from another panel (Chords: below)
+const SUBS = ['synth', 'chords', 'fx'];   // panels opened from another panel (Chords: below; Effects from Groove)
 let subBack = null, sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { start(){}, edit(){} };
 export const setSynthHooks = h => { synthHooks = h; };
 const titleOf = tab => { const r = tabs.find(t => t.dataset.tab === tab); return r ? r.querySelector('.gk').textContent : 'Setup'; };
