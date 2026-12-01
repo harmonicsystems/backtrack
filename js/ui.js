@@ -1,7 +1,7 @@
 // Everything on screen: readouts, the circle and the four-beat view, the Setup sheet, night mode, the shortcut card.
 import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
          LINES, inst, writtenKey, tuneLabel, tuneHome, isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
-         describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, ladderSpans, ladderFits, ladderWords, ladderEvery,
+         describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
          programming, partAt, presetLabel } from './state.js';
 import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, harmonicInfo } from './synth.js';
@@ -42,7 +42,9 @@ export function initControls(){
   $('mbeat').innerHTML = BEATS.map(b => `<option value="${b.id}">${b.name} · ${b.bpm}</option>`).join('');
   $('mkit').innerHTML = KITS.map(k => `<option value="${k.id}">${k.name}</option>`).join('');
   fillProg();
-  for(const id of ['lscale', 'tlscale']) $(id).innerHTML = LSCALES.map(([c, l]) => `<option value="${c}">${l}</option>`).join('');
+  const opt = ([c, l]) => `<option value="${c}">${l}</option>`;
+  for(const id of ['lscale', 'tlscale']) $(id).innerHTML = LSCALES.filter(x => !LMODES.includes(x[0])).map(opt).join('')
+    + `<optgroup label="Modes">${LSCALES.filter(x => LMODES.includes(x[0])).map(opt).join('')}</optgroup>`;
   initSynth(); initChords();
   for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');

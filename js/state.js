@@ -73,8 +73,17 @@ const WASH_UP = ['Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B','C'];   // the
 // ---- the ladder: the drone climbs a scale a step at a time to the top of a span, and comes back down to where it
 //      started. A generated progression ('ld'), in Groove (Drone ▸ Moves) and in Tune (g.tlad), from one definition:
 //      the scale's degrees up to the span, then back, home once a round. ----
-export const LSCALES = [['c','Half steps',[0,1,2,3,4,5,6,7,8,9,10,11,12]],['maj','Major scale',[0,2,4,5,7,9,11,12]],['min','Minor scale',[0,2,3,5,7,8,10,12]],
-  ['pen','Pentatonic',[0,2,4,7,9,12]],['wt','Whole steps',[0,2,4,6,8,10,12]]];
+// A row: code, menu label, the steps in semitones, and for the scales of the major scale's notes (the modes) where home
+// sits in its parent major (Dorian starts on its 2nd: 2). The parent gives the signature, the spelling and the solfège.
+export const LSCALES = [['c','Half steps',[0,1,2,3,4,5,6,7,8,9,10,11,12]],['maj','Major scale',[0,2,4,5,7,9,11,12],0],['min','Minor scale',[0,2,3,5,7,8,10,12],9],
+  ['pen','Pentatonic',[0,2,4,7,9,12],0],['wt','Whole steps',[0,2,4,6,8,10,12]],
+  ['lyd','Lydian',[0,2,4,6,7,9,11,12],5],['mix','Mixolydian',[0,2,4,5,7,9,10,12],7],['dor','Dorian',[0,2,3,5,7,9,10,12],2],['phr','Phrygian',[0,1,3,5,7,8,10,12],4]];
+export const MODES = ['lyd','mix','dor','phr'];
+// How far home sits above its parent major (Dorian: 2, minor: 9); 0 for the rest. A Tune or Groove ladder only.
+export const modeShift = (g = S) => progCode(g) === 'ld' ? lscale(g)[3] || 0 : 0;
+// The parent major's key id (D Dorian: C)
+export const parentKey = (g = S, k = g.key) => CHROMA[(CHROMA.indexOf(k) - modeShift(g) + 12) % 12];
+export const modeWord = (g = S) => progCode(g) !== 'ld' ? 'major' : g.lscale === 'min' ? 'minor' : MODES.includes(g.lscale) ? lscale(g)[1] : 'major';
 export const LSPANS = [['3','a 3rd',4],['4','a 4th',5],['5','a 5th',7],['8','an octave',12]];
 export const LSECS = ['4','6','8','12','16'];
 const lscale = g => LSCALES.find(x => x[0] === g.lscale) || LSCALES[0];
@@ -82,7 +91,7 @@ const lscale = g => LSCALES.find(x => x[0] === g.lscale) || LSCALES[0];
 // has no such note (a pentatonic has no 4th).
 export function ladderTop(g = S, span = g.lspan){
   const d = lscale(g)[2], sp = LSPANS.find(x => x[0] === span) || LSPANS[2];
-  return d.includes(sp[2]) ? sp[2] : sp[0] === '3' && d.includes(3) ? 3 : 0;
+  return d.includes(sp[2]) ? sp[2] : sp[0] === '3' && d.includes(3) ? 3 : sp[0] === '4' && d.includes(6) && d.includes(7) ? 6 : 0;   // Lydian's 4th is raised
 }
 export const ladderSpans = (g = S) => LSPANS.filter(x => ladderTop(g, x[0]) > 0);
 export function ladderOffs(g = S){
@@ -91,6 +100,9 @@ export function ladderOffs(g = S){
 }
 // How far above home a ladder stands in bar `bar`, in semitones (0 without a ladder, and in the count-in).
 export const ladderOff = (bar, g = S) => { if(progCode(g) !== 'ld' || bar < 0) return 0; const o = ladderOffs(g); return o[Math.floor(bar / progEvery(g)) % o.length]; };
+// Whether a ladder is on its way down in bar `bar` (the top and home count as going up)
+export const ladderDown = (bar, g = S) => { if(progCode(g) !== 'ld' || bar < 0) return false; const o = ladderOffs(g);
+  return Math.floor(bar / progEvery(g)) % o.length > o.indexOf(Math.max(...o)); };
 // Which progression a setup (S or a take) plays: Groove's own, Tune's ladder, none in Breathe and Noise.
 export const progCode = (g = S) => g.mode === 'tune' ? (g.tlad === 'on' ? 'ld' : 'off') : g.mode === 'breathe' || g.mode === 'noise' ? 'off' : g.prog || 'off';
 export const progOf = (code = progCode(S)) => PROGS.find(p => p[0] === code) || PROGS[0];
@@ -159,19 +171,35 @@ export function untilMs(len, now = Date.now()){
   if(d.getTime() < now + 20000) d.setDate(d.getDate() + 1);
   return d.getTime();
 }
-// Solfège for a ladder's step, movable do. Major, and the pentatonic (five of its notes): Do = the pitch it starts from.
-// Minor is la-based (David's choice, 2026-11-17): the same seven syllables from La, so the starting pitch is La and the
-// half steps stay Ti–Do and Mi–Fa. '' for half steps and whole steps, which keep their note names.
-const SOLFA = { 0:'Do', 2:'Re', 4:'Mi', 5:'Fa', 7:'Sol', 9:'La', 11:'Ti', 12:'Do' };
-const SOLMIN = { 0:'La', 2:'Ti', 3:'Do', 5:'Re', 7:'Mi', 8:'Fa', 10:'Sol', 12:'La' };
-export const solfa = (off, g = S) => progCode(g) !== 'ld' ? '' : (g.lscale === 'min' ? SOLMIN : g.lscale === 'maj' || g.lscale === 'pen' ? SOLFA : {})[off] || '';
+// Solfège, movable do. The chromatic syllables rise going up (Di Ri Fi Si Li) and fall coming down (Te Le Se Me Ra);
+// the major scale's own notes are the same in both. Major and pentatonic: Do = the pitch the ladder starts from. Minor
+// is la-based (David's choice, 2026-11-17), and so are the modes, each from its own syllable of the parent major:
+// Dorian from Re, Phrygian from Mi, Lydian from Fa, Mixolydian from Sol (so the half steps stay Mi–Fa and Ti–Do).
+// Half steps and whole steps sing the chromatic syllables (whole steps: Do Re Mi Fi Si Li Do, down Do Te Le Se Mi Re Do).
+export const SOL_UP = ['Do','Di','Re','Ri','Mi','Fa','Fi','Sol','Si','La','Li','Ti'], SOL_DN = ['Do','Ra','Re','Me','Mi','Fa','Se','Sol','Le','La','Te','Ti'];
+export const solfa = (off, g = S, down = false) => progCode(g) !== 'ld' ? '' : (down ? SOL_DN : SOL_UP)[(((off + modeShift(g)) % 12) + 12) % 12];
+export const ladderSyl = (bar, g = S) => solfa(ladderOff(bar, g), g, ladderDown(bar, g));
+// A chord's root as a syllable in the key (movable do): the step's offset, with the numerals' chromatic roots
+// (♭II Ra, ♭III Me, ♯IV Fi, ♭VI Le, ♭VII Te), so the syllable always agrees with the numeral and the chord's name
+// (the chromatic progression's D♭ is ♭II, Ra). A ladder's step its own way (ladderSyl): Di Ri going up. '' with no progression.
+export function stepSyl(bar, g = S){
+  const code = progCode(g); if(code === 'off') return '';
+  if(code === 'ld') return ladderSyl(bar, g);
+  const offs = progOffs(g), i = bar < 0 ? 0 : Math.floor(bar / progEvery(g)) % offs.length, off = offs[i];
+  return SOL_NUM[(((walksDown(g) ? -off : off) % 12) + 12) % 12];
+}
+const SOL_NUM = ['Do','Ra','Re','Me','Mi','Fa','Fi','Sol','Le','La','Te','Ti'];   // as the numerals: I ♭II II ♭III III IV ♯IV V ♭VI VI ♭VII VII
 // A ladder's notes, spelled for its key: sharps from the sharp keys (A major: C♯, not D♭), flats from the rest.
-// A minor ladder reads its relative major's signature (G minor: B♭, not A♯), so only E and B minor take sharps.
+// A minor ladder or a mode reads its parent major's signature (G minor: B♭, not A♯; E Phrygian: no sharps).
 const SHARPN = { Db:'C♯', Eb:'D♯', Gb:'F♯', Ab:'G♯', Bb:'A♯' };
 // With note names set to Sharps, Flats or Both, the setting's names instead.
-export const ladNote = (g, off) => { const id = WASH_UP[(((WASH_UP.indexOf(g.key) + off) % 12) + 12) % 12];
+// Half steps and whole steps spell the notes outside the key as they're sung: sharps going up (Di, C♯), flats coming
+// down (Ra, D♭), so the name and the syllable agree.
+export const outOfKey = (off, g = S) => ![0,2,4,5,7,9,11].includes((((off + modeShift(g)) % 12) + 12) % 12);
+export const ladNote = (g, off, down = false) => { const id = WASH_UP[(((WASH_UP.indexOf(g.key) + off) % 12) + 12) % 12];
   if(S.acc !== 'key') return keyLabel(id);
-  return (g.lscale === 'min' ? ['E','B'] : ['G','D','A','E','B']).includes(g.key) && SHARPN[id] ? SHARPN[id] : plain(id); };
+  if(['c','wt'].includes(g.lscale) && outOfKey(off, g)) return down ? plain(id) : SHARPN[id] || plain(id);
+  return ['G','D','A','E','B'].includes(parentKey(g)) && SHARPN[id] ? SHARPN[id] : plain(id); };   // a minor or modal ladder: its parent major's
 const noteFrom = (g, off) => keyLabel(WASH_UP[(((WASH_UP.indexOf(g.key) + off) % 12) + 12) % 12]);
 // A note's name by its degree in the major key (III in A is C♯, ♭VII in A is G, IV in F is B♭). A name that would
 // need a double accidental, or C♭ F♭ E♯ B♯, takes the plain one (IV in G♭ reads B). Note names set to Sharps or Flats
@@ -204,7 +232,7 @@ export function droneLine(g = S, k = keyLabel(g.key)){
 // "up a 5th and back" (half steps), "up a major scale to the 5th and back"
 export function ladderWords(g = S){
   const sp = (LSPANS.find(x => x[0] === g.lspan) || LSPANS[2])[1], sc = lscale(g);
-  return sc[0] === 'c' ? `up ${sp} and back` : `${sc[1].toLowerCase()} up ${sp} and back`;
+  return sc[0] === 'c' ? `up ${sp} and back` : `${MODES.includes(sc[0]) ? sc[1] : sc[1].toLowerCase()} up ${sp} and back`;
 }
 // How long a ladder's step lasts, in words: "every 8 s" (Tune without drums), "every 2 bars"
 export const ladderEvery = (g = S) => g.mode === 'tune' && !+g.tdrums ? `every ${g.tlsec} s` : `every ${progEvery(g) === 1 ? 'bar' : progEvery(g) + ' bars'}`;
@@ -221,7 +249,9 @@ export function progNote(g = S){
   if(p[0] === 'ld'){ const offs = ladderOffs(g), up = offs.slice(0, offs.length / 2 + 1).map(o => ladNote(g, o));
     const fold = g.dsrc !== 'synth' && !ladderFits(g);
     const oct = offs[up.length - 1] === 12, list = up.length > 6 ? up.slice(0, 3).join(', ') + ' … ' + (oct ? 'the ' + up[0] + ' above' : up[up.length - 1]) : up.join(', ');
-    const syl = offs.slice(0, up.length).map(o => solfa(o, g)), sung = syl[0] ? ` The cue names each step in solfège: ${syl.join(', ')}.` : '';
+    const syl = offs.slice(0, up.length).map(o => solfa(o, g)), dn = offs.slice(up.length - 1).concat(0).map(o => solfa(o, g, true));
+    const chrom = syl.join() !== dn.slice().reverse().join(), short = a => a.length > 8 ? a.slice(0, 3).join(', ') + ' … ' + a[a.length - 1] : a.join(', ');
+    const sung = ` The cue names each step in solfège: ${chrom ? short(syl) + ' going up, ' + short(dn) + ' coming down' : syl.join(', ')}.`;
     return `${list}, then back down to ${up[0]}, a move ${ladderEvery(g)}.${sung}${fold ? ' The Wash has no room to climb that far from ' + up[0] + ', so it drops an octave on the way; the Synth climbs straight.' : ''}`; }
   if(p[0] === 'ub'){ const d = walksDown(g), ws = [0, 1, 2, 3, 4, 5].map(o => noteFrom(g, d ? -o : o));
     return `${ws.join(', ')}, then back ${d ? 'up' : 'down'} to ${ws[0]}${every}. A half step each move${d ? ' (no room above ' + ws[0] + ', so it walks down)' : ''}.`; }
@@ -651,7 +681,7 @@ export function applyPreset(str){
       else if(t[0] === 'g' && TEMPOS.includes(+t.slice(1))) S.tdrums = t.slice(1);
       else if(t === 'lr') S.tlines = 'ro'; else if(t === 'lmaj' || t === 'lmin') S.tlines = t.slice(1);
       else if(/^r[123]$/.test(t)) S.treg = t[1];
-      else if((g = /^u(c|maj|min|pen|wt)([3458])(?:\.(4|6|8|12|16))?(?:\.b([1248]))?$/.exec(t))){ S.tlad = 'on'; S.lscale = g[1]; S.lspan = g[2]; S.tlsec = g[3] || '8'; S.tlbars = g[4] || '2'; }
+      else if((g = /^u(c|maj|min|pen|wt|lyd|mix|dor|phr)([3458])(?:\.(4|6|8|12|16))?(?:\.b([1248]))?$/.exec(t))){ S.tlad = 'on'; S.lscale = g[1]; S.lspan = g[2]; S.tlsec = g[3] || '8'; S.tlbars = g[4] || '2'; }
     }
     if(!ladderTop(S)) S.lspan = '8';                    // (a span the scale has no note for)
     return true;
@@ -686,7 +716,7 @@ export function applyPreset(str){
     else if(t[0]==='k'){ kSeen = true; const g = /^(0|[1234bostvdr]|c([1-4])\.([0-3]{2,32}))$/.exec(v);
       if(g){ if(g[1] === '0') S.click = 'off'; else if(g[2]){ S.click = 'c'; S.csub = g[2]; S.cells = g[3]; } else S.click = g[1]; } }
     else if(t==='w0') S.wash = 'off';
-    else if(t[0]==='p'){ const g = /^(4|5|6|iv|mn|mi|bl|ch|ub|c4)(?:\.([1248]))?$/.exec(v), l = /^ld(c|maj|min|pen|wt)([3458])(?:\.([1248]))?$/.exec(v);
+    else if(t[0]==='p'){ const g = /^(4|5|6|iv|mn|mi|bl|ch|ub|c4)(?:\.([1248]))?$/.exec(v), l = /^ld(c|maj|min|pen|wt|lyd|mix|dor|phr)([3458])(?:\.([1248]))?$/.exec(v);
       const x = /^x((?:[0-9ab]m?){1,12})(?:\.([1248]))?(?:~(.+))?$/.exec(v);                         // px09m50: your own chords, ~Blue_Moon their name
       if(g){ S.prog = g[1]; S.pbars = g[2] || '4'; } else if(l){ S.prog = 'ld'; S.lscale = l[1]; S.lspan = l[2]; S.pbars = l[3] || '4'; }   // (ub: up and back)
       else if(x){ S.prog = 'x'; S.pcust = x[1]; S.pbars = x[2] || '4'; S.pname = cleanName((x[3] || '').replace(/_/g, ' ')); } }
