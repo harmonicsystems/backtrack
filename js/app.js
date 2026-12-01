@@ -1,6 +1,6 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, restore, save, applyPreset, presetString, LAB, XRAY, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderFits, solfa, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, untilMs, lenLabel, programming, saveProgramming, partAt } from './state.js';
+         walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
@@ -16,6 +16,7 @@ import { logSession, listSessions } from './history.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged } from './viewer.js';
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
+import { initSing } from './sing.js';
 
 // The beat-view lab loads only with ?lab; until it arrives (or without ?lab) these hooks do nothing.
 let lab = null;
@@ -360,6 +361,20 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 
 // ---- startup ----
 restore(); adoptChords(); initControls(); initSheet(); initNight(); initShortcutCard(); update();
+// Sing the key (Setup ▸ Drone): the chosen key goes through the Key menu, so it is exactly a key change there. While a
+// groove plays, the tracker is told where the drone is (its highest root-class harmonic, as Tune's), so the drone's
+// own leak into the mic isn't taken for your note.
+initSing({
+  setKey: k => { $('key').value = k; $('key').dispatchEvent(new Event('change')); },
+  droneHz: () => {
+    if(!running || held || runMode !== 'groove' || !washWanted()) return 0;
+    const b = clock.live && clock.tl ? Math.max(-1, clock.tl.at(ctx.currentTime - clock.t0).bar) : -1, d = droneAt(b, S);
+    if(S.dsrc !== 'synth') return FREQ[d.key] * d.rate * tuning();
+    const w = levelsOf(S.snotes); let top = 1;
+    for(const n of [1, 2, 4, 8, 16]) if(w[n - 1] > 0) top = n;
+    return synthF(d) * top;
+  },
+});
 initAudioFile();
 if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {}); prefetchDrones();
 
