@@ -415,24 +415,58 @@ if(ms){
 //      element wins "now playing" over Web Audio (bestEligibleSessionForRemoteControls). So while a session plays, a
 //      hidden <audio> loops two seconds of silence (it must be longer than 0.95 s and not muted to be eligible). With it,
 //      Play and Pause reach the handlers above too. It pauses with a hold and lets go of its source at a stop, so the
-//      car can't start anything after a stop and the page's audio session can still switch off (the CarPlay rate fix). ----
-let quiet = null, quietUrl = '';
-function silence(){                                    // a 2 s, 8 kHz, 16-bit mono WAV of zeros
+//      car can't start anything after a stop and the page's audio session can still switch off (the CarPlay rate fix).
+//      Its length must not show as the session's (David saw "0:00 … −0:02" on the lock screen). MediaSessionManagerCocoa
+//      leaves a duration that isn't finite out of Now Playing, so the lock screen and the car show no time bar, but
+//      Safari can't be told so through setPositionState: WebKit's MediaPositionState.idl says `double duration`, which
+//      throws on Infinity (Chrome's is unrestricted). So the player plays a silent live stream instead: a
+//      MediaStreamDestination on the context, whose duration is Infinity. WebKit gives a media-stream element Now Playing
+//      and remote commands when the page's media session has action handlers or metadata (MediaElementSession::
+//      hasNowPlayingInfo), and we set both. The 2 s WAV stays as the fallback. ----
+let quiet = null, quietUrl = '', quietDest = null, quietWav = false;
+function silence(){                                    // a 2 s, 8 kHz, 16-bit mono WAV of zeros (the fallback)
   const sr = 8000, n = sr * 2, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
   const w = (o, t) => { for(let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   return URL.createObjectURL(new Blob([b], { type:'audio/wav' }));
 }
+const quietSet = () => !!(quiet && (quiet.srcObject || quiet.getAttribute('src')));
+function quietSource(){
+  if(!quietWav && ctx && ctx.state !== 'closed' && ctx.createMediaStreamDestination && 'srcObject' in quiet){
+    if(quietDest && quietDest.context === ctx && quiet.srcObject) return 'stream';
+    try{
+      quietDest = ctx.createMediaStreamDestination();    // nothing connected to it: a silent track with no end
+      quiet.removeAttribute('src'); quiet.srcObject = quietDest.stream; quiet.loop = false;
+      return 'stream';
+    }catch(e){ quietDest = null; }
+  }
+  if(!quiet.getAttribute('src')){ quiet.srcObject = null; quietUrl = quietUrl || silence(); quiet.loop = true; quiet.src = quietUrl; }
+  return 'wav';
+}
 function quietOn(){                                    // (first from a tap: start() runs inside it)
   if(!ms) return;
-  if(!quiet){ quiet = new Audio(); quiet.loop = true; quiet.setAttribute('playsinline', ''); }
-  if(!quiet.getAttribute('src')){ quietUrl = quietUrl || silence(); quiet.src = quietUrl; }
+  if(!quiet){ quiet = new Audio(); quiet.setAttribute('playsinline', ''); }
+  const kind = quietSource();
+  endless();
   if(!quiet.paused) return;
-  const p = quiet.play(); if(p) p.then(() => emit('remote', 'silent player on (the car’s ⏭ ⏮ can reach the app)'), e => emit('remote', `silent player refused: ${e.name}`));
+  const p = quiet.play();
+  if(p) p.then(() => emit('remote', `silent player on (${kind === 'stream' ? 'live stream, no time bar' : '2 s loop'}; the car’s ⏭ ⏮ can reach the app)`), e => {
+    emit('remote', `silent player refused: ${e.name} (${kind})`);
+    if(kind === 'stream' && running && !held){ quietWav = true; quietDrop(); quietOn(); }   // fall back to the loop for this page
+  });
 }
 const quietPause = () => { if(quiet && !quiet.paused) quiet.pause(); };
-function quietOff(){ if(!quiet || !quiet.getAttribute('src')) return; quiet.pause(); quiet.removeAttribute('src'); quiet.load(); emit('remote', 'silent player off'); }
+function quietDrop(){
+  quiet.pause(); quiet.srcObject = null; quiet.removeAttribute('src'); quiet.load();
+  if(quietDest){ try{ quietDest.disconnect(); }catch(e){} quietDest = null; }
+}
+function quietOff(){
+  try{ ms && ms.setPositionState && ms.setPositionState(); }catch(e){}   // nothing playing: no position at all
+  if(!quietSet()) return; quietDrop(); emit('remote', 'silent player off');
+}
+// no end, where the browser takes it: Chrome accepts Infinity (the spec's "live"); Safari throws, and the stream does it there
+function endless(){ try{ ms && ms.setPositionState && ms.setPositionState({ duration: Infinity, playbackRate: 1, position: 0 }); }catch(e){} }
 
 const UP = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const keySel = () => ({ groove:'key', breathe:'bkey', tune:'tkey' })[S.mode];
