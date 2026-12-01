@@ -1,7 +1,7 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, restore, save, applyPreset, presetString, LAB, XRAY, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderFits, solfa, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, untilMs, lenLabel, programming, saveProgramming, partAt } from './state.js';
-import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone } from './audio.js';
+import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
@@ -55,7 +55,7 @@ function mediaMeta(){
 }
 let guideKey = '';
 function update(){
-  render(); save(); mediaMeta(); viewChanged(); quickShow();
+  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply();
   const gk = [S.key, S.tinst, S.tlines, S.treg].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
   if(!running) tuneIdle();
 }
@@ -584,6 +584,11 @@ bind('fine', 'input'); $('fine').addEventListener('change', () => { endTake(); r
 bind('dvol', 'input', () => { if(ctx) fadeTo(bus.drums.gain, +S.dvol, .05); });
 // where the session arrives (Tempo ramp ▸ Over the session): a tempo, a key, or both; a change restarts the move
 for(const id of ['tobpm', 'tokey']) $(id).addEventListener('change', () => { endTake(); S[id] = $(id).value; conform(); update(); prefetchDrones(); prefetchLoops(); restart(); });
+// Setup ▸ Groove ▸ Effects: heard at once, nothing restarts (and, like the volumes, they don't end a take)
+for(const k of ['fxc', 'fxr', 'fxd']) $(k).addEventListener('click', e => { const b = e.target.closest(`[data-${k}]`); if(!b) return; S[k] = b.dataset[k]; update(); });
+// a level moved while its effect is off turns it on (a Room reverb, a dotted-8th delay)
+$('fxrl').addEventListener('input', () => { S.fxrl = $('fxrl').value; if(S.fxr === '0' && +S.fxrl > 0) S.fxr = 'room'; update(); });
+$('fxdl').addEventListener('input', () => { S.fxdl = $('fxdl').value; if(S.fxd === '0' && +S.fxdl > 0) S.fxd = '8d'; update(); });
 bind('wvol', 'input', () => { if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
 bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); } } }, true);   // (a key walk starts over from the new key)
 // The Drone menu (Wash · Synth · Off): a new source crossfades in over 1.5 s, the moves already scheduled follow it.

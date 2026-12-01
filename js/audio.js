@@ -1,8 +1,10 @@
 // The audio engine: one AudioContext, its buses, file loading, the drone player, clicks and reference tones.
 import { S, FREQ, washWanted, tuning, synthSpec, synthVoicing, droneAt, progMinor } from './state.js';
 import { makeBank } from './synth.js';
+import { makeFx, fxSpec } from './fx.js';
 
 export let ctx = null;
+let fx = null;   // the backing's effects (fx.js), built with each context
 // wash → swellLP (brightness) → swellAmp (level) → master: flat in Groove, the breath's swell in Breathe.
 // Everything a session plays (drums, click, the drone's swell chain, the breath cues) runs through bus.session, so a
 // session length can fade the whole thing out on the audio clock; reference tones and take playback go straight to master.
@@ -50,7 +52,10 @@ export function ensureCtx(){
     for(const b of ['drums','click','noise']){ bus[b] = ctx.createGain(); bus[b].connect(bus.session); }
     bus.wash = ctx.createGain(); bus.swellLP = ctx.createBiquadFilter(); bus.swellAmp = ctx.createGain();
     bus.swellLP.type = 'lowpass'; bus.swellLP.Q.value = .5; bus.swellLP.frequency.value = 20000;
-    bus.wash.connect(bus.swellLP).connect(bus.swellAmp).connect(bus.session);
+    // the backing's effects (fx.js): the drums and the drone pass through them on the way to the session's fade
+    fx = makeFx(ctx, bus.session); bus.drums.disconnect(); bus.drums.connect(fx.drums);
+    bus.wash.connect(bus.swellLP).connect(bus.swellAmp).connect(fx.drone);
+    fx.set(fxSpec(S), true); fx.built = true; { const s = fxSpec(S); fxKey = s ? [s.comp, s.room, s.rl, s.delay, s.dl].join() : ''; }
     bus.drums.gain.value = +S.dvol; bus.wash.gain.value = +S.wvol; bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol;
     // Lock screen / media widget / CarPlay Pause and Play go straight to the AudioContext in WebKit
     // (AudioContext::didReceiveRemoteControlCommand: Pause → suspendPlayback, Play → mayResumePlayback),
@@ -99,7 +104,7 @@ export function closeCtx(why){
   if(!ctx || hooks.running() || hooks.busy()) return false;
   const old = ctx;
   clearTimeout(idleTimer); idleTimer = 0; washGen++; for(const c of chains){ c.done = true; clearTimeout(c.timer); } chains = []; bank = null;
-  clickBus = null; machBus = null; dying.clear();
+  clickBus = null; machBus = null; dying.clear(); fx = null;
   old.onstatechange = null; ctx = null;
   if(old.sampleRate >= 44100) lastRate = old.sampleRate;             // (a call-quality 16/24 kHz engine mustn't set what renders decode at)
   lastLatency = (old.baseLatency || 0) + (old.outputLatency || 0);
@@ -108,6 +113,19 @@ export function closeCtx(why){
   emit('close', { why, rate: old.sampleRate });
   return true;
 }
+
+// The effects follow S (Setup ▸ Groove ▸ Effects, the mode, the Drums level); fxTempo gives the echo the groove's
+// quarter note from a bar line on (groove.js).
+// Called from every update(): only a real change reaches the graph (a Drums drag fires many times a second).
+let fxKey = '';
+export function fxApply(){
+  if(!fx) return;
+  const s = fxSpec(S), k = s ? [s.comp, s.room, s.rl, s.delay, s.dl].join() : '';
+  if(k === fxKey && fx.built) return fx.level(S.dvol);
+  fxKey = k; fx.built = true; fx.set(s);
+}
+export function fxTempo(quarter, at){ if(fx) fx.tempo(quarter, at); }
+export const fxReduction = () => fx ? fx.reduction() : 0;
 
 // Drop whatever is scheduled on p and glide to v. The glide starts one sample after the cancel point: a curve cut
 // short by cancelAndHoldAtTime can end a hair past `now`, and an event inside a curve throws (seen in ~7% of stops

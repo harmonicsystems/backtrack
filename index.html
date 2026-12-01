@@ -237,6 +237,11 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .synthbtn{width:100%; min-height:42px; display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:var(--fs-base); font-weight:500; text-align:left; padding:9px 10px 9px var(--sp-2); background:var(--bg); color:var(--text)}
 .synthbtn span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .synthbtn[hidden]{display:none}
+.srow{display:flex; align-items:center; gap:var(--sp-2)}
+.srow .seg{flex:0 1 240px; min-width:0}
+.fxbtn{margin-left:auto; flex:none; min-height:40px; padding:7px 10px; font-weight:500; white-space:nowrap}
+.fxbtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
+.flabel .fxon{font-weight:400; color:var(--text-muted)}
 /* Setup ▸ Chords: your own progression. The steps in order (four to a line, room for twelve so the sheet keeps one
    height), then the chords to pick from: the key's own six, then the other six roots. */
 .csteps{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); grid-auto-rows:42px; gap:6px; min-height:138px; align-content:start}
@@ -659,6 +664,7 @@ body.lab #bhint{margin-left:auto}
         <button class="grow" data-tab="tladder" data-modes="tune" aria-controls="panel-tladder"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h4v-4h4v-4h4V7h4"/></svg><span class="gk">Ladder</span><span class="gv" id="gv-tladder"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow sub" data-tab="synth" data-modes="groove breathe tune" aria-controls="panel-synth"><span class="gk">Synth</span></button>
         <button class="grow sub" data-tab="chords" data-modes="groove" aria-controls="panel-chords"><span class="gk">Chords</span></button>
+        <button class="grow sub" data-tab="fx" data-modes="groove" aria-controls="panel-fx"><span class="gk">Effects</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="neq" data-modes="noise" aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="nwave" data-modes="noise" aria-controls="panel-nwave"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c3 0 4-6 8-6 3 0 3 4 6 4 2 0 3-2 6-2"/><path d="M2 19c3 0 4-3 8-3 3 0 3 2 6 2 2 0 3-1 6-1"/></svg><span class="gk">Waves</span><span class="gv" id="gv-nwave"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -669,7 +675,7 @@ body.lab #bhint{margin-left:auto}
       </div>
     </section>
     <section class="panel" id="panel-groove" role="tabpanel">
-      <div class="seg" id="soundsw" role="group" aria-label="Sound"><button data-sound="drums" aria-pressed="true">Drums</button><button data-sound="click" aria-pressed="false">Click</button><button data-sound="machine" aria-pressed="false">Machine</button></div>
+      <div class="srow"><div class="seg" id="soundsw" role="group" aria-label="Sound"><button data-sound="drums" aria-pressed="true">Drums</button><button data-sound="click" aria-pressed="false">Click</button><button data-sound="machine" aria-pressed="false">Machine</button></div><button class="btn fxbtn" id="gfx" data-opens="fx"></button></div>
       <div class="tempo">
         <div class="tempo-now" aria-live="polite"><span class="bpm"><span id="bpmnow">96</span><small>bpm<span id="bpmnote"></span></small></span><span class="labels"><span class="genre" id="genrenow">Hip-hop · R&amp;B</span><span class="classical" id="classnow">Andante</span></span></div>
         <div class="track drums-only" id="tempotrack"><input type="range" id="tempo" min="0" max="6" step="1" value="3" aria-label="Groove"></div>
@@ -880,6 +886,14 @@ body.lab #bhint{margin-left:auto}
         <div class="pchips n3" id="stp" role="group" aria-label="Sound"></div>
         <div class="hblock"><div class="hbars" id="stbars" role="group" aria-label="Each note's own harmonics"></div><div class="schint hread" id="stread" aria-live="polite"></div></div>
       </div>
+    </section>
+
+    <section class="panel" id="panel-fx" role="tabpanel" hidden>
+      <div class="field"><span class="flabel">Compression <span class="fxon">on the drums</span></span><div class="chips" id="fxc" role="group" aria-label="Compression on the drums"></div></div>
+      <div class="field"><span class="flabel">Reverb <span class="fxon">on the drums and the drone</span></span><div class="chips" id="fxr" role="group" aria-label="Reverb on the drums and the drone"></div>
+        <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxrl" min="0" max="100" step="5" value="30" aria-label="Reverb level"></span><output id="fxrlout">30</output></label></div>
+      <div class="field"><span class="flabel">Delay <span class="fxon">on the drums, in time</span></span><div class="chips" id="fxd" role="group" aria-label="Delay on the drums"></div>
+        <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxdl" min="0" max="100" step="5" value="30" aria-label="Delay level"></span><output id="fxdlout">30</output></label></div>
     </section>
 
     <section class="panel" id="panel-chords" role="tabpanel" hidden>
