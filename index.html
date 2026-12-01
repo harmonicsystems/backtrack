@@ -432,6 +432,32 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .schint b{color:var(--text); font-weight:600}
 .tones{display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-2)}
 .tones[hidden]{display:none}
+/* the Drone panel's last row: the reference tones (or the Synth button) and Sing beside them */
+.dend{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--sp-2)}
+.dend > [hidden]{display:none}
+.singbtn{display:flex; align-items:center; gap:4px; padding-inline:10px}
+.singbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round}
+/* Sing: covers the Drone panel while it listens (no height of its own) */
+#panel-drone{position:relative}
+.sing{position:absolute; inset:0; z-index:2; background:var(--surface); display:grid; grid-template-rows:auto 1fr auto auto auto; gap:var(--sp-3);
+  padding:var(--sp-1) var(--sp-4) var(--sp-4); align-items:center}
+.sing[hidden]{display:none}
+.singtop{display:grid; gap:2px; text-align:center}
+.singtop b{font-size:var(--fs-base)}
+.singnote{display:grid; justify-items:center; gap:2px}
+#singnote{font-size:56px; line-height:1; font-weight:600; font-variant-numeric:tabular-nums; min-height:56px}
+.sing[data-state="listen"] #singnote{color:var(--text-muted)}
+.singlevel{height:6px; border-radius:3px; background:var(--border-color); overflow:hidden}
+.singlevel i{display:block; height:100%; width:100%; background:var(--primary); transform-origin:left; transform:scaleX(0)}
+.sing[data-state="done"] .singlevel{visibility:hidden}
+.singpick{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
+.singpick[hidden]{display:none}
+.singpick .btn{display:grid; gap:2px; padding:8px 2px; font-weight:500; white-space:normal}
+.singpick .btn b{font-size:var(--fs-base); font-weight:600}
+.singpick .btn.on{border-color:var(--primary); border-width:2px}   /* the key it's in now */
+.singbar{display:flex; justify-content:center; gap:var(--sp-2)}
+.singbar .btn{min-width:96px}
+.singbar [hidden]{display:none}
 .btn:disabled{opacity:.45; cursor:default}
 
 .badge{display:inline-block; font-size:12px; font-weight:600; padding:2px var(--sp-2); border-radius:var(--radius-sm);
@@ -704,9 +730,19 @@ body.lab #bhint{margin-left:auto}
       <div class="schint" id="prognote" hidden></div>
       <button class="btn synthbtn" id="gchords" data-opens="chords" hidden></button>
       <label class="slider"><span>Drone</span><span class="track"><input type="range" id="wvol" min="0" max="1" step="0.05" value="0.6"></span><output id="wvolout">60</output></label>
-      <button class="btn synthbtn" id="gsynth" data-opens="synth" hidden></button>
-      <div class="tones" role="group" aria-label="Reference tones">
-        <button class="btn" data-tone="0.5">Low root</button><button class="btn" data-tone="1">Root</button><button class="btn" data-tone="1.5">Fifth</button>
+      <div class="dend">
+        <button class="btn synthbtn" id="gsynth" data-opens="synth" hidden></button>
+        <div class="tones" role="group" aria-label="Reference tones">
+          <button class="btn" data-tone="0.5">Low root</button><button class="btn" data-tone="1">Root</button><button class="btn" data-tone="1.5">Fifth</button>
+        </div>
+        <button class="btn singbtn" id="gsing" aria-label="Sing the key: hum a note and choose what it is in the key"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
+      </div>
+      <div class="sing" id="sing" hidden role="group" aria-labelledby="singtitle">
+        <div class="singtop"><b id="singtitle">Hum a note and hold it</b><span class="schint">The mic listens only while this shows. Nothing is recorded.</span></div>
+        <div class="singnote" aria-live="polite"><span id="singnote">·</span><span class="schint" id="singcents"></span></div>
+        <div class="singlevel" aria-hidden="true"><i id="singlevel"></i></div>
+        <div class="singpick" id="singpick" hidden role="group" aria-label="Your note is the key's"></div>
+        <div class="singbar"><button class="btn" id="singagain" hidden>Again</button><button class="btn" id="singcancel">Cancel</button></div>
       </div>
     </section>
 
