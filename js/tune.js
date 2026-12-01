@@ -1,14 +1,14 @@
 // Tune mode on screen: your note in the circle, the pitch line under it (the whole screen when horizontal) over the
 // key's guide lines, and a quiet spoken summary when a phrase ends. Detection is pitch.js; drawing is trace.js.
 // Judgment-free by design: closeness shows as a line growing brighter and words like "5¢ above", never colour.
-import { S, FREQ, CHROMA, inst, writtenKey, synthF } from './state.js';
+import { S, FREQ, CHROMA, inst, writtenKey, synthF, modeShift } from './state.js';
 import { levelsOf } from './synth.js';
 import { $, put, reduced, toast } from './ui.js';
 import { listMics, findMics, micPick, setMicPick, micOpen, builtinMic, findBuiltin, currentInput } from './mic.js';
 import { createPitchModel, createTraceView } from './trace.js';
 
 // Note names follow the written key signature: sharp keys spell with ♯, the rest with ♭ (C mixes, as players read it).
-// Minor lines, and a minor ladder, read from the relative major's signature (D minor: B♭, not A♯).
+// Minor lines, and a minor or modal ladder, read from the parent major's signature (D minor: B♭, not A♯).
 const FLAT = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], SHARP = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const MIXED = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const BOTH = SHARP.map((n, i) => n === FLAT[i] ? n : `${n}/${FLAT[i]}`);
@@ -17,8 +17,8 @@ const spelling = (guide = false) => {
   if(S.acc === 'sharp') return SHARP;
   if(S.acc === 'flat') return FLAT;
   if(S.acc === 'both' && !guide) return BOTH;
-  const minor = S.tlines === 'min' || (S.tlad === 'on' && S.lscale === 'min');
-  const w0 = writtenKey(), w = minor ? CHROMA[(CHROMA.indexOf(w0) + 3) % 12] : w0;
+  const shift = S.tlad === 'on' ? modeShift(S) : S.tlines === 'min' ? 9 : 0;   // a minor or modal ladder: its parent major
+  const w0 = writtenKey(), w = CHROMA[(CHROMA.indexOf(w0) - shift + 12) % 12];
   return ['G','D','A','E','B'].includes(w) ? SHARP : w === 'C' ? MIXED : FLAT;
 };
 const SAY = { '♯':' sharp', '♭':' flat' };

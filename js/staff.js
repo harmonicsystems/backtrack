@@ -2,10 +2,10 @@
 // ones sounding: the Wash's root where it plays (B1 … D3, the bass clef), or every note of the Synth's voicing as voice-
 // led, an octave sign where a harmonic climbs past the ledger lines. A progression's chord moves on its bar line, and in
 // the bar before a move the next chord waits, faint, to the right. Under the staff: the chord's name and numeral (a
-// ladder's solfège syllable), over it the key and its signature. A minor ladder shows its own signature (G minor: two
-// flats, its relative major's), and a routine walking to another key changes signature as it walks.
+// ladder's solfège syllable, a chord's root's syllable after its numeral), over it the key and its signature. A minor or
+// modal ladder shows its own signature (G minor: two flats, its relative major's; D Dorian: none), and a routine walking to another key changes signature as it walks.
 // staffInfo() reads the settings (S) and the drone's pure functions; drawStaff() only draws.
-import { S, droneAt, synthVoicing, progMinor, progCode, numeral, solfa, ladderOff, keyLabel, keyWritten, sigLabel, FREQ, tuning, walkOff, CHROMA } from './state.js';
+import { S, droneAt, synthVoicing, progMinor, progCode, numeral, stepSyl, modeShift, modeWord, ladderOff, ladderDown, outOfKey, keyLabel, keyWritten, sigLabel, FREQ, tuning, walkOff, CHROMA } from './state.js';
 
 const LET = 'CDEFGAB', LPC = [0, 2, 4, 5, 7, 9, 11], DEG = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
 const midiOf = hz => Math.round(69 + 12 * Math.log2(hz / 440));
@@ -21,6 +21,12 @@ function spell(midi, K){
   const oct = Math.floor((midi - acc) / 12) - 1;
   return { midi, li, acc, pos: oct * 7 + li, name: LET[li] + (acc > 0 ? '♯' : acc < 0 ? '♭' : '') };
 }
+// a pitch by its plain name: sharp (C♯) or flat (D♭)
+const SHARPS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+function plain(midi, sharp){
+  const nm = (sharp ? SHARPS : FLATS)[pcOf(midi)], li = LET.indexOf(nm[0]), acc = nm[1] === '♯' ? 1 : nm[1] === '♭' ? -1 : 0;
+  return { midi, li, acc, pos: (Math.floor((midi - acc) / 12) - 1) * 7 + li, name: nm };
+}
 // what the signature does to a letter: +1 sharp, −1 flat, 0
 const altOf = (li, n) => n > 0 && 'FCGDAEB'.slice(0, n).includes(LET[li]) ? 1 : n < 0 && 'BEADGCF'.slice(0, -n).includes(LET[li]) ? -1 : 0;
 
@@ -28,20 +34,23 @@ const altOf = (li, n) => n > 0 && 'FCGDAEB'.slice(0, n).includes(LET[li]) ? 1 : 
 function chordAt(bar, R, K, home){
   const d = droneAt(bar, S, R), minor = progMinor(bar, S), root = midiOf(FREQ[d.key] * d.rate);
   const mids = S.dsrc === 'synth' ? synthVoicing(bar, S, R).map(v => midiOf(v.hz / tuning())) : [root];
-  const notes = [...new Set(mids)].sort((a, b) => a - b).map(m => spell(m, K));
-  const r = spell(root, K), off = (pcOf(root) - home + 12) % 12, ld = progCode(S) === 'ld';
+  // half steps and whole steps: a note outside the key as it's sung, sharp going up (Di: C♯), flat coming down (Ra: D♭)
+  const chrom = progCode(S) === 'ld' && ['c','wt'].includes(S.lscale) && S.acc !== 'sharp' && S.acc !== 'flat', down = ladderDown(bar, S);
+  const sp = m => chrom && outOfKey(pcOf(m) - CHROMA.indexOf(S.key) - walkOff(bar, R), S) ? plain(m, !down) : spell(m, K);
+  const notes = [...new Set(mids)].sort((a, b) => a - b).map(sp);
+  const r = sp(root), off = (pcOf(root) - home + 12) % 12, ld = progCode(S) === 'ld';
   return { key: `${d.key}/${d.rate.toFixed(4)}/${minor}`, notes, name: r.name + (minor ? 'm' : ''),
-    num: ld ? solfa(ladderOff(bar, S), S) : numeral(off, minor) };
+    num: ld ? stepSyl(bar, S) : `${numeral(off, minor)} · ${stepSyl(bar, S)}` };   // a ladder: its syllable; a chord: numeral and root's syllable
 }
 
 // Everything the view needs for one bar: worked out once per bar (viewer.js caches it), never per frame.
 export function staffInfo(bar, R = null){
-  const home = (CHROMA.indexOf(S.key) + walkOff(bar, R) + 120) % 12, minorLad = progCode(S) === 'ld' && S.lscale === 'min';
-  const id = CHROMA[minorLad ? (home + 3) % 12 : home], K = { id, ...keyWritten(id) }, sig = K.sig;
+  const home = (CHROMA.indexOf(S.key) + walkOff(bar, R) + 120) % 12, mode = modeWord(S);
+  const id = CHROMA[(home - modeShift(S) + 12) % 12], K = { id, ...keyWritten(id) }, sig = K.sig;   // a minor or modal ladder: its parent major's signature
   const tonic = spell(60 + home, K).name, called = keyLabel(CHROMA[home]);
   // the key as the menu names it, where that isn't how it's written: "D♯ = E♭ major" (Sharps), "A♭ = G♯ minor"
   const as = called.split('/').includes(tonic) ? '' : `${called} = `;
-  const I = { sig, keyLine: `${as}${tonic} ${minorLad ? 'minor' : 'major'} · ${sigLabel(sig)}`, on: S.wash === 'on', count: bar < 0, cur: null, next: null };
+  const I = { sig, keyLine: `${as}${tonic} ${mode} · ${sigLabel(sig)}`, on: S.wash === 'on', count: bar < 0, cur: null, next: null };
   if(!I.on) return I;
   I.cur = chordAt(bar, R, K, home);
   const nx = chordAt(bar + 1, R, K, home);
