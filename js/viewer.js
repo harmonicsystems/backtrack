@@ -9,10 +9,11 @@ import { where } from './breath.js';
 import { frameAt, drawViz, drawBreath, observe, SWAYS, BSTYLES, howText } from './views.js';
 import { stickingOf, beatOf } from './machine.js';
 import { grid } from './grid.js';
+import { staffInfo } from './staff.js';
 import { $, sheetOpen, turned, glanceView, setViewTokens, writeUrl } from './ui.js';
 
 // The Sway pictures (side to side, full width) share one chip; ‹ › and swipes step through each of them.
-export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
+export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', staff:'Staff', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
 const VKEYS = Object.keys(VIEWS), BKEYS = Object.keys(BSTYLES), SPANS = ['1', '2', '4'], SUBS = ['click', '1', '2', '3', '4'], DIRS = ['loop', 'swing', 'snake', 'snakeb'];
 // Sticking has two pictures under one chip too, for a Machine beat: Kit (the kit from above) and Letters (the bar's steps).
 const STICKS = ['kit', 'sticks'], isStick = k => STICKS.includes(k);
@@ -48,7 +49,15 @@ function shape(){
   return sh = { n, span, dir: grid1 ? 'loop' : V.dir, G: grid(n, span, M), rest:restMemo, lb:16, pace:V.pace, ease:V.ease };
 }
 let chipMode = '';
-export function viewChanged(){ sh = null; bd = null; if(S.mode !== chipMode) sync(); else stickNote(); }
+// The Staff view's chords for the bar under way: worked out when the bar (or the timeline, or a setting) changes
+let stf = null;
+function withStaff(F, tl, pos){
+  if(V.style !== 'staff') return F;
+  const bar = tl.at(pos).bar;
+  if(!stf || stf.tl !== tl || stf.bar !== bar) stf = { tl, bar, I: staffInfo(bar, tl.routine || null) };
+  F.staff = stf.I; return F;
+}
+export function viewChanged(){ sh = null; bd = null; stf = null; if(S.mode !== chipMode) sync(); else stickNote(); }
 // drop-out lookups, cached for the few bars on screen (a view asks for every cell, every frame)
 const rb = new Float64Array(8).fill(NaN), rv = new Uint8Array(8); let rtl = null;
 function restMemo(b){
@@ -74,14 +83,14 @@ function sync(){
   }
   document.querySelectorAll('#vchips [data-v]').forEach(b => b.setAttribute('aria-pressed', br ? b.dataset.v === V.bstyle : b.dataset.v === V.style || (sw && b.dataset.v === 'sway') || (st && b.dataset.v === 'sticks')));
   for(const k of ['sub', 'span', 'dir']){ $('v' + k).value = V[k]; $('v' + k).disabled = V.style === 'grid'; }   // Grid is the beats view as it is
-  $('vgridf').hidden = br || sw || st; $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
-  $('vstickf').hidden = !st; $('vstick').value = V.stick; stickNote();    // Sticking's row: which picture, and what the beat's sticking does
+  $('vgridf').hidden = br || sw || st || V.style === 'staff'; $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
+  $('vstickf').hidden = !st; $('vstaffnote').hidden = br || V.style !== 'staff'; $('vstick').value = V.stick; stickNote();    // Sticking's row: which picture, and what the beat's sticking does
   for(const k of ['sway', 'pace', 'ease']) $('v' + k).value = V[k];
   $('vfull').checked = V.full === 'always';
   $('vborder').checked = V.border === 'on'; $('vborderrow').hidden = br;   // Groove's bars only
   $('vname').textContent = br ? BSTYLES[V.bstyle] : VIEWS[V.style];
   const subs = { click:"the click's", 1:'beats', 2:'8ths', 3:'triplets', 4:'16ths' };   // the Setup list's View row
-  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
+  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
   sh = null; kick();
 }
 export function setView(p){ Object.assign(V, p); sync(); }
@@ -150,7 +159,7 @@ export function viewFrame(pos){
   }
   if(!big && !prev) return;                                          // Grid on its own: the beats view draws itself
   const o = shape(); o.lb = clock.loopBars;
-  const F = frameAt(clock.tl, pos, o);
+  const F = withStaff(frameAt(clock.tl, pos, o), clock.tl, pos);
   if(big && beats.clientWidth) drawViz(bigCv, V.style, F);
   if(prev) drawViz(prevCv, big ? V.style : 'dots', F);
 }
@@ -183,7 +192,7 @@ function previewLoop(perf){
     const setup = setupOf(S), k = JSON.stringify(setup);
     if(k !== prevKey){ prevKey = k; prevTl = makeTimeline(setup); prevStart = perf; }
     const o = shape(), pos = (perf - prevStart) / 1000, rest = b => restIn(S.drop, b);
-    drawViz(prevCv, V.style === 'grid' ? 'dots' : V.style, frameAt(prevTl, pos, { ...o, rest, lb:+S.bars }));
+    drawViz(prevCv, V.style === 'grid' ? 'dots' : V.style, withStaff(frameAt(prevTl, pos, { ...o, rest, lb:+S.bars }), prevTl, pos));
     if(V.border === 'on') borderAt(prevB, prevTl, pos, +S.bars, rest);
   }
   prevRaf = requestAnimationFrame(previewLoop);

@@ -357,8 +357,12 @@ export function synthToken(t){
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', tspeed:'8', tcents:'show', a4:'440' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', tspeed:'8', tcents:'show', a4:'440', kstep:'1' };
 
+// Each major key's signature: sharps (+) or flats (−). G♭ is six flats (the app spells that key G♭, never F♯).
+export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
+export const sigLabel = (n, short = false) => n === 0 ? (short ? 'no ♯ or ♭' : 'no sharps or flats') : short ? `${Math.abs(n)}${n > 0 ? '♯' : '♭'}`
+  : `${Math.abs(n)} ${n > 0 ? 'sharp' : 'flat'}${Math.abs(n) === 1 ? '' : 's'}`;
 export const keyLabel = (k = S.key) => (KEYS.find(x => x[0] === k) || [k, k])[1];
 export const groove = (bpm = S.bpm) => GROOVES[TEMPOS.indexOf(bpm)];   // [bpm, genre, classical]; undefined for a click tempo
 export const isClick = () => S.sound === 'click';                          // a free tempo: the click alone, or a drum machine
@@ -684,7 +688,7 @@ export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol,
-                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4 })); }catch(e){}
+                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4, kstep:S.kstep })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
@@ -708,6 +712,7 @@ export function deviceTokens(){
   for(const [k, c, d] of [['dvol','dv',.9],['wvol','wv',.6],['cvol','cv',1],['nvol','nv',.6]]) if(Math.abs(+S[k] - d) > 1e-6) t.push(c + Math.round(+S[k] * 100));
   if(S.tspeed !== '8') t.push('ts' + S.tspeed);
   if(S.tcents !== 'show') t.push('th');
+  if(S.kstep === '5') t.push('k4');
   return t;
 }
 function seedDevice(saved){
@@ -718,12 +723,13 @@ function seedDevice(saved){
     else if((m = /^(dv|wv|cv|nv)(\d{1,3})$/.exec(t))){ const k = { dv:'dvol', wv:'wvol', cv:'cvol', nv:'nvol' }[m[1]]; if(saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
     else if((m = /^ts(4|8|12)$/.exec(t))){ if(saved.tspeed == null) S.tspeed = m[1]; }
     else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
+    else if(t === 'k4'){ if(saved.kstep == null) S.kstep = '5'; }
   }
 }
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','drop','click','tspeed','tcents','a4']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','drop','click','tspeed','tcents','a4','kstep']) if(saved[k] != null) S[k] = String(saved[k]);
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns
   if(!applyPreset(new URLSearchParams(location.search).get('p')) && !applyPreset(location.hash) && !applyPreset(saved.preset || '')){

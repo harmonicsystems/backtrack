@@ -1,5 +1,5 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
-import { S, TEMPOS, keyLabel, restore, save, applyPreset, presetString, LAB, XRAY, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderFits, solfa, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
+import { S, TEMPOS, keyLabel, SIG, sigLabel, restore, save, applyPreset, presetString, LAB, XRAY, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderFits, solfa, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
@@ -482,11 +482,14 @@ function endless(){ try{ ms && ms.setPositionState && ms.setPositionState({ dura
 const UP = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const keySel = () => ({ groove:'key', breathe:'bkey', tune:'tkey' })[S.mode];
 // one half step up or down, through the mode's own key menu, so it does exactly what choosing the key in Setup does
+// One step of the car's ⏭ / ⏮ and the quick row's ‹ ›: a half step, or (Key steps ▸ 4ths, Groove) round the circle:
+// ⏭ / › up a 4th (C → F → B♭, a flat more each time), ⏮ / ‹ up a 5th (C → G → D, a sharp more).
+function by4ths(){ return S.mode === 'groove' && S.kstep === '5'; }
 function stepKey(d){
   const sel = keySel(); if(!sel) return '';
-  const k = UP[(UP.indexOf(S.key) + d + 12) % 12];
+  const k = UP[(UP.indexOf(S.key) + (by4ths() ? (d > 0 ? 5 : 7) : d) + 12) % 12];
   $(sel).value = k; $(sel).dispatchEvent(new Event('change'));
-  return keyLabel(k);
+  return keyLabel(k) + (S.mode === 'groove' ? ` · ${sigLabel(SIG[k], true)}` : '');
 }
 function stepTexture(d){
   const n = TEXTURES.length, cur = TEXTURES.findIndex(t => t[2] === S.ncolor && t[3] === S.neq && (t[4] === '0' || (t[4] === S.nwave && t[5] === S.nswell)));
@@ -511,11 +514,17 @@ function quickTempo(d){
 }
 function quickShow(){
   $('qkey').textContent = keyLabel();
+  const q = by4ths(); if($('qkeyup').dataset.q !== String(q)){ $('qkeyup').dataset.q = q;
+    $('qkeyup').setAttribute('aria-label', q ? 'Key up a 4th' : 'Key up a half step'); $('qkeydn').setAttribute('aria-label', q ? 'Key up a 5th' : 'Key down a half step'); }
   $('qbpm').firstChild.textContent = S.bpm;
   const list = isClick() ? MARKS : TEMPOS;
   $('qbpmdn').disabled = S.bpm <= list[0]; $('qbpmup').disabled = S.bpm >= list[list.length - 1];
 }
 $('qkeydn').addEventListener('click', () => stepKey(-1)); $('qkeyup').addEventListener('click', () => stepKey(1));
+$('kstep').addEventListener('change', () => {
+  S.kstep = $('kstep').value; update();
+  toast(S.kstep === '5' ? 'Key steps go round the circle: ⏭ and › up a 4th (C → F → B♭), ⏮ and ‹ up a 5th (C → G → D).' : 'Key steps: a half step at a time.', { ms:6000 });
+});
 $('qbpmdn').addEventListener('click', () => quickTempo(-1)); $('qbpmup').addEventListener('click', () => quickTempo(1));
 
 $('micallow').addEventListener('click', () => { closeSheet(); start(false, true); });
