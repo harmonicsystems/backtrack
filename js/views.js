@@ -8,6 +8,7 @@ import { fetchFile } from './audio.js';
 import { firstHit } from './groove.js';
 import { isInt, mod, grid, place } from './grid.js';
 import { stickingOf, stepAt, beatOf, STROKES } from './machine.js';
+import { drawStaff } from './staff.js';
 
 export const STYLES = {dots:'Dots', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane'};
 // Sway: side to side on the beat across the whole width (the lab doesn't list them: they don't use its grid)
@@ -475,6 +476,10 @@ function drawKit(g, x0, y0, u, F, N){
   }
   g.globalAlpha = 1; g.lineJoin = 'miter';
 }
+// Staff: the drone on a grand staff (js/staff.js); viewer.js puts this bar's chords on the frame as F.staff
+const NOSTAFF = { sig:0, keyLine:'', on:false, count:false, cur:null, next:null };
+DRAW.staff = (g, W, H, F) => drawStaff(g, W, H, F.staff || NOSTAFF, P);
+
 DRAW.kit = function(g, W, H, F){
   const N = stickNow(F); if(!N) return noBeat(g, W, H);
   const S = N.S, small = H < 150, fs = Math.max(11, Math.min(15, W/40)), head = small ? 0 : fs*2.2, pad = small ? 3 : Math.max(8, Math.min(14, W*.03));
