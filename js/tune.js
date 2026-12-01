@@ -3,7 +3,8 @@
 // Judgment-free by design: closeness shows as a line growing brighter and words like "5¢ above", never colour.
 import { S, FREQ, CHROMA, inst, writtenKey, synthF } from './state.js';
 import { levelsOf } from './synth.js';
-import { $, put, reduced } from './ui.js';
+import { $, put, reduced, toast } from './ui.js';
+import { listMics, findMics, micPick, setMicPick, micOpen, builtinMic, findBuiltin, currentInput } from './mic.js';
 import { createPitchModel, createTraceView } from './trace.js';
 
 // Note names follow the written key signature: sharp keys spell with ♯, the rest with ♭ (C mixes, as players read it).
@@ -137,4 +138,40 @@ export function tuneFrame(r, now){
     }
     phrase.note = null; phrase.steady = false;
   }
+}
+
+// ---- which microphone: the phone's own (the default: with AirPods, iOS would otherwise use theirs and turn them into a
+//      call-quality headset), Automatic, or another named input. Browsers only name inputs once the mic has been on in
+//      this page load, so until then the list is the default, Automatic and any saved choice; "Find mics" opens it briefly. ----
+export async function refreshMics(){ fillMics(await listMics()); }
+function fillMics(list){
+  const b = (list.length && findBuiltin(list)) || builtinMic();
+  let pick = micPick();
+  if(pick && pick !== 'auto' && !list.some(d => d.deviceId === pick.id)){   // same mic, new id (e.g. another home-screen app): keep the choice
+    const same = list.find(d => d.label === pick.label); if(same){ pick = { id:same.deviceId, label:same.label }; setMicPick(pick); }
+  }
+  const opts = [['', `${b ? b.label : 'Built-in mic'} (recommended)`], ['auto', 'Automatic (AirPods’ own mic when connected)'],
+    ...list.filter(d => !b || d.deviceId !== b.id).map(d => [d.deviceId, d.label])];
+  if(pick && pick !== 'auto' && !opts.some(o => o[0] === pick.id)) opts.push([pick.id, pick.label]);
+  const val = !pick ? '' : pick === 'auto' ? 'auto' : pick.id;
+  document.querySelectorAll('.micsel').forEach(sel => { sel.replaceChildren(...opts.map(([v, t]) => new Option(t, v))); sel.value = val; });
+  document.querySelectorAll('.micfind').forEach(el => el.hidden = list.length > 0);
+  const now = currentInput();                                              // what's actually live (or was, last time)
+  document.querySelectorAll('.micnow').forEach(el => el.textContent = now ? `${micOpen() ? 'Listening with' : 'Last used'}: ${now}` : '');
+}
+export function initMicPicker(){
+  document.querySelectorAll('.micsel').forEach(sel => sel.addEventListener('change', () => {
+    const o = sel.selectedOptions[0];
+    setMicPick(sel.value === 'auto' ? 'auto' : sel.value ? { id:sel.value, label:o.textContent } : null);
+    document.querySelectorAll('.micsel').forEach(s => s.value = sel.value);
+    if(micOpen()) toast('The new microphone is used the next time Tune starts.');
+  }));
+  document.querySelectorAll('.micfind').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try{ const list = await findMics(); fillMics(list); if(!list.length) toast('No named microphones yet. Try again once Tune has listened.'); }
+    catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Microphone access is off for BackTrack.' : 'Couldn’t open the microphone.'); }
+    b.disabled = false;
+  }));
+  if(navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', refreshMics);
+  refreshMics();
 }

@@ -1,7 +1,7 @@
 // The groove's timeline, pure: meters, click cells, the tempo map (the ramp included) and the click scheduler.
-// No DOM, no AudioContext of its own, no settings import. The live scheduler (groove.js), the frame loop (app.js),
-// finishTake and the offline render (rec.js) all ask this one module "when is bar b, cell i?" and "where am I at
-// second s?", so what you hear, what you see and what a take rebuilds can't drift apart.
+// No DOM, no AudioContext of its own, no settings import. The live scheduler (groove.js), the frame loop (app.js)
+// and the offline render (render.js) all ask this one module "when is bar b, cell i?" and "where am I at
+// second s?", so what you hear, what you see and what a saved file holds can't drift apart.
 
 // Meters: `top` pulses per bar (the quarter in x/4, the eighth in x/8), `unit` pulses per bpm beat (the bpm is the
 // quarter in x/4, the dotted quarter in 6/8, the quarter in 7/8), and the groupings on offer (the first is the default).

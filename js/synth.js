@@ -4,7 +4,7 @@
 // Pure tuning puts every note on the root's own series, so the whole drone is one periodic sound with no beating at
 // all. Even moves each note to the nearest piano key (octaves stay exact); each note keeps its own pure harmonics.
 // No settings and no live context here: the presets, spectra and names, and the bank, which plays on any context,
-// so the live drone (audio.js), a take's backing and a Save as audio file (rec.js) are the same sound.
+// so the live drone (audio.js) and a Save as audio file (render.js) are the same sound.
 export const H = 16;
 // [id, name, levels as hex digits (harmonic 1 first, 0–f, trailing zeros dropped), octave of the fundamental:
 //  1 low · 2 middle · 3 high = the Wash's root × ½ · 1 · 2, so a chord's notes land in a singable range]

@@ -7,11 +7,11 @@ export let ctx = null;
 let fx = null;   // the backing's effects (fx.js), built with each context
 // wash → swellLP (brightness) → swellAmp (level) → master: flat in Groove, the breath's swell in Breathe.
 // Everything a session plays (drums, click, the drone's swell chain, the breath cues) runs through bus.session, so a
-// session length can fade the whole thing out on the audio clock; reference tones and take playback go straight to master.
+// session length can fade the whole thing out on the audio clock; reference tones go straight to master.
 export const bus = { master:null, session:null, drums:null, wash:null, click:null, swellLP:null, swellAmp:null, noise:null };   // noise: Noise mode (noise.js)
 
-// The transport (app.js) tells the engine what "playing" means (and what else keeps it busy while stopped: the mic, a
-// take playing); the engine reports outside pauses back.
+// The transport (app.js) tells the engine what "playing" means (and what else keeps it busy while stopped: Tune's
+// mic); the engine reports outside pauses back.
 const hooks = { running: () => false, held: () => false, busy: () => false, drone: () => null, voicing: () => null, hold(){}, unhold(){} };
 export function setHooks(h){ Object.assign(hooks, h); }
 
@@ -39,7 +39,7 @@ export function unlock(){
   try{ if(navigator.audioSession) navigator.audioSession.type = sessionKind; }catch(e){}   // 'playback' plays through the silent switch
   clearTimeout(idleTimer); idleTimer = 0;
   // a context built here may already be running and report it a moment later: that's ours too, not an unasked resume
-  // (which would close it again: a tone or a take right after an idle close would be cut off)
+  // (which would close it again: a tone right after an idle close would be cut off)
   if(fresh) ourResume = true;
   if(ctx.state !== 'running'){ ourResume = true; ctx.resume(); emit('resume', ctx.state); }
 }
@@ -77,7 +77,7 @@ export function ensureCtx(){
   }
   return ctx;
 }
-// Nothing playing (after a stop, once the fades finish; after a tone or a take): the context is CLOSED, not suspended.
+// Nothing playing (after a stop, once the fades finish; after a tone): the context is CLOSED, not suspended.
 // iOS WebKit fixes a context's output path (its rate, the resampler, the RemoteIO format) when it's built and never
 // updates it on a route change, so an engine built on the phone's speaker keeps its 48 kHz path when wired CarPlay
 // (44.1 kHz) takes over, and plays with static. A page also can't tell when a route changes. Closing the only context
@@ -107,7 +107,6 @@ export function closeCtx(why){
   clickBus = null; machBus = null; dying.clear(); fx = null;
   old.onstatechange = null; ctx = null;
   if(old.sampleRate >= 44100) lastRate = old.sampleRate;             // (a call-quality 16/24 kHz engine mustn't set what renders decode at)
-  lastLatency = (old.baseLatency || 0) + (old.outputLatency || 0);
   for(const k in bus) bus[k] = null;
   old.close().catch(() => {});
   emit('close', { why, rate: old.sampleRate });
@@ -138,12 +137,10 @@ export function settle(p, v, tau){
 export const fadeTo = (param, to, dur) => settle(param, to, Math.max(dur, .02) / 3);
 
 // ---- files: fetched early, decoded at the live context's rate (cached per rate), cached by the service worker.
-//      With no live context (stopped: takes being prepared), an OfflineAudioContext decodes: a live one kept around
+//      With no live context (stopped: a file being saved), an OfflineAudioContext decodes: a live one kept around
 //      just to decode would keep the page's audio session on and block the refresh above. ----
 const raw = {}, decoded = {};
-let lastRate = 48000, offline = null, lastLatency = null;
-// The last context's reported output latency, for estimates made while none is open (the Takes sheet's sync line).
-export const outLatency = () => ctx ? (ctx.baseLatency || 0) + (ctx.outputLatency || 0) : lastLatency;
+let lastRate = 48000, offline = null;
 const decoder = () => ctx || (offline && offline.sampleRate === lastRate ? offline : (offline = new OfflineAudioContext(1, 1, lastRate)));
 // The rate a file is rendered at (Save as audio): the rate getBuf decodes at, so nothing gets resampled.
 export const renderRate = () => ctx ? ctx.sampleRate : lastRate;

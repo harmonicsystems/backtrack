@@ -2,7 +2,7 @@
 // on the groove's own timeline, so a beat plays at any tempo 40–240 and through ramps and glides with nothing to
 // stretch. The samples are fetched one file at a time out of archive.org's drum-machines-collection (it serves single
 // files from inside its zips, with CORS), only when a machine is first played; the service worker keeps them.
-// No DOM, no settings, no context of its own (state.js reads the lists; groove.js and rec.js call scheduleBeat with
+// No DOM, no settings, no context of its own (state.js reads the lists; groove.js and render.js call scheduleBeat with
 // their context, and loadKit with audio.js's getUrlBuf).
 import { restIn } from './timeline.js';
 

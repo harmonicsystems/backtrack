@@ -5,7 +5,7 @@
 // the probe reads WebKit's STORED rate, latency is cached too, slip can't see underruns in the audio process. The one
 // fresh reading is a new context's rate after the page's audio was off (a cold launch, or after a close): "built at".
 import { ctx, bus, watch, engineInfo, probeRate } from './audio.js';
-import { micInfo, micPick } from './rec.js';
+import { micInfo, micPick } from './mic.js';
 
 const KEY = 'backtrack-xray-log', MAX = 300;
 const $ = s => root.querySelector(s);
