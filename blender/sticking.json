@@ -1,0 +1,569 @@
+{
+ "rock": {
+  "name": "Rock",
+  "bpm": 110,
+  "swing": 50,
+  "how": "as",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 8, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 10, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": []
+  }
+ },
+ "funk": {
+  "name": "Funk",
+  "bpm": 100,
+  "swing": 54,
+  "how": "as",
+  "open": [
+   [
+    7.08,
+    8
+   ],
+   [
+    13.08,
+    14
+   ]
+  ],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 1.08, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 3.08, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 5.08, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 7.08, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 9.08, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 11.08, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 13.08, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 15.08, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 7.08, "piece": "snare", "code": "S", "lv": 0.3 },
+    { "t": 9.08, "piece": "snare", "code": "S", "lv": 0.3 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 15.08, "piece": "snare", "code": "S", "lv": 0.3 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 2, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 10, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 13.08, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": []
+  }
+ },
+ "boombap": {
+  "name": "Boom bap",
+  "bpm": 90,
+  "swing": 58,
+  "how": "as",
+  "open": [
+   [
+    14,
+    16
+   ]
+  ],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "O", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 7.16, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 10, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": []
+  }
+ },
+ "njs": {
+  "name": "New jack swing",
+  "bpm": 104,
+  "swing": 62,
+  "how": "as",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 3.24, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 7.24, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 11.24, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 15.24, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 3.24, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 6, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 10, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 13.24, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": []
+  }
+ },
+ "shuffle": {
+  "name": "Shuffle",
+  "bpm": 92,
+  "swing": 67,
+  "how": "as",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 1 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 3.34, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 1 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 7.34, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 1 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 11.34, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 1 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 15.34, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 6, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 8, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 14, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": []
+  }
+ },
+ "disco": {
+  "name": "Disco",
+  "bpm": 118,
+  "swing": 50,
+  "how": "simpler",
+  "open": [
+   [
+    2,
+    3
+   ],
+   [
+    6,
+    7
+   ],
+   [
+    10,
+    11
+   ],
+   [
+    14,
+    15
+   ]
+  ],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 4, "piece": "snare", "code": "S", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "O", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 1, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 3, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 5, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 7, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 9, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 11, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 13, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 15, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 4, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 8, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 12, "piece": "kick", "code": "K", "lv": 1 }
+   ],
+   "F": []
+  }
+ },
+ "house": {
+  "name": "House",
+  "bpm": 124,
+  "swing": 52,
+  "how": "moved",
+  "open": [
+   [
+    2,
+    4
+   ],
+   [
+    6,
+    8
+   ],
+   [
+    10,
+    12
+   ],
+   [
+    14,
+    16
+   ]
+  ],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 2, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 6, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 10, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 14, "piece": "hat", "code": "O", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 0.7 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 0.7 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 4, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 8, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 12, "piece": "kick", "code": "K", "lv": 1 }
+   ],
+   "F": []
+  }
+ },
+ "techno": {
+  "name": "Techno",
+  "bpm": 132,
+  "swing": 50,
+  "how": "simpler",
+  "open": [
+   [
+    2,
+    4
+   ],
+   [
+    6,
+    8
+   ],
+   [
+    10,
+    12
+   ],
+   [
+    14,
+    16
+   ]
+  ],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 2, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 6, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 10, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 14, "piece": "hat", "code": "O", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 0.7 },
+    { "t": 9, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 0.7 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 4, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 8, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 12, "piece": "kick", "code": "K", "lv": 1 }
+   ],
+   "F": []
+  }
+ },
+ "electro": {
+  "name": "Electro",
+  "bpm": 126,
+  "swing": 50,
+  "how": "moved",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 3, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 6, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 10, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 13, "piece": "bell", "code": "B", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 6, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 12, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": [
+    { "t": 0, "piece": "hat", "code": "F", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "F", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "F", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "F", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "F", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "F", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "F", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "F", "lv": 0.7 }
+   ]
+  }
+ },
+ "break": {
+  "name": "Breakbeat",
+  "bpm": 136,
+  "swing": 50,
+  "how": "as",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "ride", "code": "D", "lv": 0.7 },
+    { "t": 2, "piece": "ride", "code": "D", "lv": 0.7 },
+    { "t": 4, "piece": "ride", "code": "D", "lv": 0.7 },
+    { "t": 6, "piece": "ride", "code": "D", "lv": 0.7 },
+    { "t": 8, "piece": "ride", "code": "D", "lv": 0.7 },
+    { "t": 10, "piece": "ride", "code": "D", "lv": 0.7 },
+    { "t": 12, "piece": "ride", "code": "D", "lv": 0.7 },
+    { "t": 14, "piece": "ride", "code": "D", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 7, "piece": "snare", "code": "S", "lv": 0.3 },
+    { "t": 9, "piece": "snare", "code": "S", "lv": 0.3 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 15, "piece": "snare", "code": "S", "lv": 0.3 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 2, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 10, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 11, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": []
+  }
+ },
+ "trap": {
+  "name": "Trap",
+  "bpm": 140,
+  "swing": 50,
+  "how": "moved",
+  "open": [
+   [
+    7,
+    8
+   ]
+  ],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 8, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 1, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 3, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 5, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 7, "piece": "hat", "code": "O", "lv": 0.7 },
+    { "t": 9, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 11, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 13, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 15, "piece": "hat", "code": "H", "lv": 0.3 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 6, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 10, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 15, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": [
+    { "t": 8, "piece": "hat", "code": "F", "lv": 0.7 }
+   ]
+  }
+ },
+ "dnb": {
+  "name": "Drum & bass",
+  "bpm": 172,
+  "swing": 50,
+  "how": "as",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 4, "piece": "snare", "code": "S", "lv": 1 },
+    { "t": 7, "piece": "snare", "code": "S", "lv": 0.3 },
+    { "t": 9, "piece": "snare", "code": "S", "lv": 0.3 },
+    { "t": 12, "piece": "snare", "code": "S", "lv": 1 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 10, "piece": "kick", "code": "K", "lv": 1 }
+   ],
+   "F": []
+  }
+ },
+ "onedrop": {
+  "name": "One drop",
+  "bpm": 76,
+  "swing": 62,
+  "how": "as",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.7 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 8, "piece": "xstick", "code": "X", "lv": 0.7 }
+   ],
+   "K": [
+    { "t": 8, "piece": "kick", "code": "K", "lv": 1 }
+   ],
+   "F": []
+  }
+ },
+ "bossa": {
+  "name": "Bossa nova",
+  "bpm": 128,
+  "swing": 50,
+  "how": "simpler",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 2, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 4, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 6, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 8, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 10, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 12, "piece": "hat", "code": "H", "lv": 0.3 },
+    { "t": 14, "piece": "hat", "code": "H", "lv": 0.3 }
+   ],
+   "L": [
+    { "t": 0, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 3, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 6, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 10, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 13, "piece": "xstick", "code": "X", "lv": 0.7 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 3, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 4, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 7, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 8, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 11, "piece": "kick", "code": "K", "lv": 0.7 },
+    { "t": 12, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 15, "piece": "kick", "code": "K", "lv": 0.7 }
+   ],
+   "F": []
+  }
+ },
+ "clave": {
+  "name": "Son clave",
+  "bpm": 104,
+  "swing": 50,
+  "how": "simpler",
+  "open": [],
+  "limbs": {
+   "R": [
+    { "t": 0, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 2, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 4, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 6, "piece": "rack", "code": "T", "lv": 0.7 },
+    { "t": 8, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 10, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 12, "piece": "bell", "code": "B", "lv": 0.7 },
+    { "t": 14, "piece": "rack", "code": "T", "lv": 0.7 }
+   ],
+   "L": [
+    { "t": 0, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 3, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 6, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 10, "piece": "xstick", "code": "X", "lv": 0.7 },
+    { "t": 12, "piece": "xstick", "code": "X", "lv": 0.7 }
+   ],
+   "K": [
+    { "t": 0, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 4, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 8, "piece": "kick", "code": "K", "lv": 1 },
+    { "t": 12, "piece": "kick", "code": "K", "lv": 1 }
+   ],
+   "F": []
+  }
+ }
+}
