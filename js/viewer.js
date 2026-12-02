@@ -13,11 +13,12 @@ import { staffInfo } from './staff.js';
 import { $, sheetOpen, turned, glanceView, setViewTokens, writeUrl } from './ui.js';
 
 // The Sway pictures (side to side, full width) share one chip; ‹ › and swipes step through each of them.
-export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', staff:'Staff', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
+export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', body:'Body', staff:'Staff', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
 const VKEYS = Object.keys(VIEWS), BKEYS = Object.keys(BSTYLES), SPANS = ['1', '2', '4'], SUBS = ['click', '1', '2', '3', '4'], DIRS = ['loop', 'swing', 'snake', 'snakeb'];
-// Sticking has two pictures under one chip too, for a Machine beat: Kit (the kit from above) and Letters (the bar's steps).
-const STICKS = ['kit', 'sticks'], isStick = k => STICKS.includes(k);
-const CHIPS = [...Object.keys(VIEWS).filter(k => !SWAYS[k] && k !== 'kit'), 'sway'], isSway = k => !!SWAYS[k];
+// Sticking has three pictures under one chip too, for a Machine beat: Kit (the kit from above), Letters (the bar's
+// steps) and Body (the meter in the trunk, the strokes as weights thrown and landing).
+const STICKS = ['kit', 'sticks', 'body'], isStick = k => STICKS.includes(k);
+const CHIPS = [...Object.keys(VIEWS).filter(k => !SWAYS[k] && k !== 'kit' && k !== 'body'), 'sway'], isSway = k => !!SWAYS[k];
 const DEF = { style:'grid', sub:'4', span:'1', dir:'loop', full:'side', sway:'glide', stick:'kit', pace:'1', ease:'smooth', bstyle:'tide', border:'off' };
 const OK = { style:VKEYS, sub:SUBS, span:SPANS, dir:DIRS, full:['side', 'always'], sway:Object.keys(SWAYS), stick:STICKS, pace:['1', '2', 'bar'], ease:['smooth', 'even', 'still'], bstyle:BKEYS, border:['off', 'on'] };
 const V = { ...DEF };   // full: 'side' (turned) | 'always' (upright too); sway: the last Sway picture; pace: beats per side; bstyle: Breathe's picture
@@ -90,7 +91,7 @@ function sync(){
   $('vborder').checked = V.border === 'on'; $('vborderrow').hidden = br;   // Groove's bars only
   $('vname').textContent = br ? BSTYLES[V.bstyle] : VIEWS[V.style];
   const subs = { click:"the click's", 1:'beats', 2:'8ths', 3:'triplets', 4:'16ths' };   // the Setup list's View row
-  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
+  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
   sh = null; kick();
 }
 export function setView(p){ Object.assign(V, p); sync(); }

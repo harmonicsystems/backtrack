@@ -500,6 +500,105 @@ DRAW.kit = function(g, W, H, F){
   }
 };
 
+// ---- Body: the same sticking, shown through a body rather than a kit or a notation. A figure seen from behind (so its
+//      left is your left): the meter lives in the trunk and head, the subdivisions in the limbs, as listeners' bodies do
+//      (Toiviainen, Luck and Thompson 2010 found people move different body parts at different levels of the meter at
+//      once). The trunk sways once a bar (left on 1, right on 3), the head nods on every felt beat, and each limb is a
+//      weight thrown up from its surface and landing on its stroke: the higher the throw, the louder the stroke coming
+//      (a drummer's "height is volume"), so a ghost is a low tap and an accent a high lift; quick notes are small hops.
+//      Under each surface, that limb's own bar (its strokes as dots by level), and the word for what it strikes. Right
+//      is filled, left hollow; hands round, feet square. On a tall screen the figure stretches upward (uy > u), so the
+//      throws get the room; circles keep u. ----
+const BW = 100, BH = 92;
+const BODY = {                                   // the stations: where each limb lands, its surface's half-width, how far it lifts
+  L: { x:20, y:50, w:13, lift:20, r:4.4, sx:39, sy:20, side:-1 },
+  R: { x:80, y:50, w:13, lift:20, r:4.4, sx:61, sy:20, side:1 },
+  F: { x:34, y:79, w:11, lift:8, r:3.6, sx:45, sy:41, side:-1 },
+  K: { x:66, y:79, w:11, lift:8, r:3.6, sx:55, sy:41, side:1 },
+};
+const BWORD = { K:'kick', F:'hat foot' };
+// how high a limb is at tau: a throw from the stroke it just played to its next, highest half-way, as high as the coming
+// stroke is loud and as there is time for (a full throw from half a second up). Stopped or counting in, it rests on its
+// first stroke and lifts in the last beat before it. Writes o.has, o.h (0..1), o.next (the coming stroke), o.last.
+function throwAt(o, list, tau, cellSec, count){
+  const n = list.length; o.has = n > 0; o.h = 0; o.next = o.last = null; if(!n) return o;
+  if(tau < 0 || count){ const f = list[0], dt = tau < 0 ? 99 : f.t + 16 - tau, u = dt <= 4 ? 1 - dt/4 : 0;
+    o.h = 4*u*(1 - u)*(.4 + .6*f.lv); o.next = f; return o; }
+  let k = -1; for(let j = 0; j < n; j++) if(list[j].t <= tau + 1e-9) k = j;
+  const a = list[k < 0 ? n - 1 : k], b = list[(k + 1) % n], ta = k < 0 ? a.t - 16 : a.t, tb = k + 1 >= n ? b.t + 16 : b.t;
+  const d = tb - ta, u = d > 0 ? Math.min(1, Math.max(0, (tau - ta)/d)) : 0;
+  o.h = 4*u*(1 - u)*Math.min(1, d*cellSec/.45)*(.4 + .6*b.lv); o.next = b; o.last = a; return o;
+}
+const THROW = { R:{}, L:{}, K:{}, F:{} };
+const stepLv = (st, h) => h === 'R' ? (st.R ? st.rl : 0) : h === 'L' ? (st.L ? st.ll : 0) : h === 'K' ? st.K : st.F ? .7 : 0;
+function drawBody(g, x0, y0, u, uy, F, N, small){
+  const S = N.S, tau = N.tau, cur = N.cur, rest = N.rest, count = N.count, live = cur >= 0 && !count, st = live && !rest ? S.steps[cur] : null;
+  const X = v => x0 + v*u, Y = v => y0 + v*uy, lw = Math.max(1.2, u*.45), dim = rest ? .45 : 1;
+  // the meter in the trunk: a sway once a bar (left on 1, right on 3) and a nod on each felt beat, lowest on the beat
+  const moving = F.cell >= 0 && !count, bp = moving ? F.beatPos : 0, beats = F.beats || 4;
+  const dx = moving ? -2.4*Math.cos(TAU*bp/beats) : 0, nod = moving ? 1.3*(1 + Math.cos(TAU*bp))/2 : 0;
+  let open = false; if(live) for(const [a, b] of S.open) if((tau >= a && tau < b) || (tau + 16 >= a && tau + 16 < b)) open = true;
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash([]);
+  // the trunk: head, spine, shoulders, hips
+  g.strokeStyle = P.primary; g.globalAlpha = .55*dim; g.lineWidth = lw*1.6;
+  g.beginPath(); g.moveTo(X(50 + dx), Y(19)); g.lineTo(X(50 + dx*.4), Y(40)); g.stroke();
+  g.beginPath(); g.moveTo(X(39 + dx), Y(20)); g.quadraticCurveTo(X(50 + dx), Y(17.5), X(61 + dx), Y(20)); g.stroke();
+  g.beginPath(); g.moveTo(X(45 + dx*.4), Y(41)); g.lineTo(X(55 + dx*.4), Y(41)); g.stroke();
+  circle(g, X(50 + dx*1.15), Y(10) + nod*u, 5.4*u); g.globalAlpha = dim; g.fillStyle = P.bg; g.fill(); g.globalAlpha = .7*dim; g.lineWidth = lw*1.4; g.stroke();
+  // the surfaces, each limb's own bar under it, the word for what it strikes, then the limb itself
+  for(const h of ['F', 'K', 'L', 'R']){
+    const B = BODY[h], o = throwAt(THROW[h], S.limbs[h], tau, F.cellSec, count), foot = h === 'K' || h === 'F';
+    const struck = st ? stepLv(st, h) : 0, lifted = h === 'F' && open, quiet = !o.has && !(h === 'F' && S.open.length);
+    const r = B.r*(o.next && o.next.lv < .5 ? .8 : 1), cx = B.x, cy = B.y - r*u/uy - (lifted ? .45 : o.h)*B.lift;
+    // the surface: a line that dips when it's struck
+    g.globalAlpha = (quiet ? .25 : struck ? 1 : .5)*dim; g.strokeStyle = P.primary; g.lineWidth = lw*(struck ? 1.8 : 1.1);
+    g.beginPath(); g.moveTo(X(B.x - B.w), Y(B.y)); g.quadraticCurveTo(X(B.x), Y(B.y + (struck ? 1.6*struck : 0)), X(B.x + B.w), Y(B.y)); g.stroke();
+    if(struck && N.amp){ g.globalAlpha = N.amp*.6; g.lineWidth = lw; g.beginPath(); g.ellipse(X(B.x), Y(B.y), (r + (1 - N.amp)*9)*u, (1.2 + (1 - N.amp)*2)*u, 0, 0, TAU); g.stroke(); }
+    // its bar: sixteen marks, the beats taller, a dot for each stroke by its level (a ghost hollow), the step sounding ringed
+    if(!small){
+      const lx = B.x - B.w - 1.5, ls = (2*B.w + 3)/15, ly = B.y + 4.2*u/uy;
+      for(let i = 0; i < 16; i++){
+        const sx = X(lx + i*ls), lv = stepLv(S.steps[i], h), on = i === cur && live;
+        if(lv){ circle(g, sx, Y(ly), (lv < .5 ? .55 : lv >= 1 ? 1.05 : .8)*u); g.globalAlpha = (on ? 1 : .75)*dim;
+          if(lv < .5){ g.lineWidth = Math.max(1, u*.25); g.strokeStyle = P.primary; g.stroke(); } else { g.fillStyle = on ? P.strong : P.primary; g.fill(); } }
+        else { g.globalAlpha = (i % 4 ? .18 : .4)*dim; g.fillStyle = P.muted; g.fillRect(sx - u*.18, Y(ly) - (i % 4 ? .35 : .8)*u, u*.36, (i % 4 ? .7 : 1.6)*u); }
+        if(on){ g.globalAlpha = .9; g.strokeStyle = P.strong; g.lineWidth = Math.max(1, u*.22); circle(g, sx, Y(ly), 1.7*u); g.stroke(); }
+      }
+      const s = o.next || o.last, word = quiet ? 'rests' : foot ? (lifted ? 'hat open' : BWORD[h]) : s ? STROKES[s.code].word : '';
+      g.globalAlpha = (struck ? 1 : .7)*dim; g.fillStyle = struck ? P.text : P.muted; g.font = font(struck ? 600 : 400, Math.max(9, u*2.4)); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(word, X(B.x), Y(ly) + 4.4*u);
+    }
+    // the limb: from shoulder or hip, bent at the elbow or knee, to its weight
+    const ax = B.sx + dx*(foot ? .4 : 1), ay = B.sy, kx = (ax + cx)/2 + B.side*(foot ? 4 : 7), ky = (ay + cy)/2 + (foot ? -2 : 5);
+    g.globalAlpha = (quiet ? .3 : .6)*dim; g.strokeStyle = P.primary; g.lineWidth = lw*(foot ? 1.6 : 1.3);
+    g.beginPath(); g.moveTo(X(ax), Y(ay)); g.quadraticCurveTo(X(kx), Y(ky), X(cx), Y(cy)); g.stroke();
+    if(foot) rrect(g, X(cx - r), Y(cy) - r*u, 2*r*u, 2*r*u, r*u*.35); else circle(g, X(cx), Y(cy), r*u);
+    const fill = h === 'R' || h === 'K';
+    g.globalAlpha = (quiet ? .35 : count ? .6 : 1)*dim; g.fillStyle = fill ? P.primary : P.bg; g.fill();
+    g.setLineDash(rest || lifted ? [3, 3] : []); g.strokeStyle = struck ? P.strong : P.primary; g.lineWidth = Math.max(1.5, u*(struck ? .75 : .5)); g.stroke(); g.setLineDash([]);
+    if(r*u >= 8){ g.fillStyle = fill ? P.bg : P.primary; g.font = font(700, r*u*1.05); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(h, X(cx), Y(cy) + r*u*.06); }
+  }
+  g.globalAlpha = 1; g.lineCap = 'butt'; g.lineJoin = 'miter';
+}
+DRAW.body = function(g, W, H, F){
+  const N = stickNow(F); if(!N) return noBeat(g, W, H);
+  const S = N.S, small = H < 150, fs = Math.max(11, Math.min(15, W/40)), head = small ? 0 : fs*2.2, pad = small ? 3 : Math.max(8, Math.min(14, W*.03));
+  const key = 'Trunk: the bar · head: the beat · limbs: the strokes, higher is louder', title = `${N.name} · ${HOW[S.how]}`;
+  const top = (cx, y, mw) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 1; g.fillStyle = P.muted; g.font = font(500, fs); g.fillText(title, cx, y + head*.55, mw); };
+  if(small){ const u = Math.min((W - 2*pad)/BW, (H - 2*pad)/(BH - 8)); drawBody(g, (W - BW*u)/2, pad + (H - 2*pad - (BH - 8)*u)/2, u, u, F, N, true); return; }
+  if(W > H*1.35){                                // wide: the body at full height on the left; its name and the note beside it
+    const bh = H - 2*pad, u = Math.min((W*.6 - pad)/BW, bh/BH), sx = pad + BW*u + pad, sw = W - sx - pad;
+    drawBody(g, pad, pad + (bh - BH*u)/2, u, u, F, N, false);
+    top(sx + sw/2, H*.3, sw);
+    stickFoot(g, sx + sw/2, H*.3 + head, sw, fs, S, key);
+  } else {                                       // tall: the name, the body as wide as it can be, the note
+    const foot = S.note ? fs*4.6 : fs*1.8, body = H - head - foot - pad, u = Math.min((W - 2*pad)/BW, body/BH), uy = Math.min(u*1.8, body/BH);
+    top(W/2, 0, W - 2*pad);
+    drawBody(g, (W - BW*u)/2, head + (body - BH*uy)/2, u, uy, F, N, false);
+    stickFoot(g, W/2, H - foot, W*.92, fs, S, key);
+  }
+};
+
 export const BSTYLES = {tide:'Tide', box:'Box', water:'Water', flower:'Flower', eight:'Lazy 8', star:'Star', glow:'Glow'};
 const WORD = ['in', 'hold', 'out', 'hold'];
 const label = (g, text, x, y, on, fs) => { g.font = `${on ? 600 : 400} ${fs}px Inter, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
