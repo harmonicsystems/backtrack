@@ -11,6 +11,7 @@ service worker doesn't cache it, and `index.html` never loads it. (GitHub Pages 
 |---|---|
 | `build_kit.py` | Builds the kit from simple shapes: the same right-handed four-piece the Kit picture draws from above (`KIT` and `LAND` in `js/views.js`), now with heights and tilts. Puts an invisible marker on every spot a stick or foot lands (`land.R.hat`, `land.L.snare`, `land.R.bell`, `land.K.kick` …). |
 | `animate_sticking.py` | Plays a beat: four markers (R, L stick tips, K kick foot, F hi-hat foot) land on their pieces on each stroke and lift in between, higher before a loud stroke or a long gap. |
+| `stage_look.py` | A stage: dark room, three coloured spotlights, and a glowing ring on each drum and cymbal in its own colour. After `animate_sticking.py`, each ring flashes on its piece's strokes, as bright as the stroke is loud. Colours are in `COLOURS` at the top. View it with **Z ▸ Rendered**. |
 | `rig_drummer.py` | Seats a rigged character on the throne, gives it sticks, and adds IK so its arms and legs follow the markers. Works with a `.glb`, `.gltf` or `.fbx`. |
 | `sticking-json.mjs` | Writes `sticking.json` from `js/machine.js` (`stickingOf`). Run it after changing a sticking: `node blender/sticking-json.mjs`. |
 | `sticking.json` | All 15 beats' strokes: time in sixteenths (swing included), piece, level. |

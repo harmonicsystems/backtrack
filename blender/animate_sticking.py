@@ -133,6 +133,8 @@ def animate(beat, bpm, bars):
                 key(obj, (t + t2) / 2 * frames_per_16th, mid)
                 eases.append('EASE_IN')
         set_eases(obj, eases)
+    # remembered on the scene, so stage_look.py can flash the pieces on the same strokes
+    scene['backtrack_beat'], scene['backtrack_bpm'], scene['backtrack_bars'] = beat, bpm, bars
     print(f'{B["name"]} at {bpm:g} bpm, {bars} bars: {scene.frame_end + 1} frames at {FPS} fps')
 
 
