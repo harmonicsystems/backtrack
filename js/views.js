@@ -599,6 +599,54 @@ DRAW.body = function(g, W, H, F){
   }
 };
 
+// Quadrants (David's design, 2026-12-02: "quadrants representing the limbs … dots for the arms and boxes for the legs …
+// like a morse code for crossing the midline between upper and lower limbs"). The screen is the body seen from behind,
+// split at the midline and the waist: left hand top left, right hand top right, left foot (the hi-hat pedal) bottom left,
+// right foot (the kick) bottom right. Each quadrant is the bar in that limb: a dot (hand) or a box (foot) where it
+// plays, a faint tick where it rests, bigger for an accent, small and hollow for a ghost. All four share the same
+// slots, so a step reads straight across the screen, and the quadrants that play on the step sounding light up: the
+// beat becomes a code passed between left and right, upper and lower. No drum names.
+const QUADS = [['L', 0, 0, 'L hand'], ['R', 1, 0, 'R hand'], ['F', 0, 1, 'L foot'], ['K', 1, 1, 'R foot']];
+// how loud the limb plays step i: 0 rests, else the level (ghost < .5, accent ≥ 1)
+const limbLv = (st, h) => h === 'R' ? (st.R ? st.rl : 0) : h === 'L' ? (st.L ? st.ll : 0) : h === 'K' ? st.K : st.F ? .8 : 0;
+DRAW.quad = function(g, W, H, F){
+  const N = stickNow(F); if(!N) return noBeat(g, W, H);
+  const S = N.S, small = H < 150, fs = Math.max(11, Math.min(15, W/40)), head = small ? 0 : fs*2.2, foot = small ? 0 : S.note ? fs*4.6 : fs*1.8;
+  const pad = small ? 2 : Math.max(6, Math.min(12, W*.025)), gap = small ? 4 : Math.max(10, Math.min(22, W*.04));
+  if(!small){ g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 1; g.fillStyle = P.muted; g.font = font(500, fs); g.fillText(`${N.name} · ${HOW[S.how]}`, W/2, head*.55, W - 2*pad); }
+  const top = head, bh = H - head - foot, qw = (W - 2*pad - gap)/2, qh = (bh - gap)/2, mx = pad + qw + gap/2, my = top + qh + gap/2;
+  // the slots: one row of sixteen where a quadrant is wide, else the bar as four rows of a beat each (1 e & a across)
+  const lab = small ? 0 : Math.max(10, Math.min(13, qh*.11)), cw = qw, ch = qh - (lab ? lab*1.8 : 0);
+  const row = cw/16 >= ch*.55 || cw/ch > 3.2, cols = row ? 16 : 4, rows = row ? 1 : 4, s = Math.min(cw/cols, ch/rows), r0 = s*.3;
+  const gx = (cw - s*cols)/2, gy = (ch - s*rows)/2 + (lab ? lab*1.8 : 0);
+  const dim = N.rest ? .35 : N.count ? .6 : 1;
+  // the body's two lines: the midline (left | right) and the waist (hands over feet)
+  g.globalAlpha = .35; g.strokeStyle = P.primary; g.lineWidth = small ? 1 : 1.5;
+  g.beginPath(); g.moveTo(mx, top + pad*.5); g.lineTo(mx, top + bh - pad*.5); g.moveTo(pad, my); g.lineTo(W - pad, my); g.stroke();
+  for(const [h, qx, qy, word] of QUADS){
+    const ox = pad + qx*(qw + gap), oy = top + qy*(qh + gap), isFoot = h === 'K' || h === 'F';
+    const st = N.cur >= 0 ? S.steps[N.cur] : null, hit = st && !N.rest && !N.count && limbLv(st, h) > 0;
+    if(hit){ rrect(g, ox, oy, qw, qh, Math.min(14, s*.4)); g.globalAlpha = .18 + .3*N.amp; g.fillStyle = P.soft; g.fill(); }   // this limb plays now
+    if(lab){ g.globalAlpha = hit ? 1 : .7; g.fillStyle = hit ? P.strong : P.muted; g.font = font(hit ? 600 : 500, lab); g.textBaseline = 'middle';
+      g.textAlign = qx ? 'right' : 'left'; g.fillText(word, qx ? ox + qw - s*.2 : ox + s*.2, oy + lab*.9); }
+    for(let i = 0; i < 16; i++){
+      const x = ox + gx + ((row ? i : i % 4) + .5)*s, y = oy + gy + ((row ? 0 : i >> 2) + .5)*s, lv = limbLv(S.steps[i], h), on = i === N.cur && !N.count;
+      const rest = isRest(F, i), d = (rest ? .4 : 1)*dim;
+      if(on){ rrect(g, x - s*.46, y - s*.46, s*.92, s*.92, s*.18); g.globalAlpha = .9*d; g.strokeStyle = P.primary; g.lineWidth = Math.max(1.5, s*.06); g.stroke(); }
+      if(!lv){                                   // a rest: a faint tick, a little stronger on the beat
+        g.globalAlpha = (i % 4 ? .25 : .45)*d; g.fillStyle = P.muted; const t = Math.max(1.5, s*(i % 4 ? .05 : .07)); g.fillRect(x - t, y - t, t*2, t*2); continue; }
+      const ghost = lv < .5, r = r0*(ghost ? .55 : lv >= 1 ? 1.2 : .9)*(on ? 1 + .15*N.amp : 1);
+      if(isFoot) rrect(g, x - r, y - r, r*2, r*2, r*.18); else circle(g, x, y, r);
+      g.globalAlpha = d; g.setLineDash(rest ? [3, 3] : []);
+      if(ghost){ g.strokeStyle = on ? P.strong : P.primary; g.lineWidth = Math.max(1.2, s*.05); g.stroke(); }
+      else { g.fillStyle = on ? P.strong : P.primary; g.fill(); }
+      g.setLineDash([]);
+    }
+  }
+  g.globalAlpha = 1;
+  if(!small) stickFoot(g, W/2, H - foot, W*.92, fs, S, 'dots: hands · boxes: feet · big: accent · hollow: ghost');
+};
+
 export const BSTYLES = {tide:'Tide', box:'Box', water:'Water', flower:'Flower', eight:'Lazy 8', star:'Star', glow:'Glow'};
 const WORD = ['in', 'hold', 'out', 'hold'];
 const label = (g, text, x, y, on, fs) => { g.font = `${on ? 600 : 400} ${fs}px Inter, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
