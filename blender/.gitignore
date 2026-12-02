@@ -1,0 +1,9 @@
+# Keep the scripts in git; the files they make can be rebuilt any time.
+*.blend
+*.blend1
+*.glb
+*.gltf
+*.fbx
+renders/
+# Downloaded characters and models stay on your computer (their licences may not allow re-sharing).
+characters/
