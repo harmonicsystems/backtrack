@@ -333,6 +333,8 @@ export const washWanted = () => S.mode === 'noise' ? false : S.mode === 'breathe
 export const LAB = new URLSearchParams(location.search).has('lab');
 // The audio x-ray (a debug overlay for the audio engine): the same, with ?xray.
 export const XRAY = new URLSearchParams(location.search).has('xray');
+// Tap Clock (tap.js, a keyboard practice screen): off unless ?tap is in the address, carried along like ?lab.
+export const TAP = new URLSearchParams(location.search).has('tap');
 
 // The live settings. Values are strings as the controls hold them, except bpm.
 // tspeed (seconds across the pitch line) and tcents (show the cents) are per-device, like the volumes.
