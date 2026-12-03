@@ -16,7 +16,7 @@ const CAL_BPM = 90;          // calibration's click when no session has set a te
 const LEVEL = [.3, .14];     // click levels: the accent / every other pulse (the click-only levels of the groove)
 const SLIPS = { KeyN: 'nothing', KeyT: 'tapping', KeyP: 'pitch', KeyV: 'vowel' };
 
-let prefs = { cal: 0, pin: null, bpm: 0 };
+let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0 };   // cal: keys, calTouch: the screen (each has its own delay)
 try{ Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); }catch(e){}
 const savePrefs = () => { try{ localStorage.setItem(PREFS, JSON.stringify(prefs)); }catch(e){} };
 
@@ -41,6 +41,7 @@ export function initTap(hooks){
   $('tcpinv').addEventListener('input', () => setPin(+$('tcpinv').value));
   $('tccopy').addEventListener('click', copyLog);
   $('tcexport').addEventListener('click', exportLog);
+  initPad();
   for(const b of document.querySelectorAll('#tcask [data-slip]')) b.addEventListener('click', () => answer(b.dataset.slip));
   addEventListener('keydown', onKey, true);    // capture: before the app's own keys (Space, ←/→, Esc)
 }
@@ -69,28 +70,42 @@ function onKey(e){
   if(e.repeat) return;
   if(e.key === 'Escape'){ if(phase === 'playing') stop(); else if(phase === 'cal') calEnd(true); else if(phase === 'ask') answer(null); else close(); return; }
   if(phase === 'ask'){ answer(SLIPS[e.code] || null); return; }
-  const code = e.code || e.key;
-  if(phase === 'idle') startTap(e.timeStamp, code);
-  else if(phase === 'playing') playTap(e.timeStamp, code);
-  else if(phase === 'cal') calTap(e.timeStamp);
+  input(e.timeStamp, e.code || e.key, 'key');
 }
+// One tap from a key or from the pad (the screen): the same tap, with its own calibration.
+function input(perf, code, kind){
+  if(phase === 'idle') startTap(perf, code, kind);
+  else if(phase === 'playing') playTap(perf, code, kind);
+  else if(phase === 'cal') calTap(perf, kind);
+}
+// ---- the pad: a phone has no keys, so the screen's pad taps too (on touch down: no click delay) ----
+function initPad(){
+  const pad = $('tcpad');
+  pad.addEventListener('pointerdown', e => {
+    if(!['idle', 'playing', 'cal'].includes(phase) || e.button > 0) return;
+    e.preventDefault(); input(e.timeStamp, 'Touch', 'touch');
+  });
+  pad.addEventListener('touchend', () => unlock(), { passive: true });   // iOS starts audio on a touch's end, not its start
+  pad.addEventListener('contextmenu', e => e.preventDefault());
+}
+const calOf = kind => (kind === 'touch' ? prefs.calTouch : prefs.cal) || 0;
 
 // The audio-clock time of what you heard at a key's own timestamp: clock.js keeps the audio clock against
 // performance.now() (clk.k) and the output latency the browser reports (clk.lat); the calibration takes the rest.
-function heard(perfMs, withCal = true){
+function heard(perfMs, kind, withCal = true){
   clockUpdate(performance.now());
-  return TC.heardTime(perfMs, clk.k, clk.lat, withCal ? prefs.cal / 1000 : 0);
+  return TC.heardTime(perfMs, clk.k, clk.lat, withCal ? calOf(kind) / 1000 : 0);
 }
 
 // ---- starting: four taps set the tempo (the median, as Tap tempo); the next pulse sounds one interval after the 4th ----
-function startTap(perf, code){
+function startTap(perf, code, kind){
   if(!starts.length){ unlock(); clockReset(); }
   if(starts.length && (perf - starts[starts.length - 1].p) / 1000 > TC.START_GAP) starts = [];
   starts.push({ p: perf, k: code });
   if(starts.length < TC.START_TAPS){ paint(); return; }
   const times = starts.map(s => s.p / 1000), P = TC.startPeriod(times);
   const ready = ctx && ctx.state === 'running' && clk.k != null;
-  const at = ready ? heard(perf) : (ctx ? ctx.currentTime : 0);
+  const at = ready ? heard(perf, kind) : (ctx ? ctx.currentTime : 0);
   begin(P, at, times.slice(1).map((t, i) => t - times[i]));
 }
 function begin(P, at, seed){
@@ -98,7 +113,7 @@ function begin(P, at, seed){
   c = TC.createClock({ period: P, at, pinned: prefs.pin, seed });
   prefs.bpm = Math.round(TC.bpmOf(P)); savePrefs();
   sess = { at: new Date().toISOString(), key: S.key, drone: washWanted() ? S.dsrc : 'off', startBpm: +TC.bpmOf(P).toFixed(1),
-    calMs: Math.round(prefs.cal), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, checks: [],
+    calMs: Math.round(prefs.cal), calTouchMs: Math.round(prefs.calTouch || 0), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, checks: [],
     taps: starts.map((s, i) => ({ k: s.k, beat: i - TC.START_TAPS + 1, ms: null })), slipped: null };
   starts = []; beats = [];
   out = ctx.createGain(); out.connect(bus.click);
@@ -116,8 +131,8 @@ function schedule(){
     beats.push({ t, accent }); if(beats.length > 8) beats.shift();
   }
 }
-function playTap(perf, code){
-  const r = TC.tap(c, heard(perf));
+function playTap(perf, code, kind){
+  const r = TC.tap(c, heard(perf, kind));
   sess.taps.push(r.ignored ? { k: code, beat: null, ms: null, double: true } : { k: code, beat: r.i, ms: Math.round(r.err * 1000) });
   if(r.check) sess.checks.push({ tap: r.check.tap, dial: +r.check.dial.toFixed(3), target: +r.check.target.toFixed(3),
     steadiness: r.check.steadiness == null ? null : +r.check.steadiness.toFixed(4), bpm: +r.check.bpm.toFixed(1) });
@@ -156,8 +171,9 @@ function calStart(){
   timer = setTimeout(() => calEnd(false), ((t0 + n * P) - ctx.currentTime) * 1000 + 300);
   paint();
 }
-function calTap(perf){
-  const h = heard(perf, false), counted = cal.clicks.slice(TC.CAL_LEAD);
+function calTap(perf, kind){
+  cal.kind = kind;
+  const h = heard(perf, kind, false), counted = cal.clicks.slice(TC.CAL_LEAD);
   const near = counted.reduce((a, t) => Math.abs(h - t) < Math.abs(h - a) ? t : a, Infinity);
   if(Math.abs(h - near) <= TC.CAL_NEAR * cal.P) cal.offs.push(h - near);
   paint();
@@ -167,9 +183,10 @@ function calEnd(cancel){
   if(out && ctx){ const g = out; g.gain.setTargetAtTime(0, ctx.currentTime, .01); setTimeout(() => g.disconnect(), 300); }
   out = null;
   const m = cancel ? null : TC.calibrate(cal.offs, cal.P);
-  if(m != null){ prefs.cal = Math.round(m * 1000); savePrefs(); }
+  const touch = cal.kind === 'touch';
+  if(m != null){ prefs[touch ? 'calTouch' : 'cal'] = Math.round(m * 1000); savePrefs(); }
   phase = 'idle'; idle(2600);
-  note(cancel ? '' : m != null ? `Calibrated: your “on the beat” is ${sign(prefs.cal)} ms` : 'A few more taps next time and it will take');
+  note(cancel ? '' : m != null ? `Calibrated ${touch ? 'the screen' : 'keys'}: your “on the beat” is ${sign(calOf(cal.kind))} ms` : 'A few more taps next time and it will take');
   paint();
 }
 
@@ -183,8 +200,8 @@ function paint(){
   const el = $('tapclock'); if(!el) return;
   el.dataset.phase = phase;
   const pinned = prefs.pin != null;
-  put('tch', phase === 'idle' ? (starts.length ? `Tap ${starts.length + 1} of ${TC.START_TAPS}` : `Tap any key ${TC.START_TAPS} times to begin`)
-    : phase === 'playing' ? 'Tap with the music · Esc stops'
+  put('tch', phase === 'idle' ? (starts.length ? `Tap ${starts.length + 1} of ${TC.START_TAPS}` : `Tap here or any key ${TC.START_TAPS} times to begin`)
+    : phase === 'playing' ? 'Tap with the music'
     : phase === 'cal' ? `Tap along with the click · ${Math.max(0, cal.offs.length)} of ${TC.CAL_BEATS}`
     : 'What slipped?');
   const dial = c ? c.dial : prefs.pin ?? 0;
@@ -197,9 +214,9 @@ function paint(){
   put('tcmode', pinned ? `Pinned at ${(+prefs.pin).toFixed(2)}` : 'The app turns the dial');
   $('tcauto').setAttribute('aria-pressed', !pinned); $('tcpin').setAttribute('aria-pressed', pinned);
   $('tcpinv').hidden = !pinned; if(pinned && document.activeElement !== $('tcpinv')) $('tcpinv').value = prefs.pin;
-  put('tccalv', `On the beat: ${sign(prefs.cal)} ms`);
+  put('tccalv', `On the beat: keys ${sign(prefs.cal)} · screen ${sign(prefs.calTouch || 0)} ms`);
   put('tcdrone', washWanted() ? `${S.dsrc === 'synth' ? 'Synth' : 'Wash'} in ${keyLabel(S.key)}` : 'No drone');
-  put('tcnote', noteText || (phase === 'idle' ? 'Any key is a tap, so a foot switch works too.' : ''));
+  put('tcnote', noteText || (phase === 'idle' ? 'Any key is a tap too, so a foot switch works. Esc stops.' : ''));
   put('tclogn', `${logAll().length} sessions`);
   $('tcask').hidden = phase !== 'ask';
   $('tcstop').hidden = !tapRunning();

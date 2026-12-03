@@ -9,14 +9,14 @@ Live at https://harmonicsystems.github.io/backtrack/. No build, no dependencies:
 A keyboard practice screen for your internal clock, off unless the address has `?tap`
 (https://harmonicsystems.github.io/backtrack/?tap). It then shows a **Tap Clock** button beside Setup in Groove.
 
-- Tap any key four times to set the tempo; the click starts one beat after your fourth tap. Any key is a tap, so a
+- Tap the pad on the screen, or any key, four times to set the tempo; the click starts one beat after your fourth tap. Any key is a tap, so a
   foot switch that sends keystrokes works too. Esc stops; then one key answers "What slipped?"
   (**N** nothing, **T** tapping, **P** pitch, **V** vowel; any other key skips it).
 - The dial (responsiveness, 0 to 1) is how much the music follows you: at 0 it keeps its tempo, at 1 the next beat
   lands one of your intervals after your last tap. Every 8 taps the app turns it up when your tapping is even and
   down, faster, when it isn't. **Pin** holds it where you set it.
 - **Calibrate** plays 16 clicks after 4 to settle in on; the average distance of your taps from them becomes
-  "on the beat". Calibrate again when you change keyboard, speakers or headphones.
+  "on the beat". The screen and the keys each keep their own. Calibrate again when you change keyboard, speakers or headphones.
 - The session log stays in this browser (the last 50 sessions): **Copy log** or **Export JSON**. Each tap is logged
   with the key that made it and its distance from the heard beat in ms.
 - The numbers to tune are constants at the top of `js/tapclock.js`. Tests: `node --test tools/test-tapclock.mjs`.

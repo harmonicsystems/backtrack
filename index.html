@@ -600,6 +600,7 @@ body.lab #bhint{margin-left:auto}
 .tcpulse[data-on="beat"]{background:var(--primary-soft); transform:scale(1.04)}
 .tcpulse[data-on="accent"]{background:var(--primary); transform:scale(1.08)}
 .tch{margin:0; text-align:center; font-size:var(--fs-md); min-height:1.4em}
+.tcpad{flex:none; display:grid; justify-items:center; align-content:center; gap:var(--sp-3); min-height:min(260px, 34vh); padding:var(--sp-3); border-radius:var(--radius-lg); background:var(--surface); box-shadow:var(--shadow); cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent}
 .tcdial{display:grid; gap:6px}
 .tclabels{display:flex; justify-content:space-between; align-items:baseline; font-size:var(--fs-sm); color:var(--text-muted)}
 .tclabels b{font-family:var(--font-mono); font-size:var(--fs-base); color:var(--text)}
@@ -675,8 +676,7 @@ body.lab #bhint{margin-left:auto}
 <!-- Tap Clock (?tap only: tap.js shows the button above and drives this). Nothing on it calls a tap wrong. -->
 <section class="tapclock" id="tapclock" hidden tabindex="-1" aria-label="Tap Clock">
   <header><h2>Tap Clock</h2><button class="tcx" id="tcclose" aria-label="Close Tap Clock">✕</button></header>
-  <div class="tcpulse" id="tcpulse" aria-hidden="true"></div>
-  <p class="tch" id="tch" aria-live="polite"></p>
+  <div class="tcpad" id="tcpad"><div class="tcpulse" id="tcpulse" aria-hidden="true"></div><p class="tch" id="tch" aria-live="polite"></p></div>
   <div class="tcdial">
     <div class="tclabels"><span>Music keeps time</span><b id="tcdialv"></b><span>Music follows you</span></div>
     <div class="tctrack"><div class="tcfill" id="tcdialfill"></div></div>
