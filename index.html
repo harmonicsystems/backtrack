@@ -587,6 +587,38 @@ body.lab #bhint{margin-left:auto}
 @media (prefers-reduced-motion: reduce){ .beats .row i{transition:none} }
 @media (prefers-reduced-motion: reduce){ .pulse,.hint,.nav,.thumbs,.scrim,dialog.sheet,.toast,.modes{transition:none !important} .panel-in,.dot{animation:none !important} }
 @media (max-width:380px){ .sheethead,.panel{padding-inline:var(--sp-3)} }
+/* Tap Clock (?tap): its own full screen inside #app (so Night and Turn apply), calm: no red, no score */
+#tapbtn[hidden], body:not([data-mode="groove"]) #tapbtn, body[data-running="true"] #tapbtn{display:none}
+.tapclock{position:fixed; inset:0; z-index:30; overflow:auto; background:var(--bg); color:var(--text); padding:var(--sp-3) max(16px, calc((100% - 440px) / 2)); display:flex; flex-direction:column; gap:var(--sp-3); outline:none}
+.tapclock[hidden], .tapclock [hidden]{display:none !important}
+.tapclock header{display:flex; align-items:center; justify-content:space-between}
+.tapclock h2{margin:0; font-size:var(--fs-md); letter-spacing:var(--heading-tracking)}
+.tapclock button{font:inherit; font-size:15px; color:var(--text); background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:999px; padding:8px 14px; cursor:pointer; min-height:40px}
+.tapclock button:disabled{opacity:.4; cursor:default}
+.tapclock .tcx{border:0; background:transparent; font-size:20px; padding:4px 10px}
+.tcpulse{flex:none; align-self:center; width:96px; height:96px; border-radius:50%; background:var(--bg-raised); border:2px solid var(--border-color); transition:background .08s, transform .08s}
+.tcpulse[data-on="beat"]{background:var(--primary-soft); transform:scale(1.04)}
+.tcpulse[data-on="accent"]{background:var(--primary); transform:scale(1.08)}
+.tch{margin:0; text-align:center; font-size:var(--fs-md); min-height:1.4em}
+.tcdial{display:grid; gap:6px}
+.tclabels{display:flex; justify-content:space-between; align-items:baseline; font-size:var(--fs-sm); color:var(--text-muted)}
+.tclabels b{font-family:var(--font-mono); font-size:var(--fs-base); color:var(--text)}
+.tctrack{height:10px; border-radius:5px; background:var(--bg-raised); overflow:hidden}
+.tcfill{height:100%; background:var(--primary); border-radius:5px}
+.tcread{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-3); margin:0}
+.tcread div{background:var(--surface); border-radius:var(--radius-lg); padding:12px 14px; box-shadow:var(--shadow)}
+.tcread dt{font-size:var(--fs-sm); color:var(--text-muted)}
+.tcread dd{margin:0; font-family:var(--font-mono); font-size:var(--fs-lg)}
+.tapclock .tcsub{font-family:var(--font-body); font-size:var(--fs-sm); color:var(--text-muted)}
+.tcask{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
+.tcask kbd{font-family:var(--font-mono); font-weight:600; margin-right:4px}
+.tapclock .tcstop{align-self:center; padding:8px 28px}
+.tcrow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:var(--sp-2)}
+.tcrow input[type=range]{flex:1 1 100%}
+.tcseg{display:inline-flex; gap:2px}
+.tapclock .tcseg button[aria-pressed="true"]{background:var(--primary); color:var(--on-primary); border-color:var(--primary)}
+.tcnote{margin:0; min-height:1.3em; font-size:var(--fs-sm); color:var(--text-muted); text-align:center}
+@media (prefers-reduced-motion: reduce){ .tcpulse{transition:none; transform:none !important} }
 </style>
 
 <div id="app">
@@ -634,8 +666,40 @@ body.lab #bhint{margin-left:auto}
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>
       Setup
     </button>
+    <button class="thumb" id="tapbtn" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="7" width="16" height="9" rx="2"/><path d="M6 11h8"/><path d="M10 2v3"/></svg>
+      Tap Clock
+    </button>
   </div>
 </main>
+<!-- Tap Clock (?tap only: tap.js shows the button above and drives this). Nothing on it calls a tap wrong. -->
+<section class="tapclock" id="tapclock" hidden tabindex="-1" aria-label="Tap Clock">
+  <header><h2>Tap Clock</h2><button class="tcx" id="tcclose" aria-label="Close Tap Clock">✕</button></header>
+  <div class="tcpulse" id="tcpulse" aria-hidden="true"></div>
+  <p class="tch" id="tch" aria-live="polite"></p>
+  <div class="tcdial">
+    <div class="tclabels"><span>Music keeps time</span><b id="tcdialv"></b><span>Music follows you</span></div>
+    <div class="tctrack"><div class="tcfill" id="tcdialfill"></div></div>
+  </div>
+  <dl class="tcread">
+    <div><dt>Steadiness</dt><dd id="tcsteady"></dd><dd class="tcsub">spread of your last 16</dd></div>
+    <div><dt>Tempo</dt><dd id="tcbpm"></dd><dd class="tcsub" id="tcstart"></dd></div>
+  </dl>
+  <div class="tcask" id="tcask" hidden>
+    <button data-slip="nothing"><kbd>N</kbd> nothing</button><button data-slip="tapping"><kbd>T</kbd> tapping</button>
+    <button data-slip="pitch"><kbd>P</kbd> pitch</button><button data-slip="vowel"><kbd>V</kbd> vowel</button>
+  </div>
+  <button class="tcstop" id="tcstop" hidden>Stop</button>
+  <div class="tcrow">
+    <span id="tcmode"></span>
+    <span class="tcseg"><button id="tcauto" aria-pressed="true">Auto</button><button id="tcpin" aria-pressed="false">Pin</button></span>
+    <input type="range" id="tcpinv" min="0" max="1" step="0.05" aria-label="Pinned responsiveness" hidden>
+  </div>
+  <div class="tcrow"><span id="tccalv"></span><button id="tccal">Calibrate</button></div>
+  <div class="tcrow"><span id="tcdrone"></span><span class="tcsub">Setup ▸ Drone</span></div>
+  <div class="tcrow"><span id="tclogn"></span><span><button id="tccopy">Copy log</button> <button id="tcexport">Export JSON</button></span></div>
+  <p class="tcnote" id="tcnote" aria-live="polite"></p>
+</section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="vh" id="tunesay" role="status" aria-live="polite" aria-atomic="true"></div>

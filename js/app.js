@@ -1,5 +1,5 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
-import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
+import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
@@ -24,6 +24,10 @@ if(LAB) import('./lab.js').then(m => { lab = m; m.initLab({ running: () => runni
 // The audio x-ray (?xray): a debug overlay that watches the engine (audio.js emits, it listens). Close audio = stop and
 // close the context now instead of after the fades; the next start (a later tap, once WebKit's audio session is off
 // and its stored rate refreshed) builds a fresh one. A new context in the same tap would read the stale rate.
+// Tap Clock loads only with ?tap: its own screen, sharing the engine (audio.js) but not the transport.
+let tapc = null;
+const tapOn = () => !!(tapc && tapc.tapRunning());
+if(TAP) import('./tap.js').then(m => { tapc = m; m.initTap({ running: () => running, stopApp: () => { if(running) stop(); } }); }).catch(() => {});
 if(XRAY) import('./xray.js').then(m => m.initXray({ running: () => running, held: () => held, runMode: () => runMode, close: () => {
   if(micActive()) return 'The mic is open: stop Tune first.';
   if(running) stop();
@@ -187,7 +191,7 @@ function resumeHeld(){ unlock(); if(ctx.state === 'running') unhold(); }   // ot
 const walking = () => { const R = walk(); return !!R && R.to !== R.from; };   // the session's key walk (a routine)
 const moving = () => (S.mode === 'groove' || S.mode === 'tune') && (progCode() !== 'off' || walking());
 const movesIn = () => runMode === 'groove' || runMode === 'tune';
-setHooks({ running: () => running, held: () => held, busy: () => micActive(), hold, unhold,
+setHooks({ running: () => running || tapOn(), held: () => held, busy: () => micActive(), hold: () => tapOn() ? tapc.tapPause() : hold(), unhold,
   drone: () => { if(!(running && movesIn() && moving() && clock.live && clock.tl)) return null; const b = clock.tl.at(ctx.currentTime - clock.t0).bar; return { ...droneAt(b, S, walk()), minor: progMinor(b) }; },
   voicing: () => running && movesIn() && moving() && clock.live && clock.tl ? synthVoicing(clock.tl.at(ctx.currentTime - clock.t0).bar, S, walk(), tuning()) : null });
 // Every recording a progression (or a key walk) will use, fetched ahead (~400 KB each; decoding waits for the bar it's needed in).
