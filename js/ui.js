@@ -681,8 +681,8 @@ function selectTab(name){
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
 const SUBS = ['synth', 'chords', 'fx', 'dmo', 'usage'];   // panels opened from another panel (Chords: below; Effects from Groove; Usage log from Save)
-let subBack = null, sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { start(){}, edit(){} };
-export const setSynthHooks = h => { synthHooks = h; };
+let subBack = null, sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
+export const setSynthHooks = h => { Object.assign(synthHooks, h); };
 const titleOf = tab => { const r = tabs.find(t => t.dataset.tab === tab); return r ? r.querySelector('.gk').textContent : 'Setup'; };
 export function openSub(name){
   subBack = currentTab; nread = tread = null;
@@ -784,8 +784,8 @@ export function chordNow(i){ if(i === chordAt) return; chordAt = i; renderChords
 function initSynth(){
   $('snp').innerHTML = NOTES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('') + '<option value="custom" disabled>Custom</option>';
   $('stp').innerHTML = TONES.map(([id, name]) => `<button class="btn" data-stone="${id}">${name}</button>`).join('');
-  noteBars = makeBars($('snbars'), { name: i => harmonicText(i + 1), show: i => { nread = i; }, start: () => synthHooks.start(), edit: (i, v) => synthHooks.edit('notes', i, v) });
-  toneBars = makeBars($('stbars'), { name: i => `Harmonic ${i + 1} of every note`, show: i => { tread = i; }, start: () => synthHooks.start(), edit: (i, v) => synthHooks.edit('tone', i, v) });
+  noteBars = makeBars($('snbars'), { name: i => harmonicText(i + 1), show: i => { nread = i; }, edit: (i, v) => synthHooks.edit('notes', i, v) });
+  toneBars = makeBars($('stbars'), { name: i => `Harmonic ${i + 1} of every note`, show: i => { tread = i; }, edit: (i, v) => synthHooks.edit('tone', i, v) });
   $('synthsw').addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if(b){ sview = b.dataset.sv; renderSynth(); } });
   document.querySelectorAll('[data-opens]').forEach(b => b.addEventListener('click', () => openSub(b.dataset.opens)));
 }
@@ -811,7 +811,7 @@ function renderSynth(){
 // A 16-bar harmonic editor. Paint levels by dragging across the bars (also on the turned layout, where the page's "up"
 // is the screen's right); a finger that leaves the bars keeps setting the last one, so a push past the top is 100 %.
 // Each bar is a slider for the keyboard and VoiceOver (↑/→ a step up, ↓/← down, Page ↑/↓ a quarter, Home/End).
-// start() comes before a gesture's first change; edit(i, level) per change.
+// edit(i, level) per change.
 function makeBars(el, o){
   el.innerHTML = Array.from({ length: H }, (_, i) => `<div class="hbar${[1, 2, 4, 8, 16].includes(i + 1) ? ' rootk' : ''}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" data-i="${i}"><div class="ht"><div class="hf"></div></div><span class="hn" aria-hidden="true">${i + 1}</span></div>`).join('');
   const bars = [...el.children], fills = bars.map(b => b.querySelector('.hf'));
@@ -828,7 +828,7 @@ function makeBars(el, o){
   el.addEventListener('pointerdown', e => {
     const h = hit(e); if(!h) return;
     e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(err){}
-    drag = { i: h.i }; o.start(); put(h.i, h.v); bars[h.i].focus({ preventScroll:true });
+    drag = { i: h.i }; put(h.i, h.v); bars[h.i].focus({ preventScroll:true });
   });
   el.addEventListener('pointermove', e => { if(!drag) return; const h = hit(e); if(h){ drag.i = h.i; put(h.i, h.v); } });
   const up = () => { drag = null; };
@@ -838,7 +838,7 @@ function makeBars(el, o){
     const i = +b.dataset.i, q = 1 / 15;
     const v = { ArrowUp: lv[i] + q, ArrowRight: lv[i] + q, ArrowDown: lv[i] - q, ArrowLeft: lv[i] - q, PageUp: lv[i] + 4 * q, PageDown: lv[i] - 4 * q, Home: 0, End: 1 }[e.key];
     if(v == null) return;
-    e.preventDefault(); o.start(); put(i, v);
+    e.preventDefault(); put(i, v);
   });
   el.addEventListener('focusin', e => { const b = e.target.closest('.hbar'); if(b){ o.show(+b.dataset.i); renderSynth(); } });
   return {
