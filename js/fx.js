@@ -6,7 +6,7 @@
 //   drums ─┬─ bypass ──────────────┬─ post ─┬──────────────────────────────── out
 //          └─ comp ─ makeup ───────┘        ├─ dsend ─ hp ─ lp ─ ping-pong delay ─ dwet ─┬─ out
 //                                           │                                           └─ (into the reverb, as the drums are)
-//          drone ───────────────────────────┼──────────────────────────────── out
+//          drone ─ pan (an LFO in time with the bars) ──────────────────── out
 //                                           └─ rsend (drums 1, drone .6) ─ convolver ─ rwet ─ out
 //
 // The click never goes through here: it stays dry, so the time stays clear.
@@ -15,7 +15,14 @@
 export const COMPS = [['0', 'Off'], ['1', 'Light'], ['2', 'Punchy']];
 export const ROOMS = [['0', 'Off'], ['room', 'Room'], ['hall', 'Hall']];
 export const DELAYS = [['0', 'Off'], ['8', '8th'], ['8d', 'Dotted 8th'], ['4', 'Quarter']];
-export const FXDEFAULTS = { fxc:'0', fxr:'0', fxrl:'30', fxd:'0', fxdl:'30' };
+// The drone's motion (Setup ▸ Drone ▸ Motion): pan side to side in time, and a detuned twin of the drone ("phase").
+// Pan: one side per two bars, per bar or per felt beat. Phase: the twin sits this many Hz below every voice, so each
+// voice and its twin drift in and out of step that many times a second (the synth); the Wash's twin plays its recording
+// that much slower at its root (audio.js).
+export const PANS = [['0', 'Off'], ['2', '2 bars'], ['1', 'Bar'], ['b', 'Beat']];
+export const TWINS = [['0', 'Off'], ['s', 'Slow'], ['m', 'Medium'], ['f', 'Fast']];
+export const PHASE_HZ = { s:.15, m:.4, f:1 };
+export const FXDEFAULTS = { fxc:'0', fxr:'0', fxrl:'30', fxd:'0', fxdl:'30', fxp:'0', fxpw:'60', fxph:'0', fxphm:'70' };
 const QUARTERS = { '8':.5, '8d':.75, '4':1 };
 
 // Compression. The compressor sits after the Drums slider, so the drums go in at full level (÷ the slider) and come out
@@ -37,7 +44,13 @@ const dB = v => Math.pow(10, v / 20);
 export function fxSpec(g){
   if(!g || g.mode !== 'groove') return null;
   const lvl = v => Math.max(0, Math.min(100, +v || 0)) / 100;
-  return { comp: COMP[g.fxc] ? g.fxc : '0', room: ROOM[g.fxr] ? g.fxr : '0', rl: lvl(g.fxrl), delay: QUARTERS[g.fxd] ? g.fxd : '0', dl: lvl(g.fxdl), dvol: +g.dvol };
+  return { comp: COMP[g.fxc] ? g.fxc : '0', room: ROOM[g.fxr] ? g.fxr : '0', rl: lvl(g.fxrl), delay: QUARTERS[g.fxd] ? g.fxd : '0', dl: lvl(g.fxdl), dvol: +g.dvol,
+           pan: PANS.some(p => p[0] === g.fxp) ? g.fxp : '0', pw: lvl(g.fxpw) };
+}
+// The drone's twin (Groove only, like the effects): { hz, mix } or null. mix is the twin's level against the drone's.
+export function twinSpec(g){
+  if(!g || g.mode !== 'groove' || !PHASE_HZ[g.fxph]) return null;
+  return { hz: PHASE_HZ[g.fxph], mix: Math.max(0, Math.min(100, +g.fxphm || 0)) / 100 };
 }
 export const fxOn = spec => !!spec && (spec.comp !== '0' || spec.room !== '0' || spec.delay !== '0');
 
@@ -66,7 +79,13 @@ export function roomBuffer(c, name){
 export function makeFx(c, out){
   const G = v => { const g = c.createGain(); g.gain.value = v; return g; };
   const drums = G(1), drone = G(1), bypass = G(1), cin = G(1), comp = c.createDynamicsCompressor(), makeup = G(0), post = G(1);
-  drums.connect(bypass).connect(post); drums.connect(cin).connect(comp).connect(makeup).connect(post); post.connect(out); drone.connect(out);
+  drums.connect(bypass).connect(post); drums.connect(cin).connect(comp).connect(makeup).connect(post); post.connect(out);
+  // the drone's pan: a StereoPannerNode moved by a slow oscillator (the LFO) that the groove keeps in time, bar by bar
+  // (panBar). Its input is made stereo (a mono synth is copied to both sides), so a side is the whole drone on that side:
+  // L + R stays the same wherever it is, and a phone speaker or a car that sums to mono hears it at one level.
+  const pan = c.createStereoPanner ? c.createStereoPanner() : null;
+  if(pan){ pan.channelCount = 2; pan.channelCountMode = 'explicit'; pan.channelInterpretation = 'speakers'; drone.connect(pan).connect(out); }
+  else drone.connect(out);
   // the echo: a ping-pong pair (left, then right, then left …), filtered on the way in so the repeats sit behind the kit
   const dsend = G(0), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), dl = c.createDelay(4), dr = c.createDelay(4);
   const fbA = G(FEEDBACK), fbB = G(FEEDBACK), fbLp = c.createBiquadFilter(), merge = c.createChannelMerger(2), dwet = G(1);
@@ -77,6 +96,19 @@ export function makeFx(c, out){
   // the reverb: built only once a room is chosen (a convolver costs the phone's CPU even when it hears silence)
   const rsend = G(1), rdrone = G(0), rdrums = G(0); post.connect(rdrums).connect(rsend); dwet.connect(rdrums); drone.connect(rdrone).connect(rsend);
   let conv = null, rwet = null, roomNow = '0', quarter = .5, spec = null;
+  // pan LFOs: { o, d (its depth), mode, t0 }; the last one is the live one (an old one fades out after a change)
+  let lfos = [];
+  // -cos(2π(θ + φ)): at its start the LFO is φ cycles round, so it can start on any bar line and still be at the side
+  // that bar's count gives (left on bar 0's downbeat). As a wave: −cos φ · cos θ + sin φ · sin θ.
+  const lfoWave = phi => { const a = 2 * Math.PI * phi; return c.createPeriodicWave(new Float32Array([0, -Math.cos(a)]), new Float32Array([0, Math.sin(a)]), { disableNormalization: true }); };
+  const lfoEnd = (L, at, d = .3) => {
+    if(L.dead) return; L.dead = true;
+    const t = Math.max(at, now()), p = L.d.gain;
+    if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); }
+    try{ p.setTargetAtTime(0, t + 1 / c.sampleRate, d / 3); }catch(e){}
+    try{ L.o.stop(t + d * 2 + .05); }catch(e){}
+    setTimeout(() => { try{ L.d.disconnect(); }catch(e){} lfos = lfos.filter(x => x !== L); }, Math.max(0, (t - now()) * 1000) + d * 2000 + 300);
+  };
   const now = () => c.currentTime;
   const glide = (p, v, tau = .08) => {
     const t = now();
@@ -111,7 +143,33 @@ export function makeFx(c, out){
       const d = s ? QUARTERS[s.delay] : 0;
       set(dsend.gain, d ? 1 : 0); set(dwet.gain, d ? s.dl * 1.2 : 0);
       if(d) fx.tempo(quarter, 0, true);
+      // the pan: off ends the LFO; another rate starts a new one from the next bar the groove issues; a new width glides
+      const L = lfos[lfos.length - 1], pm = s ? s.pan : '0';
+      if(L && !L.dead){
+        if(pm !== L.mode) lfoEnd(L, now());
+        else if(Math.abs(L.w - s.pw) > 1e-6){ L.w = s.pw; glide(L.d.gain, s.pw, .1); }
+      }
     },
+    // Bar b of the groove starts at `at` and lasts barSec, with `beats` felt beats (groove.js, each bar as it's issued,
+    // and the count-in as bar −1). The pan reaches a side on the bar's line: h half-swings a bar (½ for two bars a side,
+    // 1 for a bar, one per felt beat), so the LFO's rate is h / (2 · barSec) and changes only on bar lines, where its
+    // count of swings is whole: it stays locked through ramps and glides. (In 7/8 a "beat" side comes every third of the
+    // bar: an LFO is even, the beats aren't.)
+    panBar(b, at, barSec, beats){
+      if(!pan || !spec || spec.pan === '0' || !(barSec > 0)) return;
+      const h = spec.pan === 'b' ? beats : spec.pan === '1' ? 1 : .5, f = h / (2 * barSec);
+      const L = lfos[lfos.length - 1];
+      if(L && !L.dead && L.mode === spec.pan){ if(at >= L.t0 - 1e-6) L.o.frequency.setValueAtTime(f, Math.max(at, now())); return; }
+      if(at < now() - .002) return;                               // too late for this line: the next bar starts it
+      const phi = ((b * h / 2) % 1 + 1) % 1, o = c.createOscillator(), d = G(0);
+      o.setPeriodicWave(lfoWave(phi)); o.frequency.value = f;
+      // the width comes in over the first bar (at most 1 s), so the drone sets off from the middle, not with a jump
+      d.gain.setValueAtTime(0, at); d.gain.linearRampToValueAtTime(spec.pw, at + Math.min(1, barSec));
+      o.connect(d).connect(pan.pan); o.start(at);
+      lfos.push({ o, d, mode: spec.pan, t0: at, w: spec.pw });
+    },
+    // The groove stopped (or restarts): the drone glides back to the middle.
+    panStop(){ for(const L of lfos) lfoEnd(L, now()); },
     // The groove's quarter note in seconds from `at` (groove.js, each bar line: ramps and glides move it). Echoes
     // already in flight bend a little as the time moves, as a tape echo's would.
     tempo(q, at, force){

@@ -1,5 +1,5 @@
 // Everything a preset is made of, plus the device-only mix. No DOM in here.
-import { FXDEFAULTS, COMPS, ROOMS, DELAYS } from './fx.js';
+import { FXDEFAULTS, COMPS, ROOMS, DELAYS, PANS, TWINS } from './fx.js';
 import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
@@ -567,7 +567,9 @@ export function conform(){
   if(!COMPS.some(c => c[0] === S.fxc)) S.fxc = '0';
   if(!ROOMS.some(c => c[0] === S.fxr)) S.fxr = '0';
   if(!DELAYS.some(c => c[0] === S.fxd)) S.fxd = '0';
-  for(const k of ['fxrl', 'fxdl']) S[k] = isFinite(+S[k]) && S[k] !== '' ? String(Math.max(0, Math.min(100, Math.round(+S[k])))) : FXDEFAULTS[k];
+  if(!PANS.some(c => c[0] === S.fxp)) S.fxp = '0';
+  if(!TWINS.some(c => c[0] === S.fxph)) S.fxph = '0';
+  for(const k of ['fxrl', 'fxdl', 'fxpw', 'fxphm']) S[k] = isFinite(+S[k]) && S[k] !== '' ? String(Math.max(0, Math.min(100, Math.round(+S[k])))) : FXDEFAULTS[k];
 }
 
 // ---- the preset lives in the URL: "72-Eb" plus only the settings that differ from the defaults,
@@ -627,11 +629,15 @@ export function presetString(mode = S.mode){
   return t.join('/');
 }
 // The effects: ec1 / ec2 compression · er (Room) / eh (Hall) with .level when not 30 · ed8 / ed8d / ed4 echo, the same.
+// The drone's motion: ep2 / ep1 / epb pan (a side per 2 bars, bar, beat) with .width when not 60 · ets / etm / etf
+// phase (the detuned twin) with .mix when not 70.
 function fxTokens(){
   const t = [], lv = v => v === FXDEFAULTS.fxrl ? '' : '.' + v;
   if(S.fxc !== '0') t.push('ec' + S.fxc);
   if(S.fxr !== '0') t.push((S.fxr === 'hall' ? 'eh' : 'er') + lv(S.fxrl));
   if(S.fxd !== '0') t.push('ed' + S.fxd + lv(S.fxdl));
+  if(S.fxp !== '0') t.push('ep' + S.fxp + (S.fxpw === FXDEFAULTS.fxpw ? '' : '.' + S.fxpw));
+  if(S.fxph !== '0') t.push('et' + S.fxph + (S.fxphm === FXDEFAULTS.fxphm ? '' : '.' + S.fxphm));
   return t;
 }
 function fxToken(t){
@@ -639,6 +645,8 @@ function fxToken(t){
   if((g = /^ec([12])$/.exec(t))) S.fxc = g[1];
   else if((g = /^e([rh])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxr = g[1] === 'h' ? 'hall' : 'room'; if(g[2]) S.fxrl = g[2]; }
   else if((g = /^ed(8d|8|4)(?:\.(\d{1,3}))?$/.exec(t))){ S.fxd = g[1]; if(g[2]) S.fxdl = g[2]; }
+  else if((g = /^ep([12b])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxp = g[1]; if(g[2]) S.fxpw = g[2]; }
+  else if((g = /^et([smf])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxph = g[1]; if(g[2]) S.fxphm = g[2]; }
   else return false;
   return true;
 }

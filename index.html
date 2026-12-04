@@ -232,6 +232,7 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .srow{display:flex; align-items:center; gap:var(--sp-2)}
 .srow .seg{flex:0 1 240px; min-width:0}
 .fxbtn{margin-left:auto; flex:none; min-height:40px; padding:7px 10px; font-weight:500; white-space:nowrap}
+.mrow .slider{flex:1 1 auto; min-width:0}
 .fxbtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .flabel .fxon{font-weight:400; color:var(--text-muted)}
 /* Setup ▸ Chords: your own progression. The steps in order (four to a line, room for twelve so the sheet keeps one
@@ -759,6 +760,7 @@ body.lab #bhint{margin-left:auto}
         <button class="grow sub" data-tab="synth" data-modes="groove breathe tune" aria-controls="panel-synth"><span class="gk">Synth</span></button>
         <button class="grow sub" data-tab="chords" data-modes="groove" aria-controls="panel-chords"><span class="gk">Chords</span></button>
         <button class="grow sub" data-tab="fx" data-modes="groove" aria-controls="panel-fx"><span class="gk">Effects</span></button>
+        <button class="grow sub" data-tab="dmo" data-modes="groove" aria-controls="panel-dmo"><span class="gk">Motion</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="neq" data-modes="noise" aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="nwave" data-modes="noise" aria-controls="panel-nwave"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c3 0 4-6 8-6 3 0 3 4 6 4 2 0 3-2 6-2"/><path d="M2 19c3 0 4-3 8-3 3 0 3 2 6 2 2 0 3-1 6-1"/></svg><span class="gk">Waves</span><span class="gv" id="gv-nwave"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -829,7 +831,7 @@ body.lab #bhint{margin-left:auto}
       </div>
       <div class="schint" id="prognote" hidden></div>
       <button class="btn synthbtn" id="gchords" data-opens="chords" hidden></button>
-      <label class="slider"><span>Drone</span><span class="track"><input type="range" id="wvol" min="0" max="1" step="0.05" value="0.6"></span><output id="wvolout">60</output></label>
+      <div class="srow mrow"><label class="slider"><span>Drone</span><span class="track"><input type="range" id="wvol" min="0" max="1" step="0.05" value="0.6"></span><output id="wvolout">60</output></label><button class="btn fxbtn" id="gmo" data-opens="dmo"></button></div>
       <div class="dend">
         <button class="btn synthbtn" id="gsynth" data-opens="synth" hidden></button>
         <div class="tones" role="group" aria-label="Reference tones">
@@ -1000,6 +1002,14 @@ body.lab #bhint{margin-left:auto}
         <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxrl" min="0" max="100" step="5" value="30" aria-label="Reverb level"></span><output id="fxrlout">30</output></label></div>
       <div class="field"><span class="flabel">Delay <span class="fxon">on the drums, in time</span></span><div class="chips" id="fxd" role="group" aria-label="Delay on the drums"></div>
         <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxdl" min="0" max="100" step="5" value="30" aria-label="Delay level"></span><output id="fxdlout">30</output></label></div>
+    </section>
+
+    <section class="panel" id="panel-dmo" role="tabpanel" hidden>
+      <div class="field"><span class="flabel">Pan <span class="fxon">a side on each</span></span><div class="chips" id="fxp" role="group" aria-label="Pan the drone, a side on each"></div>
+        <label class="slider"><span>Width</span><span class="track"><input type="range" id="fxpw" min="10" max="100" step="5" value="60" aria-label="Pan width"></span><output id="fxpwout">60</output></label></div>
+      <div class="field"><span class="flabel">Phase <span class="fxon">a detuned twin</span></span><div class="chips" id="fxph" role="group" aria-label="Phase: a detuned twin of the drone"></div>
+        <label class="slider"><span>Twin</span><span class="track"><input type="range" id="fxphm" min="10" max="100" step="5" value="70" aria-label="Twin level"></span><output id="fxphmout">70</output></label></div>
+      <div class="schint" id="dmonote"></div>
     </section>
 
     <section class="panel" id="panel-chords" role="tabpanel" hidden>

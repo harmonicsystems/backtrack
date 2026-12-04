@@ -1,6 +1,6 @@
 // The groove: the drum loop (or the click alone), its clock, and the bar scheduler (drop-outs, rate steps, clicks).
 import { S, droneAt, progCode, progEvery, progMinor, washWanted } from './state.js';
-import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo } from './audio.js';
+import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop } from './audio.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn, rampString } from './timeline.js';
 import { loadKit, scheduleBeat } from './machine.js';
 
@@ -90,6 +90,8 @@ export async function grooveStart(isCurrent, g = S, extra = null){
   } else { src = null; out = null; }
   newClickBus(); fxTempo(quarterOf(tl, 0), 0);
   clock.t0 = ctx.currentTime + .1 + clock.countBars * tl.barSecOf(0);
+  fxPanStop();                                                     // the drone's pan starts again on this session's bars
+  if(clock.countBars) fxPanBar(-1, clock.t0 - tl.barSecOf(0), tl.barSecOf(0), tl.meter.beats.length);
   if(src) src.start(clock.t0, src.loopStart);
   scheduleClicks(liveT(), tl, -clock.countBars, 0);               // the count-in: one bar of the meter's pulses
   // a settings restart keeps the drone flowing: if a progression left it elsewhere (or on home's root, but minor where
@@ -132,6 +134,7 @@ function switchLoop(b, t, now, buf, bpm){
 // Fade out over 40 ms instead of cutting (an instant stop mid-hit is an audible pop).
 export function grooveStop(){
   clearInterval(schedTimer); dropClickBus(); clock.live = false; G = S; prep = null; mT.open = [];
+  fxPanStop();
   if(!src) return;
   const s = src, o = out, g = out.gain, now = ctx.currentTime; src = null; out = null;
   if(ctx.state !== 'running'){ try{ s.stop(); }catch(e){} o.disconnect(); return; }   // paused: already silent, and a fade would only play on the next resume
@@ -168,6 +171,7 @@ function scheduleAhead(){
       lastRate = rate;
       scheduleClicks(liveT(), tl, b, b + 1);
       fxTempo(quarterOf(tl, b), t);                              // the echo keeps time through ramps and glides
+      fxPanBar(b, t, tl.barSecOf(b), tl.meter.beats.length);       // and the drone's pan reaches its side on the line
       if(tl.setup.beat) scheduleBeat(liveM(tl), tl, b, b + 1);
       droneBar(b);
       scheduled++;
