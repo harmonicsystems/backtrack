@@ -17,7 +17,7 @@ const CAL_BPM = 90;          // calibration's click when no session has set a te
 const LEVEL = [.3, .14];     // click levels: the accent / every other pulse (the click-only levels of the groove)
 const SLIPS = { KeyN: 'nothing', KeyT: 'tapping', KeyP: 'pitch', KeyV: 'vowel' };
 
-let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0 };   // cal: keys, calTouch: the screen (each has its own delay)
+let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0, label: '' };   // cal: keys, calTouch: the screen (each has its own delay)
 try{ Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); }catch(e){}
 const savePrefs = () => { try{ localStorage.setItem(PREFS, JSON.stringify(prefs)); }catch(e){} };
 
@@ -40,7 +40,11 @@ export function initTap(hooks){
   $('tcauto').addEventListener('click', () => setPin(null));
   $('tcpin').addEventListener('click', () => setPin(c ? c.dial : prefs.pin ?? 0));
   $('tcpinv').addEventListener('input', () => setPin(+$('tcpinv').value));
-  $('tccopy').addEventListener('click', copyLog);
+  $('tccopy').addEventListener('click', () => copyLog(false));
+  $('tclast').addEventListener('click', () => copyLog(true));
+  const lab = $('tclabel');
+  lab.value = prefs.label || '';
+  lab.addEventListener('change', () => { prefs.label = lab.value.trim().slice(0, 30); lab.value = prefs.label; savePrefs(); });
   $('tcexport').addEventListener('click', exportLog);
   initPad();
   for(const b of document.querySelectorAll('#tcask [data-slip]')) b.addEventListener('click', () => answer(b.dataset.slip));
@@ -52,6 +56,7 @@ function open(){
   phase = 'idle'; starts = []; shown = {};
   $('tapclock').hidden = false; document.querySelector('main.wrap').inert = true;
   $('tapclock').focus();
+  const dl = $('tclabels'); dl.replaceChildren(...[...new Set(logAll().map(s => s.label).filter(Boolean))].slice(-12).reverse().map(l => Object.assign(document.createElement('option'), { value: l })));
   if(isMachine()) kitP = loadKit(S.kit, getUrlBuf);     // fetched now, so the beat is ready by the 4th tap
   paint(); frames();
 }
@@ -67,11 +72,16 @@ const CONTROL = /^(Tab|Shift|Control|Alt|Meta|CapsLock|Fn|OS)$/;
 function onKey(e){
   if(phase === 'closed' || e.metaKey || e.ctrlKey || e.altKey) return;
   if(!tapRunning() && CONTROL.test(e.key)) return;                   // stopped: Tab moves round the controls
+  if(phase === 'idle' && e.target.id === 'tclabel'){                  // typing what this session practises
+    if(e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if(e.key === 'Escape') e.target.value = prefs.label || ''; e.target.blur(); $('tapclock').focus(); }
+    else e.stopImmediatePropagation();
+    return;
+  }
   if(phase === 'idle' && (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') && /^( |Enter|Arrow\w+)$/.test(e.key)) return;   // using a control
   e.stopImmediatePropagation(); e.preventDefault();
   if(e.repeat) return;
   if(e.key === 'Escape'){ if(phase === 'playing') stop(); else if(phase === 'cal') calEnd(true); else if(phase === 'ask') answer(null); else close(); return; }
-  if(phase === 'ask'){ answer(SLIPS[e.code] || null); return; }
+  if(phase === 'ask'){ if(SLIPS[e.code]) answer(SLIPS[e.code]); return; }   // only N T P V (or Esc): a stray tap doesn't skip it
   input(e.timeStamp, e.code || e.key, 'key');
 }
 // One tap from a key or from the pad (the screen): the same tap, with its own calibration.
@@ -114,8 +124,8 @@ function begin(P, at, seed){
   unlock();
   c = TC.createClock({ period: P, at, pinned: prefs.pin, seed });
   prefs.bpm = Math.round(TC.bpmOf(P)); savePrefs();
-  sess = { at: new Date().toISOString(), key: S.key, drone: washWanted() ? S.dsrc : 'off', beat: isMachine() ? `${S.beat}.${S.kit}` : null, startBpm: +TC.bpmOf(P).toFixed(1),
-    calMs: Math.round(prefs.cal), calTouchMs: Math.round(prefs.calTouch || 0), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, checks: [],
+  sess = { at: new Date().toISOString(), key: S.key, label: prefs.label || '', drone: washWanted() ? S.dsrc : 'off', beat: isMachine() ? `${S.beat}.${S.kit}` : null, startBpm: +TC.bpmOf(P).toFixed(1),
+    calMs: Math.round(prefs.cal), calTouchMs: Math.round(prefs.calTouch || 0), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, pins: [], checks: [],
     taps: starts.map((s, i) => ({ k: s.k, beat: i - TC.START_TAPS + 1, ms: null })), slipped: null };
   starts = []; beats = [];
   out = ctx.createGain(); out.connect(bus.click);
@@ -167,6 +177,10 @@ function answer(slip){
 }
 function setPin(v){
   prefs.pin = v; savePrefs();
+  if(phase === 'playing' && sess){                                    // logged, so a hand on the dial isn't read as the app's
+    const e = { tap: c.taps, pin: v == null ? null : +(+v).toFixed(2) }, last = sess.pins[sess.pins.length - 1];
+    if(last && last.tap === e.tap) sess.pins[sess.pins.length - 1] = e; else sess.pins.push(e);
+  }
   if(c) TC.pin(c, v);
   paint();
 }
@@ -231,10 +245,10 @@ function paint(){
   put('tcbeat', isMachine() ? `${beatOf(S.beat)?.name || 'Beat'} on the ${kitOf(S.kit).name}` : S.sound === 'drums' ? 'Click (drum loops can’t follow you)' : 'Click');
   put('tcdrone', washWanted() ? `${S.dsrc === 'synth' ? 'Synth' : 'Wash'} in ${keyLabel(S.key)}` : 'No drone');
   put('tcnote', noteText || (phase === 'idle' ? 'Any key is a tap too, so a foot switch works. Esc stops.' : ''));
-  put('tclogn', `${logAll().length} sessions`);
+  { const n = logAll().length; put('tclogn', `${n} session${n === 1 ? '' : 's'}`); }
   $('tcask').hidden = phase !== 'ask';
   $('tcstop').hidden = !tapRunning();
-  for(const b of ['tccal', 'tcclose']) $(b).disabled = tapRunning();
+  for(const b of ['tccal', 'tcclose', 'tclabel']) $(b).disabled = tapRunning();
 }
 // Each frame: the pulse circle lights as a click is heard (the audio clock minus the latency), and the numbers follow.
 function frames(){
@@ -258,11 +272,13 @@ function logAll(){ try{ const a = JSON.parse(localStorage.getItem(LOG) || '[]');
 function logWrite(a){ try{ localStorage.setItem(LOG, JSON.stringify(a.slice(-LOG_MAX))); }catch(e){ note('The log is full: export it, then it can start again'); } }
 function logAdd(s){ const a = logAll(); a.push(s); logWrite(a); }
 function logPut(s){ const a = logAll(), i = a.findIndex(x => x.at === s.at); if(i >= 0) a[i] = s; else a.push(s); logWrite(a); }
-const logJson = () => JSON.stringify({ app: 'BackTrack Tap Clock', version: 1, exported: new Date().toISOString(),
+const logJson = (sessions = logAll()) => JSON.stringify({ app: 'BackTrack Tap Clock', version: 1, exported: new Date().toISOString(),
   constants: { tapsPerBeat: TC.TAPS_PER_BEAT, window: TC.WINDOW, checkEvery: TC.CHECK_EVERY, steady: TC.STEADY, unsteady: TC.UNSTEADY,
-    raise: TC.RAISE, lower: TC.LOWER, glidePerSec: TC.GLIDE }, sessions: logAll() }, null, 1);
-async function copyLog(){
-  try{ await navigator.clipboard.writeText(logJson()); note(`Copied ${logAll().length} sessions as JSON`); }
+    raise: TC.RAISE, lower: TC.LOWER, glidePerSec: TC.GLIDE }, sessions }, null, 1);
+async function copyLog(last){
+  const a = logAll(), s = last ? a.slice(-1) : a;
+  if(!s.length){ note('No sessions yet'); paint(); return; }
+  try{ await navigator.clipboard.writeText(logJson(s)); note(last ? `Copied the last session${s[0].label ? ` (${s[0].label})` : ''} as JSON` : `Copied ${a.length} sessions as JSON`); }
   catch(e){ note('Copying was refused here: use Export'); }
   paint();
 }

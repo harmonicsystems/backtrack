@@ -616,6 +616,7 @@ body.lab #bhint{margin-left:auto}
 .tapclock .tcstop{align-self:center; padding:8px 28px}
 .tcrow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:var(--sp-2)}
 .tcrow input[type=range]{flex:1 1 100%}
+.tclabel{flex:1 1 10em; min-width:0; max-width:16em; font:inherit; font-size:16px; padding:6px 10px; border:var(--border-w) solid var(--border-color); border-radius:8px; background:var(--surface, transparent); color:var(--text)}
 .tcseg{display:inline-flex; gap:2px}
 .tapclock .tcseg button[aria-pressed="true"]{background:var(--primary); color:var(--on-primary); border-color:var(--primary)}
 .tcnote{margin:0; min-height:1.3em; font-size:var(--fs-sm); color:var(--text-muted); text-align:center}
@@ -698,7 +699,8 @@ body.lab #bhint{margin-left:auto}
   <div class="tcrow"><span id="tccalv"></span><button id="tccal">Calibrate</button></div>
   <div class="tcrow"><span id="tcbeat"></span><span class="tcsub">Setup ▸ Groove</span></div>
   <div class="tcrow"><span id="tcdrone"></span><span class="tcsub">Setup ▸ Drone</span></div>
-  <div class="tcrow"><span id="tclogn"></span><span><button id="tccopy">Copy log</button> <button id="tcexport">Export JSON</button></span></div>
+  <div class="tcrow"><label for="tclabel">Practising</label><input id="tclabel" class="tclabel" list="tclabels" maxlength="30" placeholder="eighths, pinkies…" autocomplete="off" enterkeyhint="done"><datalist id="tclabels"></datalist></div>
+  <div class="tcrow"><span id="tclogn"></span><span class="tcbtns"><button id="tclast">Copy last</button> <button id="tccopy">Copy all</button> <button id="tcexport">Export</button></span></div>
   <p class="tcnote" id="tcnote" aria-live="polite"></p>
 </section>
 
