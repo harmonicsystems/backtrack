@@ -173,8 +173,11 @@ export function initUsage(h){
   snap = h.snap; playingNow = h.playing; viewToks = h.viewTokens || viewToks;
   const d = device();
   base = flat();
-  caches?.keys?.().then(k => { const v = k.map(x => +(x.match(/^backtrack-v(\d+)$/) || [])[1]).filter(Boolean); version = v.length ? 'v' + Math.max(...v) : ''; })
-    .catch(() => {}).finally(() => {
+  // The version running is sw.js's VERSION (fetched fresh, as the modules are). The caches lag a deploy: on the first
+  // launch after one, the new worker hasn't installed yet, so the newest cache is the previous version's.
+  const fromCaches = () => (globalThis.caches?.keys?.() || Promise.resolve([])).then(k => { const v = k.map(x => +(x.match(/^backtrack-v(\d+)$/) || [])[1]).filter(Boolean); return v.length ? 'v' + Math.max(...v) : ''; });
+  fetch('sw.js', { cache:'no-store' }).then(r => r.ok ? r.text() : '').then(t => (t.match(/VERSION = 'backtrack-(v\d+)'/) || [])[1] || fromCaches())
+    .catch(fromCaches).then(v => { version = v || ''; }).catch(() => {}).finally(() => {
       const q = new URLSearchParams(location.search);
       track('open', { version, device: deviceName(), id: d.id, home: standalone(), shortcut: standalone() ? h.home() : undefined, link: q.get('p') || undefined,
         s: snap(), screen: `${screen.width}x${screen.height}`, night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
