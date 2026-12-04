@@ -20,8 +20,10 @@ A keyboard practice screen for your internal clock, off unless the address has `
   only if Groove's click pattern is on). Drum loops can't follow a moving tempo, so with Drums it's the click.
 - **Calibrate** plays 16 clicks after 4 to settle in on; the average distance of your taps from them becomes
   "on the beat". The screen and the keys each keep their own. Calibrate again when you change keyboard, speakers or headphones.
-- The session log stays in this browser (the last 50 sessions): **Copy log** or **Export JSON**. Each tap is logged
-  with the key that made it and its distance from the heard beat in ms.
+- Write what you're practising in **Practising** before you start (eighths, pinkies…); it goes in the log with
+  every Pin/Auto change you make mid-session. What slipped? closes only on N, T, P, V or Esc, so a stray key can't skip it.
+- The session log stays in this browser (the last 50 sessions): **Copy last** (the newest session), **Copy all** or
+  **Export** (a JSON file). Each tap is logged with the key that made it and its distance from the heard beat in ms.
 - The numbers to tune are constants at the top of `js/tapclock.js`. Tests: `node --test tools/test-tapclock.mjs`.
 
 **Bluetooth adds delay and jitter.** Bluetooth speakers and headphones delay the sound by 100–300 ms, and the
