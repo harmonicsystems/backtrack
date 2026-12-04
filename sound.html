@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How sound moves · BackTrack</title>
+<meta name="description" content="Four small live pictures of sound: a wave, the harmonic series, beating, and phase. Each one is drawn from the sound it plays.">
+<meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* The app's tokens (index.html), so the page reads as part of BackTrack in day and night. */
+:root{
+  --font:'Inter',system-ui,-apple-system,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --primary:#326AB2; --primary-soft:#EAF0F6; --on-primary:#FFFFFF; --accent:#1F8F4E;
+  --bg:#FBFBFC; --bg-raised:#F3F4F6; --surface:#FFFFFF;
+  --text:#212426; --text-muted:#62676E; --border-color:#E2E3E4;
+  --radius:8px; --radius-lg:14px;
+  --shadow:0 1px 3px rgba(0,0,0,.07), 0 3px 10px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="night"]){
+  --primary:#6F9BD6; --primary-soft:#1B2638; --on-primary:#0B1220; --accent:#5FD08F;
+  --bg:#121417; --bg-raised:#181B1F; --surface:#1A1C20;
+  --text:#E4E6EA; --text-muted:#9DA2AA; --border-color:#2C3036;
+  --shadow:0 1px 3px rgba(0,0,0,.4), 0 3px 10px rgba(0,0,0,.3);
+}}
+/* Night: the app's dim red */
+:root[data-theme="night"]{
+  --primary:#C0473A; --primary-soft:#2A0F0C; --on-primary:#0B0505; --accent:#A8543A;
+  --bg:#070404; --bg-raised:#0E0707; --surface:#100808;
+  --text:#B9473B; --text-muted:#7A3A31; --border-color:#2A1310;
+  --shadow:none;
+}
+*{ box-sizing:border-box; }
+html{ background:var(--bg); color:var(--text); font:16px/1.5 var(--font); -webkit-text-size-adjust:100%; }
+body{ margin:0; padding:max(16px, env(safe-area-inset-top)) 16px 48px; }
+main{ max-width:720px; margin:0 auto; }
+header{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:4px 0 6px; }
+h1{ font-size:25px; letter-spacing:-.02em; margin:0; }
+header a{ color:var(--primary); text-decoration:none; font-weight:500; white-space:nowrap; }
+.lede{ color:var(--text-muted); margin:0 0 20px; }
+section{ background:var(--surface); border:1px solid var(--border-color); border-radius:var(--radius-lg); box-shadow:var(--shadow);
+  padding:16px; margin:0 0 20px; }
+.top{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+h2{ font-size:20px; letter-spacing:-.02em; margin:0; }
+.hear{ color:var(--text-muted); margin:2px 0 12px; font-size:15px; }
+.play{ flex:none; min-width:84px; height:40px; border-radius:20px; border:1px solid var(--primary); background:var(--primary);
+  color:var(--on-primary); font:600 15px var(--font); cursor:pointer; }
+.play[aria-pressed="true"]{ background:transparent; color:var(--primary); }
+canvas{ display:block; width:100%; border-radius:var(--radius); background:var(--bg-raised); touch-action:none; }
+.c-scope{ height:150px; } .c-spec{ height:140px; } .c-bars{ height:96px; margin-top:6px; } .c-phasor{ height:220px; }
+.c-trace{ height:90px; margin-top:8px; } .c-lamps{ height:64px; margin-top:6px; }
+.row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; }
+.row label{ font-size:13px; color:var(--text-muted); min-width:56px; }
+.row input[type=range]{ flex:1; min-width:160px; accent-color:var(--primary); height:28px; }
+.val{ font:500 14px var(--mono); min-width:76px; text-align:right; }
+.chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.chips button{ height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--border-color); background:var(--bg-raised);
+  color:var(--text); font:500 14px var(--font); cursor:pointer; }
+.chips button[aria-pressed="true"]{ border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
+.cap{ margin:12px 0 0; font-size:15px; min-height:3em; }
+.cap b{ font-weight:600; }
+.note{ margin:8px 0 0; font-size:13px; color:var(--text-muted); }
+footer{ color:var(--text-muted); font-size:13px; text-align:center; }
+</style>
+
+<main>
+<header><h1>How sound moves</h1><a href="./">‹ BackTrack</a></header>
+<p class="lede">Four small pictures of sound. Each one is drawn from the sound it is playing, so what you see is what you hear.
+Nothing plays until you press Play, and only one plays at a time.</p>
+
+<section id="wave">
+  <div class="top"><h2>1 · A wave</h2><button class="play" aria-pressed="false">Play</button></div>
+  <p class="hear">One pure tone: a sine, the simplest sound there is.</p>
+  <canvas class="c-scope" aria-label="The tone's wave over 10 milliseconds"></canvas>
+  <div class="row"><label for="wpitch">Pitch</label><input id="wpitch" type="range" min="0" max="36" value="12"><span class="val" id="wpv"></span></div>
+  <p class="cap" id="wcap"></p>
+</section>
+
+<section id="harm">
+  <div class="top"><h2>2 · The harmonic series</h2><button class="play" aria-pressed="false">Play</button></div>
+  <p class="hear">One note built from its harmonics: whole-number multiples of the root. The Synth in Setup ▸ Drone is made this way.</p>
+  <canvas class="c-scope" aria-label="Two cycles of the note's wave"></canvas>
+  <canvas class="c-spec" style="margin-top:8px" aria-label="The note's spectrum"></canvas>
+  <canvas class="c-bars" aria-label="Harmonic levels: drag to change"></canvas>
+  <div class="row"><div class="chips" id="htones"></div></div>
+  <p class="cap" id="hcap"></p>
+  <p class="note">Drag the bars to set each harmonic. The spectrum above them is measured from the sound.</p>
+</section>
+
+<section id="beat">
+  <div class="top"><h2>3 · Beating</h2><button class="play" aria-pressed="false">Play</button></div>
+  <p class="hear">Two pure tones, a few hertz apart. You hear one note that swells and fades.</p>
+  <canvas class="c-phasor" aria-label="Two turning arrows and their sum"></canvas>
+  <canvas class="c-trace" aria-label="Loudness over the last four seconds"></canvas>
+  <div class="row"><label for="bgap">Apart</label><input id="bgap" type="range" min="0" max="10" value="4"><span class="val" id="bgv"></span></div>
+  <p class="cap" id="bcap"></p>
+</section>
+
+<section id="phase">
+  <div class="top"><h2>4 · Phase</h2><button class="play" aria-pressed="false">Play</button></div>
+  <p class="hear">A note and a twin of it, a fraction of a hertz lower: Setup ▸ Drone ▸ Motion ▸ Phase.
+  Every harmonic beats, and each one at its own speed.</p>
+  <canvas class="c-spec" aria-label="The note's spectrum"></canvas>
+  <canvas class="c-lamps" aria-label="Each harmonic's swell"></canvas>
+  <div class="row"><div class="chips" id="ptones"></div></div>
+  <div class="row"><div class="chips" id="pspeed"></div></div>
+  <div class="row"><label for="pmix">Twin</label><input id="pmix" type="range" min="10" max="100" value="70"><span class="val" id="pmv"></span></div>
+  <p class="cap" id="pcap"></p>
+</section>
+
+<footer>Part of BackTrack · tones at A = 440</footer>
+</main>
+
+<script type="module">
+import { TONES, levelsOf } from './js/synth.js';
+import { PHASE_HZ } from './js/fx.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const NAMES = ['A', 'B♭', 'B', 'C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭'];
+const H = 16;                                  // harmonics shown, as in the Synth
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let C = {};
+const colors = () => { C = { p: css('--primary'), a: css('--accent'), t: css('--text'), m: css('--text-muted'), b: css('--border-color'), bg: css('--bg-raised') }; };
+colors();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', colors);
+
+/* ---------- the engine: one context while something plays, closed when nothing does (as in the app) ---------- */
+let ctx = null, an = null, out = null, playing = null, closing = null;
+async function ensure(){
+  if(closing) await closing;
+  if(ctx) return ctx;
+  try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}   // iOS: play with the ringer switch off
+  ctx = new AudioContext();
+  an = ctx.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0; an.minDecibels = -110; an.maxDecibels = -10;
+  out = ctx.createGain(); out.gain.value = 0;
+  out.connect(an); an.connect(ctx.destination);
+  return ctx;
+}
+const heard = () => ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
+function stopAll(){
+  if(!playing) return;
+  const p = playing; playing = null;
+  p.btn.setAttribute('aria-pressed', 'false'); p.btn.textContent = 'Play';
+  const c = ctx, t = c.currentTime;
+  out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, .03);
+  p.nodes.forEach(n => { try{ n.stop(t + .25); }catch(e){} });
+  closing = new Promise(r => setTimeout(() => { c.close().catch(() => {}); if(ctx === c){ ctx = null; } closing = null; r(); }, 320));
+}
+async function start(sec, build){
+  const was = playing && playing.sec;
+  stopAll();
+  if(was === sec) return;
+  await ensure();
+  await ctx.resume();
+  const nodes = build(ctx, out);
+  const t = ctx.currentTime;
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + .08);
+  playing = { sec, nodes, t0: t, btn: $('.play', sec) };
+  playing.btn.setAttribute('aria-pressed', 'true'); playing.btn.textContent = 'Stop';
+}
+addEventListener('pagehide', stopAll);
+document.addEventListener('visibilitychange', () => { if(document.hidden) stopAll(); });
+const on = sec => playing && playing.sec === sec;
+
+/* ---------- drawing helpers ---------- */
+function fit(cv){
+  const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if(cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+const td = new Float32Array(8192), fd = new Float32Array(4096);
+function liveWave(){ if(!an) return null; an.getFloatTimeDomainData(td); return td; }
+function liveSpec(){ if(!an) return null; an.getFloatFrequencyData(fd); return fd; }
+// a steady picture: start where the fundamental (the buffer twice low-passed near f) rises through zero
+function trigger(buf, f, sr, span){
+  const a = Math.exp(-2 * Math.PI * f / sr); let y1 = 0, y2 = 0, prev = 0;
+  const lim = buf.length - span - 1;
+  for(let i = 0; i < lim; i++){
+    y1 = (1 - a) * buf[i] + a * y1; y2 = (1 - a) * y1 + a * y2;
+    if(i > sr / f * 2 && prev < 0 && y2 >= 0) return i - Math.round(sr / f / 4);   // the two poles lag a quarter cycle at f
+    prev = y2;
+  }
+  return 0;
+}
+function midline(g, w, h){ g.strokeStyle = C.b; g.lineWidth = 1; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); }
+function trace(g, pts, w, h, scale, color, width = 2){
+  g.strokeStyle = color; g.lineWidth = width; g.lineJoin = 'round'; g.beginPath();
+  for(let i = 0; i < pts.length; i++){ const x = i / (pts.length - 1) * w, y = h / 2 - pts[i] * scale * h * .44; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+}
+function hint(g, w, h, text){ g.fillStyle = C.m; g.font = '14px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(text, w / 2, h / 2 + 5); }
+const peak = (b, n) => { let p = 1e-4; for(let i = 0; i < n; i++) p = Math.max(p, Math.abs(b[i])); return p; };
+
+// the spectrum on a linear axis from 0 to 16.5 × the root, so the harmonics sit evenly spaced (in hertz)
+function spectrum(cv, f, levels, lit){
+  const [g, w, h] = fit(cv);
+  const fmax = (H + .5) * f;
+  for(let k = 1; k <= H; k++){                                  // where each harmonic falls
+    const x = k * f / fmax * w;
+    g.strokeStyle = C.b; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 14); g.stroke();
+    if(k === 1 || k % 2 === 0 || k < 8){ g.fillStyle = C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'center'; g.fillText(k, x, h - 3); }
+  }
+  const s = on(cv.closest('section')) && liveSpec();
+  if(!s){ hint(g, w, h - 14, 'Press Play to see the spectrum'); return; }
+  const sr = ctx.sampleRate, bins = Math.min(s.length, Math.ceil(fmax / (sr / an.fftSize)));
+  const lo = -100, hi = -20, Y = db => (h - 16) * (1 - Math.max(0, Math.min(1, (db - lo) / (hi - lo))));
+  g.fillStyle = C.p + '33'; g.strokeStyle = C.p; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, h - 16);
+  for(let i = 0; i < bins; i++){ g.lineTo(i * sr / an.fftSize / fmax * w, Y(s[i])); }
+  g.lineTo(w, h - 16); g.closePath(); g.fill(); g.stroke();
+}
+
+/* ---------- 1 · A wave ---------- */
+const W = $('#wave'), wp = $('#wpitch');
+const semis = () => +wp.value;                                 // 0 = A2 (110 Hz) … 36 = A5
+const wf = () => 110 * 2 ** (semis() / 12);
+const wname = () => NAMES[semis() % 12] + (2 + Math.floor((semis() + 9) / 12));
+let wosc = null;
+$('.play', W).onclick = () => start(W, (c, o) => {
+  wosc = c.createOscillator(); wosc.frequency.value = wf();
+  const g = c.createGain(); g.gain.value = .3; wosc.connect(g).connect(o); wosc.start(); return [wosc];
+});
+function wText(){
+  const f = wf(), n = f * .01;
+  $('#wpv').textContent = wname() + ' · ' + Math.round(f) + ' Hz';
+  $('#wcap').innerHTML = `The air presses and pulls back <b>${f.toFixed(f < 200 ? 1 : 0)} times a second</b>. The picture is 10 ms of it, so you see ${n.toFixed(1)} cycles. ` +
+    `Up an octave, twice as many cycles fit; the same shape, faster.`;
+}
+wp.oninput = () => { wText(); if(on(W) && wosc) wosc.frequency.setTargetAtTime(wf(), ctx.currentTime, .02); };
+wText();
+function drawWave(){
+  const [g, w, h] = fit($('canvas', W));
+  midline(g, w, h);
+  for(let ms = 1; ms < 10; ms++){ const x = ms / 10 * w; g.strokeStyle = C.b; g.beginPath(); g.moveTo(x, h - 8); g.lineTo(x, h); g.stroke(); }
+  g.fillStyle = C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'right'; g.fillText('10 ms', w - 4, h - 12);
+  const b = on(W) && liveWave();
+  if(!b){ hint(g, w, h, 'Press Play to see the wave'); return; }
+  const sr = ctx.sampleRate, n = Math.round(sr * .01), i0 = trigger(b, wf(), sr, n);
+  trace(g, b.subarray(i0, i0 + n), w, h, 1 / Math.max(.05, peak(b, 4096)), C.p, 2.5);
+}
+
+/* ---------- 2 · The harmonic series ---------- */
+const HS = $('#harm'), HF = 220;                               // A3: low enough to hear 16 harmonics, high enough for a phone
+let hlev = levelsOf('f08050402020101'), hosc = null, htone = 'reed', hsel = 0;
+function wave(c, lv){
+  const re = new Float32Array(H + 1), im = new Float32Array(H + 1);
+  for(let k = 1; k <= H; k++) im[k] = lv[k - 1];
+  return c.createPeriodicWave(re, im);
+}
+function hRebuild(){ if(on(HS) && hosc) hosc.setPeriodicWave(wave(ctx, hlev)); }
+$('.play', HS).onclick = () => start(HS, (c, o) => {
+  hosc = c.createOscillator(); hosc.frequency.value = HF; hosc.setPeriodicWave(wave(c, hlev));
+  const g = c.createGain(); g.gain.value = .3; hosc.connect(g).connect(o); hosc.start(); return [hosc];
+});
+// a harmonic as a note: 12·log2(k) half steps above the root, with what's left in cents
+function noteOf(k, rootIdx = 0){
+  const st = 12 * Math.log2(k), n = Math.round(st), ct = Math.round((st - n) * 100);
+  return { name: NAMES[(rootIdx + n) % 12], ct, oct: Math.floor(n / 12) };
+}
+const INTERVAL = { 0:'the root', 7:'a 5th', 4:'a major 3rd', 10:'a flat 7th', 2:'a 2nd', 6:'a sharp 4th', 8:'a minor 6th', 11:'a major 7th', 1:'a minor 2nd', 3:'a minor 3rd', 5:'a 4th', 9:'a 6th' };
+function hText(){
+  const k = hsel;
+  if(!k){ $('#hcap').innerHTML = `Harmonic <i>k</i> is <i>k</i> × ${HF} Hz. In hertz they are evenly spaced; to the ear they crowd together as they rise: ` +
+    `an octave, a 5th, a 4th, then a major 3rd. Tap a bar to name it.`; return; }
+  const n = noteOf(k), dir = n.ct > 0 ? 'above' : 'below', iv = INTERVAL[Math.round(12 * Math.log2(k)) % 12];
+  $('#hcap').innerHTML = `<b>Harmonic ${k}</b>: ${k * HF} Hz, ${n.name}, ${iv}` + (k > 1 ? (n.oct ? ` ${n.oct === 1 ? 'an octave' : n.oct + ' octaves'} up` : '') : '') +
+    (Math.abs(n.ct) >= 2 ? `, ${Math.abs(n.ct)}¢ ${dir} a piano's.` : (k > 1 ? ', exactly on a piano key.' : '.'));
+}
+hText();
+function chips(el, list, cur, pick){
+  el.innerHTML = '';
+  list.forEach(([id, label]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    b.setAttribute('aria-pressed', id === cur ? 'true' : 'false'); b.onclick = () => pick(id); el.append(b); });
+}
+function hTones(cur){
+  chips($('#htones'), [...TONES.map(t => [t[0], t[1]]), ['custom', 'Custom']].filter(t => t[0] !== 'custom' || cur === 'custom'), cur, id => {
+    if(id === 'custom') return;
+    htone = id; hlev = levelsOf(TONES.find(t => t[0] === id)[2]); hTones(id); hRebuild();
+  });
+}
+hTones('reed');
+const bars = $('.c-bars', HS);
+function barAt(e){
+  const r = bars.getBoundingClientRect(), fmax = (H + .5);
+  const k = Math.round((e.clientX - r.left) / r.width * fmax);
+  const v = 1 - (e.clientY - r.top - 4) / (r.height - 22);
+  return [Math.max(1, Math.min(H, k)), Math.max(0, Math.min(1, v))];
+}
+let dragging = false;
+function paint(e){
+  const [k, v] = barAt(e); hsel = k; hlev[k - 1] = Math.round(v * 15) / 15;
+  if(htone !== 'custom'){ htone = 'custom'; hTones('custom'); }
+  hRebuild(); hText();
+}
+bars.addEventListener('pointerdown', e => { dragging = true; bars.setPointerCapture(e.pointerId); paint(e); });
+bars.addEventListener('pointermove', e => { if(dragging) paint(e); });
+['pointerup', 'pointercancel'].forEach(t => bars.addEventListener(t, () => { dragging = false; }));
+function drawHarm(){
+  const [sc] = HS.querySelectorAll('.c-scope');
+  { const [g, w, h] = fit(sc); midline(g, w, h);
+    const b = on(HS) && liveWave();
+    if(!b) hint(g, w, h, 'Press Play to see the wave');
+    else { const sr = ctx.sampleRate, n = Math.round(2 * sr / HF), i0 = trigger(b, HF, sr, n);
+      g.strokeStyle = C.b; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke(); g.setLineDash([]);
+      trace(g, b.subarray(i0, i0 + n), w, h, 1 / Math.max(.05, peak(b, 4096)), C.p, 2.5); } }
+  spectrum($('.c-spec', HS), HF, hlev);
+  const [g, w, h] = fit(bars), fmax = H + .5, bw = Math.min(18, w / fmax * .6);
+  for(let k = 1; k <= H; k++){
+    const x = k / fmax * w, top = 4, bh = h - 22, v = hlev[k - 1];
+    g.fillStyle = C.bg; g.strokeStyle = C.b; g.lineWidth = 1;
+    g.beginPath(); g.roundRect(x - bw / 2, top, bw, bh, 3); g.stroke();
+    g.fillStyle = k === hsel ? C.a : C.p; g.beginPath(); g.roundRect(x - bw / 2, top + bh * (1 - v), bw, bh * v, 3); g.fill();
+    g.fillStyle = k === hsel ? C.t : C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'center';
+    g.fillText(noteOf(k).name, x, h - 4);
+  }
+}
+
+/* ---------- 3 · Beating ---------- */
+const B = $('#beat'), bg = $('#bgap'), GAPS = [0, .15, .25, .4, .5, 1, 2, 3, 5, 8, 13], BF = 220;
+const gap = () => GAPS[+bg.value];
+let bosc2 = null, bt0 = 0, bphase0 = 0;                         // the upper tone's head start, kept through changes
+const hist = []; const HIST = 4;                                // seconds of loudness shown
+$('.play', B).onclick = () => start(B, (c, o) => {
+  const a = c.createOscillator(), b2 = c.createOscillator(), g = c.createGain();
+  a.frequency.value = BF; b2.frequency.value = BF + gap(); g.gain.value = .18;
+  const t = c.currentTime + .02; a.connect(g); b2.connect(g); g.connect(o); a.start(t); b2.start(t);
+  bosc2 = b2; bt0 = t; bphase0 = 0; hist.length = 0; return [a, b2];
+});
+// the angle between the two tones, in turns, at time t (both started together, in phase)
+const turns = t => bphase0 + gap() * (t - bt0);
+bg.oninput = () => {
+  if(on(B) && bosc2){ const t = ctx.currentTime + .01; bphase0 = turns(t); bt0 = t; bosc2.frequency.setValueAtTime(BF + gap(), t); }
+  bText();
+};
+function bText(){
+  const d = gap();
+  $('#bgv').textContent = d ? d + ' Hz' : 'together';
+  $('#bcap').innerHTML = d === 0 ? 'In tune: the arrows point the same way and stay there. One steady note, twice as loud as either.'
+    : `${BF} and ${BF + d} Hz. The second arrow gains <b>${d} turn${d === 1 ? '' : 's'} a second</b> on the first. Pointing together they add (loud); ` +
+      `opposite, they cancel (quiet). So the note swells ${d < 1 ? 'once every ' + (1 / d).toFixed(1) + ' seconds' : d + ' times a second'}.` +
+      (d > 8 ? ' This fast it stops sounding like a swell and starts to sound rough.' : '');
+}
+bText();
+function arrow(g, x0, y0, x1, y1, color, w){
+  g.strokeStyle = color; g.fillStyle = color; g.lineWidth = w; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  const a = Math.atan2(y1 - y0, x1 - x0), s = 6 + w * 1.5;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - s * Math.cos(a - .45), y1 - s * Math.sin(a - .45)); g.lineTo(x1 - s * Math.cos(a + .45), y1 - s * Math.sin(a + .45)); g.fill();
+}
+function drawBeat(){
+  const [g, w, h] = fit($('.c-phasor', B));
+  const live = on(B), t = live ? heard() : 0, th = live ? 2 * Math.PI * turns(t) : 0;
+  const R = Math.min(h * .22, w * .2), cx = w / 2 - R * .2, cy = h / 2;
+  g.strokeStyle = C.b; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, 2 * R, 0, 2 * Math.PI); g.stroke();
+  g.beginPath(); g.arc(cx + R, cy, R, 0, 2 * Math.PI); g.setLineDash([3, 4]); g.stroke(); g.setLineDash([]);
+  const x2 = cx + R + R * Math.cos(th), y2 = cy - R * Math.sin(th);
+  arrow(g, cx, cy, x2, y2, C.a, 4);                               // the sum
+  arrow(g, cx, cy, cx + R, cy, C.p, 2.5);                         // the lower tone (we turn with it, so it holds still)
+  arrow(g, cx + R, cy, x2, y2, C.p, 2.5);                         // the upper tone, turning on the end of the first
+  const len = Math.hypot(x2 - cx, y2 - cy) / (2 * R);
+  g.font = '12px Inter, system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = C.m;
+  g.fillText(`${BF} Hz`, cx + 6, cy + 16); g.fillText(`${BF + gap()} Hz`, x2 + 8, y2 + (y2 > cy ? 14 : -6));
+  g.fillStyle = C.a; g.font = '600 13px Inter, system-ui, sans-serif'; g.textAlign = 'right';
+  g.fillText(`together ${Math.round(len * 100)}%`, w - 10, 20);
+  if(!live){ g.fillStyle = C.m; g.font = '13px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Press Play: the arrows turn with the sound', w / 2, h - 10); }
+  // the loudness you actually hear, measured, scrolling left
+  const [g2, w2, h2] = fit($('.c-trace', B));
+  if(live){ const b = liveWave(); let s = 0; for(let i = 8192 - 1024; i < 8192; i++) s += b[i] * b[i];
+    hist.push([ctx.currentTime, Math.sqrt(s / 1024)]); while(hist.length && hist[0][0] < ctx.currentTime - HIST) hist.shift(); }
+  g2.fillStyle = C.m; g2.font = '10px IBM Plex Mono, monospace'; g2.textAlign = 'left'; g2.fillText('loudness, last 4 s', 6, 12);
+  if(hist.length > 1){ const now = hist[hist.length - 1][0], top = .18 * Math.SQRT1_2 * 2 * 1.05;
+    g2.fillStyle = C.a + '40'; g2.strokeStyle = C.a; g2.lineWidth = 1.5; g2.beginPath(); g2.moveTo(w2 - (now - hist[0][0]) / HIST * w2, h2);
+    for(const [tt, v] of hist) g2.lineTo(w2 - (now - tt) / HIST * w2, h2 - 4 - Math.min(1, v / top) * (h2 - 20));
+    g2.lineTo(w2, h2); g2.closePath(); g2.fill(); g2.stroke(); }
+}
+
+/* ---------- 4 · Phase ---------- */
+const P = $('#phase'), PF = 220, pm = $('#pmix');
+let ptone = 'reed', pspeed = 'm', pnodes = null, pt0 = 0, pph0 = 0;
+const phz = () => PHASE_HZ[pspeed], pmix = () => +pm.value / 100;
+$('.play', P).onclick = () => start(P, (c, o) => {
+  const w = wave(c, levelsOf(TONES.find(t => t[0] === ptone)[2]));
+  const a = c.createOscillator(), b2 = c.createOscillator(), ga = c.createGain(), gb = c.createGain(), sum = c.createGain();
+  a.setPeriodicWave(w); b2.setPeriodicWave(w); a.frequency.value = PF; b2.frequency.value = PF - phz();
+  const m = pmix(); sum.gain.value = .3 / Math.sqrt(1 + m * m); ga.gain.value = 1; gb.gain.value = m;   // the app's 1/√(1+mix²)
+  a.connect(ga).connect(sum); b2.connect(gb).connect(sum); sum.connect(o);
+  const t = c.currentTime + .02; a.start(t); b2.start(t); pt0 = t; pph0 = 0;
+  pnodes = { a, b2, gb, sum }; return [a, b2];
+});
+const pturns = t => pph0 + phz() * (t - pt0);                   // the twin's lag at the root, in turns
+function pText(){
+  const hz = phz();
+  $('#pmv').textContent = pm.value + '%';
+  $('#pcap').innerHTML = `The twin is ${hz} Hz lower. At the root that is one swell every ${(1 / hz).toFixed(1)} s; harmonic 2 swells twice as often, ` +
+    `harmonic 8 eight times. So the swell <b>sweeps up through the harmonics</b>: what you hear as a slow turning, like tape phasing.`;
+}
+function pChips(){
+  chips($('#ptones'), TONES.map(t => [t[0], t[1]]), ptone, id => { ptone = id; pChips(); if(on(P)){ const w = wave(ctx, levelsOf(TONES.find(t => t[0] === id)[2])); pnodes.a.setPeriodicWave(w); pnodes.b2.setPeriodicWave(w); } });
+  chips($('#pspeed'), [['s', 'Slow 0.15 Hz'], ['m', 'Medium 0.4 Hz'], ['f', 'Fast 1 Hz']], pspeed, id => {
+    if(on(P)){ const t = ctx.currentTime + .01; pph0 = pturns(t); pt0 = t; pnodes.b2.frequency.setValueAtTime(PF - PHASE_HZ[id], t); }
+    pspeed = id; pChips(); pText();
+  });
+}
+pChips(); pText();
+pm.oninput = () => { pText(); if(on(P)){ const m = pmix(), t = ctx.currentTime;
+  pnodes.gb.gain.setTargetAtTime(m, t, .03); pnodes.sum.gain.setTargetAtTime(.3 / Math.sqrt(1 + m * m), t, .03); } };
+function drawPhase(){
+  const lv = levelsOf(TONES.find(t => t[0] === ptone)[2]);
+  spectrum($('.c-spec', P), PF, lv);
+  // each harmonic's level right now, from the clock: |1 + m·e^(−2πi·k·lag)| / (1 + m)
+  const [g, w, h] = fit($('.c-lamps', P)), fmax = H + .5, live = on(P), lag = live ? pturns(heard()) : 0, m = pmix();
+  for(let k = 1; k <= H; k++){
+    const x = k / fmax * w, a = lv[k - 1];
+    const amp = Math.hypot(1 + m * Math.cos(2 * Math.PI * k * lag), m * Math.sin(2 * Math.PI * k * lag)) / (1 + m);
+    const r = Math.min(11, w / fmax * .42);
+    g.strokeStyle = C.b; g.lineWidth = 1; g.beginPath(); g.arc(x, h / 2 - 6, r, 0, 2 * Math.PI); g.stroke();
+    if(a > 0){ g.globalAlpha = live ? .15 + .85 * amp : .25; g.fillStyle = C.a;
+      g.beginPath(); g.arc(x, h / 2 - 6, r * (.35 + .65 * Math.sqrt(a)), 0, 2 * Math.PI); g.fill(); g.globalAlpha = 1; }
+    g.fillStyle = C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'center'; g.fillText(k, x, h - 3);
+  }
+}
+
+/* ---------- the frame loop: draw only what's on screen ---------- */
+const seen = new Set();
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)));
+[W, HS, B, P].forEach(s => io.observe(s));
+const DRAWS = new Map([[W, drawWave], [HS, drawHarm], [B, drawBeat], [P, drawPhase]]);
+let dirty = true; addEventListener('resize', () => { dirty = true; });
+document.addEventListener('input', () => { dirty = true; }); document.addEventListener('click', () => { dirty = true; });
+document.addEventListener('pointermove', () => { if(dragging) dirty = true; });
+(function frame(){
+  for(const [s, d] of DRAWS) if(seen.has(s) && (dirty || on(s))) d();
+  dirty = false;
+  requestAnimationFrame(frame);
+})();
+setTimeout(() => { dirty = true; }, 400);                       // after the fonts arrive
+</script>
+</html>
