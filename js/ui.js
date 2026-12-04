@@ -240,6 +240,7 @@ export function render(){
 // a first-time listener (state.js deviceTokens, plus the View's), then the lab and x-ray flags, which ride along too.
 let urlTimer = 0, urlShown = '', viewTokens = () => [];
 export const setViewTokens = f => { viewTokens = f; };
+export const viewTokensNow = () => viewTokens();   // (the usage log diffs them)
 export function writeUrl(){
   clearTimeout(urlTimer);
   const d = [...deviceTokens(), ...viewTokens()].join('/'), url = '?p=' + presetString() + (d ? '&d=' + d : '') + (LAB ? '&lab' : '') + (XRAY ? '&xray' : '') + (TAP ? '&tap' : '');
@@ -679,7 +680,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['synth', 'chords', 'fx', 'dmo'];   // panels opened from another panel (Chords: below; Effects from Groove)
+const SUBS = ['synth', 'chords', 'fx', 'dmo', 'usage'];   // panels opened from another panel (Chords: below; Effects from Groove; Usage log from Save)
 let subBack = null, sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { start(){}, edit(){} };
 export const setSynthHooks = h => { synthHooks = h; };
 const titleOf = tab => { const r = tabs.find(t => t.dataset.tab === tab); return r ? r.querySelector('.gk').textContent : 'Setup'; };
