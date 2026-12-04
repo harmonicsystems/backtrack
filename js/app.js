@@ -1,13 +1,13 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt } from './state.js';
+         walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
 import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, walk, machineChange } from './groove.js';
 import { loadKit, kitOf } from './machine.js';
-import { $, reduced, render, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg } from './ui.js';
+import { $, reduced, render, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow } from './ui.js';
 import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow, initMicPicker, refreshMics } from './tune.js';
 import { createTracker } from './pitch.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
@@ -17,6 +17,7 @@ import { initViewer, viewFrame, viewBreath, viewStop, viewChanged } from './view
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
 import { initSing } from './sing.js';
+import { initUsage, track, noteChange } from './usage.js';
 
 // The beat-view lab loads only with ?lab; until it arrives (or without ?lab) these hooks do nothing.
 let lab = null;
@@ -59,7 +60,7 @@ function mediaMeta(){
 }
 let guideKey = '';
 function update(){
-  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply();
+  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); noteChange();
   const gk = [S.key, S.tinst, S.tlines, S.treg, S.acc].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
   if(!running) tuneIdle();
 }
@@ -139,6 +140,7 @@ async function start(keepWash, explained){
   if(!keepWash){ washing = washStart(3); logStart = performance.now(); pausedMs = 0; logId = 's' + Date.now().toString(36); doneBefore = 0; untilCache = null; rt0 = null; }
   runMode = S.mode; emit('transport', `start ${S.mode}${keepWash ? ' (settings restart)' : ''}`); logName = S.mode === 'noise' ? noiseName() : S.mode === 'breathe' ? `${breathLabel()} breath` : S.mode === 'tune' ? tuneLabel() : grooveLogName();
   logSetup = { preset:presetString(), ...homeInfo() };          // what Setup's Recents shows and loads (the last settings, like the name)
+  if(!keepWash){ track('start', { mode:runMode, p:logSetup.preset, name:logName, s:usageSnap(), via:via || 'other', part: pgPart != null ? partName(pgPart) : undefined }); via = ''; }
   clearInterval(endTimer); endTimer = setInterval(checkEnd, 250);   // the session length's deadline, checked even with the screen off
   if(runMode === 'noise'){ noiseStart(2); noiseRoutine(noiseRt()); tick(); return; }
   if(runMode === 'breathe'){ breathStart(); tick(); return; }
@@ -161,7 +163,7 @@ function stop(keepWash){
   running = false; held = false; pendingRestart = false; session++; cancelAnimationFrame(raf); sleep(); chordBar = null; chordNow(-1);
   if(wasRunning) emit('transport', `stop ${runMode}${keepWash ? ' (settings restart)' : ''}`);
   if(runMode === 'noise') noiseStop(keepWash ? .3 : 2); else if(runMode === 'breathe') breathStop(keepWash ? .2 : 2); else grooveStop();
-  if(!keepWash){ tuneStop(); washStop(2); idle(2600); quietOff(); if(wasRunning) logIt();
+  if(!keepWash){ tuneStop(); washStop(2); idle(2600); quietOff(); if(wasRunning){ logIt(); trackStop(); }
     // Programming's Noise (after Before sleep) gives the screen back to Groove, so the next play picks the morning's part
     if(pgPart != null && runMode === 'noise' && S.mode === 'noise'){ pgPart = null; switchMode('groove'); adoptChords(); update(); flatSwell(); prefetchDrones(); }
     pgPart = null; }   // once the fades finish, the context closes (audio.js)
@@ -176,10 +178,10 @@ function restart(){ if(!running) return; if(held){ pendingRestart = true; return
 // Paused from outside: everything stays scheduled on the (now frozen) audio clock, so resuming is seamless.
 function hold(){
   if(runMode === 'tune'){ stop(); return; }            // Tune closes the mic when paused from outside (a call, the lock screen)
-  held = true; heldAt = performance.now(); cancelAnimationFrame(raf); sleep(); quietPause(); if(ms) ms.playbackState = 'paused'; face.held(true); logIt();
+  held = true; heldAt = performance.now(); cancelAnimationFrame(raf); sleep(); quietPause(); if(ms) ms.playbackState = 'paused'; face.held(true); logIt(); track('pause', { mode:runMode });
 }
 function unhold(){
-  held = false; face.held(false); pausedMs += performance.now() - heldAt;
+  held = false; face.held(false); pausedMs += performance.now() - heldAt; track('resume', { mode:runMode });
 
   // settings changed while paused: restart with them. A routine ending at a time of day restarts too, so the glide
   // fits the time left (the pause moved its arrival, not the clock on the wall).
@@ -337,7 +339,7 @@ function checkEnd(){
   if(now >= endT){
     const n = spec.min || spec.loops || spec.cycles, unit = spec.min ? 'min' : spec.loops ? 'loop' : 'cycle', at = spec.until ? lenLabel(S.len).replace('until ', '') : '';
     if(runMode === 'groove' && pgPart != null && programming().parts[pgPart].noise){ toNoise(); return; }   // Programming: Before sleep goes on as the Noise
-    stop();
+    stopWhy = 'timer'; stop();
     toast(at ? `Session done · ${at}` : `Session done · ${n} ${unit}${unit !== 'min' && n !== 1 ? 's' : ''}`);
   }
 }
@@ -364,8 +366,21 @@ function logIt(){
 }
 addEventListener('pagehide', () => { if(running) logIt(); });
 
+// ---- the usage log (usage.js): what this device does with BackTrack, kept only here. via = how the next start was
+//      asked for; stopWhy = why the next stop happens (a timer, or you). ----
+let via = '', stopWhy = '';
+const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
+  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); }
+  if(S.mode === 'noise') o.noise = noiseName();
+  return o; };
+function trackStop(){
+  const sec = Math.round((performance.now() - logStart - pausedMs) / 1000);
+  track('stop', { mode:runMode, sec, paused:Math.round(pausedMs / 1000), why:stopWhy || 'you' }); stopWhy = '';
+}
+
 // ---- startup ----
 restore(); adoptChords(); initControls(); initSheet(); initNight(); initShortcutCard(); update();
+initUsage({ snap: () => usageSnap(), playing: () => running && !held, viewTokens: viewTokensNow, home: () => homeInfo().name });
 // Sing the key (Setup ▸ Drone): the chosen key goes through the Key menu, so it is exactly a key change there. While a
 // groove plays, the tracker is told where the drone is (its highest root-class harmonic, as Tune's), so the drone's
 // own leak into the mic isn't taken for your note.
@@ -384,7 +399,7 @@ initAudioFile();
 if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {}); prefetchDrones();
 
 // ---- the transport controls ----
-const toggle = () => held ? resumeHeld() : running ? stop() : begin();
+const toggle = how => { via = how; return held ? resumeHeld() : running ? stop() : begin(); };
 // ---- Programming: with it on, play (from stopped, in Groove) first loads the part of the day the clock is in, then starts.
 //      A settings restart, a Recents tile or a link mid-session don't go through here, so they're never overridden. ----
 function begin(){
@@ -401,24 +416,24 @@ function begin(){
 // Before sleep's session has faded out on its bar line: the groove ends (logged as itself), and the Noise you last
 // used comes in under it, on the same engine and the same silent player, so it keeps playing with the screen locked.
 function toNoise(){
-  stop(true); washStop(2); logIt();
+  stop(true); washStop(2); logIt(); stopWhy = 'timer'; trackStop();
   switchMode('noise'); update();
-  start();
+  via = 'programming'; start();
   toast(`${partName(pgPart)} done · ${noiseName()}`);
 }
-go.addEventListener('click', toggle);
+go.addEventListener('click', () => toggle('button'));
 beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick')) return; if(held) resumeHeld(); else if(running) stop(); });
 addEventListener('keydown', e => {
   if(sheetOpen() || e.metaKey || e.ctrlKey || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
-  if(e.code === 'Space'){ e.preventDefault(); toggle(); }
+  if(e.code === 'Space'){ e.preventDefault(); toggle('key'); }
   else if(e.key === 'r' && !e.repeat){ e.preventDefault(); recToggle(); }
 });
 // Coming back to the app never un-pauses by itself: a session paused from the lock screen stays paused until you say so.
 document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') return; wake(); if(running && !held && ctx && ctx.state !== 'running') unlock(); });
 if(ms){
-  for(const [action, fn] of [['play', () => { emit('remote', 'play'); if(held) resumeHeld(); else if(!running) begin(); }],
-                              ['pause', () => { emit('remote', 'pause'); if(running && !held){ hold(); ctx.suspend(); } }],
-                              ['stop', () => { emit('remote', 'stop'); if(running) stop(); }],
+  for(const [action, fn] of [['play', () => { emit('remote', 'play'); track('car', { cmd:'play' }); if(held) resumeHeld(); else if(!running){ via = 'car'; begin(); } }],
+                              ['pause', () => { emit('remote', 'pause'); track('car', { cmd:'pause' }); if(running && !held){ hold(); ctx.suspend(); } }],
+                              ['stop', () => { emit('remote', 'stop'); track('car', { cmd:'stop' }); if(running) stop(); }],
                               ['nexttrack', () => remoteStep(1)], ['previoustrack', () => remoteStep(-1)]]){
     try{ ms.setActionHandler(action, fn); }catch(e){}
   }
@@ -503,8 +518,9 @@ function stepTexture(d){
   return t[1];
 }
 function remoteStep(d){
-  if(!running || held){ emit('remote', `${d > 0 ? 'next' : 'previous'} (ignored: ${running ? 'paused' : 'stopped'})`); return; }
+  if(!running || held){ emit('remote', `${d > 0 ? 'next' : 'previous'} (ignored: ${running ? 'paused' : 'stopped'})`); track('car', { cmd: (d > 0 ? 'next' : 'previous') + ' ignored' }); return; }
   const to = S.mode === 'noise' ? stepTexture(d) : stepKey(d);
+  track('car', { cmd: d > 0 ? 'next' : 'previous', to });
   emit('remote', `${d > 0 ? 'next' : 'previous'} → ${to}`);
   if(to) toast(S.mode === 'noise' ? to : `Key: ${to}`);
 }
@@ -864,7 +880,7 @@ addEventListener('hashchange', () => loadPreset(location.hash));
 function loadPreset(str){
   if(!applyPreset(str)) return;
   adoptChords(); update();
-  if(running){ stop(); start(); return; }
+  if(running){ stop(); via = 'recents or link'; start(); return; }
   if(S.mode === 'breathe') breathRest(); else flatSwell();
   if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {});
   if(S.mode === 'tune' && +S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});
