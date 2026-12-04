@@ -139,13 +139,43 @@ for(const sigma of [.008, .02, .04]) test(`a jittery tapper (σ ${sigma * 1000} 
 });
 
 // Not a requirement, a property to know when tuning: a tapper who chases the beat, always b early (or late) against
-// what it hears, makes the tempo creep by about dial² · b every beat, at any dial above 0. Calibration takes the
+// what it hears, makes the tempo creep by about dial² · b / (1 + dial/2) every beat (the two-interval average slows it
+// from dial² · b), at any dial above 0. Calibration takes the
 // average offset out; what is left over after it is what creeps.
-test('a tapper who chases the beat b early: the tempo creeps by about dial² · b a beat', () => {
+test('a tapper who chases the beat b early: the tempo creeps by about dial² · b / (1 + dial/2) a beat', () => {
   const b = .005;
   for(const dial of [.3, .6, 1]){
     const { tempo } = run({ dial, bpm: 90, beats: 60, onPulse: p => p.t - b });
-    const per = (tempo[10] - tempo[50]) / 40;
-    assert.ok(Math.abs(per - dial * dial * b) < .15 * dial * dial * b, `dial ${dial}: ${(per * 1000).toFixed(2)} ms a beat`);
+    const per = (tempo[10] - tempo[50]) / 40, want = dial * dial * b / (1 + dial / 2);
+    assert.ok(Math.abs(per - want) < .15 * want, `dial ${dial}: ${(per * 1000).toFixed(2)} ms a beat`);
+  }
+});
+
+// A tapper who listens (corrects alpha of each error it hears, as people do) with hands that land a few ms apart
+// (David's log, 2026-12-04: the right pinky 12 ms after the left). Following one interval at a time played the
+// long-short alternation back and it grew near 1 (and broke above alpha .5); the two-interval average cancels it.
+function listener({ dial, alpha, hands = .012, from = 115, to = from, ramp = 1, beats = 120 }){
+  const c = TC.createClock({ period: 60 / from, at: 0, pinned: dial });
+  let tn = 0, last = 0; const errs = [];
+  for(let n = 1; n <= beats; n++){
+    tn += 60 / (from + (to - from) * Math.min(1, n / ramp)) - alpha * last;
+    const t = tn + (n % 2 ? -hands / 2 : hands / 2);
+    TC.due(c, t + LOOKAHEAD);
+    const r = TC.tap(c, t); assert.ok(!r.ignored, `tap ${n} ignored`);
+    last = r.err; errs.push(r.err);
+  }
+  return { c, errs };
+}
+test('alternating hands a few ms apart: the swing stays the size of the gap, at every dial', () => {
+  for(const alpha of [0, .3, .5, .7]) for(const dial of DIALS){
+    const { errs } = listener({ dial, alpha });
+    const worst = Math.max(...errs.slice(-40).map(Math.abs));
+    assert.ok(worst < .045, `alpha ${alpha}, dial ${dial}: errors up to ${(worst * 1000).toFixed(0)} ms`);
+  }
+});
+test('at 1 the music follows a change of tempo, sudden or gradual', () => {
+  for(const ramp of [1, 10]) for(const alpha of [0, .5]){
+    const { c } = listener({ dial: 1, alpha, from: 115, to: 150, ramp });
+    assert.ok(Math.abs(TC.bpmOf(c.P) - 150) < .5, `ramp ${ramp}, alpha ${alpha}: ${TC.bpmOf(c.P).toFixed(1)} bpm`);
   }
 });

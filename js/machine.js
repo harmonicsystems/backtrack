@@ -114,6 +114,13 @@ export function scheduleBeat(T, tl, fromBar, toBar){
     }
   }
 }
+// One quarter of the bar (q = 0…3), its first sixteenth at t, a quarter lasting P: for a clock with no timeline
+// (Tap Clock, where each beat's length is only known when it's scheduled). Same hits, swing and choke as above.
+export function scheduleQuarter(T, id, q, t, P){
+  const B = beatOf(id); if(!B || !T.kit || !T.kit.count) return;
+  const step = P / 4, sw = (B.swing - 50) / 50 * step;
+  for(const [i, lane, lv] of B.hits) if(i >> 2 === q) hit(T, lane, t + (i - 4 * q) * step + (i % 2 ? sw : 0), lv);
+}
 function hit(T, lane, t, lv){
   const p = T.kit[lane]; if(!p || !p.k) return;
   const c = T.c;

@@ -7,7 +7,7 @@
 //
 // The clock is a grid of pulses (one pulse = one tap; TAPS_PER_BEAT of them make a beat): pulse n sounds at
 // anchor.t + (n − anchor.i)·P. Pulses already handed to the scheduler (`done`) are fixed. Each tap belongs to the
-// nearest pulse; it moves the anchor toward itself and the period toward its interval, each by the dial (`dial`, the
+// nearest pulse; it moves the anchor toward itself and the period toward its last two intervals' average, each by the dial (`dial`, the
 // responsiveness, 0…1). Nothing a tap does is ever an error: a double hit is ignored, a skipped beat changes nothing.
 
 // ---- The numbers to tune by feel (David's starting guesses, 2026-12-03) ----
@@ -95,7 +95,10 @@ export function tap(c, t){
     const I = t - c.last.t;
     if(Math.abs(I / c.P - 1) <= OUTLIER){ iv = I; c.intervals.push(I); if(c.intervals.length > WINDOW) c.intervals.shift(); }
   }
-  const P = iv == null ? c.P : clampP(c.P + r * (iv - c.P));      // tempo toward my interval …
+  // Tempo toward my last two intervals' average (David, 2026-12-04): alternating hands that land a few ms apart
+  // make the intervals alternate long/short; one interval at a time played that back and the swing grew near 1.
+  const I2 = iv != null && c.intervals.length >= 2 ? (c.intervals.at(-1) + c.intervals.at(-2)) / 2 : iv;
+  const P = iv == null ? c.P : clampP(c.P + r * (I2 - c.P));      // tempo toward my intervals …
   c.anchor = { i: k.i, t: k.t + r * err };                         // … and the beat toward my tap, both by the dial
   c.P = P;
   c.last = { i: k.i, t };
