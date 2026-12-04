@@ -17,7 +17,7 @@ const CAL_BPM = 90;          // calibration's click when no session has set a te
 const LEVEL = [.3, .14];     // click levels: the accent / every other pulse (the click-only levels of the groove)
 const SLIPS = { KeyN: 'nothing', KeyT: 'tapping', KeyP: 'pitch', KeyV: 'vowel' };
 
-let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0, label: '' };   // cal: keys, calTouch: the screen (each has its own delay)
+let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0, label: '', tpb: 1 };   // cal: keys, calTouch: the screen (each has its own delay)
 try{ Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); }catch(e){}
 const savePrefs = () => { try{ localStorage.setItem(PREFS, JSON.stringify(prefs)); }catch(e){} };
 
@@ -46,6 +46,7 @@ export function initTap(hooks){
   lab.value = prefs.label || '';
   lab.addEventListener('change', () => { prefs.label = lab.value.trim().slice(0, 30); lab.value = prefs.label; savePrefs(); });
   $('tcexport').addEventListener('click', exportLog);
+  for(const b of document.querySelectorAll('#tctpb [data-tpb]')) b.addEventListener('click', () => { prefs.tpb = +b.dataset.tpb; savePrefs(); paint(); });
   initPad();
   for(const b of document.querySelectorAll('#tcask [data-slip]')) b.addEventListener('click', () => answer(b.dataset.slip));
   addEventListener('keydown', onKey, true);    // capture: before the app's own keys (Space, ←/→, Esc)
@@ -123,12 +124,13 @@ function startTap(perf, code, kind){
 }
 function begin(P, at, seed){
   unlock();
-  c = TC.createClock({ period: P, at, pinned: prefs.pin, seed });
+  const tpb = TC.TPBS.includes(prefs.tpb) ? prefs.tpb : 1;
+  c = TC.createClock({ period: P, at, pinned: prefs.pin, seed, tpb });
   prefs.bpm = Math.round(TC.bpmOf(P)); savePrefs();
-  sess = { at: new Date().toISOString(), key: S.key, label: prefs.label || '', drone: washWanted() ? S.dsrc : 'off', beat: isMachine() ? `${S.beat}.${S.kit}` : null, startBpm: +TC.bpmOf(P).toFixed(1),
+  sess = { at: new Date().toISOString(), key: S.key, label: prefs.label || '', drone: washWanted() ? S.dsrc : 'off', beat: isMachine() ? `${S.beat}.${S.kit}` : null, tapsPerBeat: tpb, browser: browserName(), startBpm: +TC.bpmOf(P).toFixed(1),
     calMs: Math.round(prefs.cal), calTouchMs: Math.round(prefs.calTouch || 0), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, pins: [], checks: [],
     taps: starts.map((s, i) => ({ k: s.k, beat: i - TC.START_TAPS + 1, ms: null })), slipped: null };
-  starts = []; trail = []; seen = new Map(); beats = [{ t: at, accent: false, i: 0 }];   // pulse 0 = the 4th start tap
+  starts = []; trail = []; seen = new Map(); beats = [{ t: at, accent: false, beat: true, i: 0 }];   // pulse 0 = the 4th start tap
   out = ctx.createGain(); out.connect(bus.click);
   mach = null;
   if(isMachine()){                                       // Groove's machine beat follows the clock (the loops can't)
@@ -147,10 +149,10 @@ function schedule(){
   if(!ctx || !c) return;
   const perf = performance.now(); TC.glide(c, (perf - lastTick) / 1000); lastTick = perf;
   for(const p of TC.due(c, ctx.currentTime + LOOKAHEAD)){
-    const t = Math.max(p.t, ctx.currentTime + .005), accent = (p.i - 1) % (TC.BEATS_PER_BAR * TC.TAPS_PER_BEAT) === 0, beat = p.i % TC.TAPS_PER_BEAT === 0;
-    if(!mach || S.click !== 'off') clickAt(ctx, out, t, accent ? 1600 : 1100, beat ? LEVEL[0] * (accent ? 1 : .8) : LEVEL[1]);
-    if(mach) scheduleQuarter(mach, mach.beat, (p.i - 1) % TC.BEATS_PER_BAR, t, c.P);
-    beats.push({ t, accent, i: p.i }); if(beats.length > 8) beats.shift();
+    const t = Math.max(p.t, ctx.currentTime + .005), accent = TC.isOne(c, p.i), beat = TC.isBeat(c, p.i);
+    if(!mach || S.click !== 'off') clickAt(ctx, out, t, accent ? 1600 : 1100, beat ? LEVEL[0] * (accent ? 1 : .8) : LEVEL[1]);   // subdivisions: the quiet click
+    if(mach && beat) scheduleQuarter(mach, mach.beat, (p.i / c.tpb - 1) % TC.BEATS_PER_BAR, t, c.P * c.tpb);           // the machine's own 16ths, a beat at a time
+    beats.push({ t, accent, beat, i: p.i }); if(beats.length > 16) beats.shift();
   }
 }
 function playTap(perf, code, kind){
@@ -167,7 +169,7 @@ function stop(quiet){
   if(mach && ctx){ const g = mach.dest; g.gain.setTargetAtTime(0, ctx.currentTime, .02); setTimeout(() => g.disconnect(), 400); }
   mach = null;
   if(phase === 'playing' && sess){
-    sess.endBpm = +TC.bpmOf(c.P).toFixed(1); sess.driftBpm = +(sess.endBpm - sess.startBpm).toFixed(1);
+    sess.endBpm = +TC.bpmOf(c.P, c.tpb).toFixed(1); sess.driftBpm = +(sess.endBpm - sess.startBpm).toFixed(1);
     sess.endDial = +c.dial.toFixed(3); sess.endedAt = new Date().toISOString(); logAdd(sess);
   }
   phase = sess && !quiet ? 'ask' : 'idle'; if(quiet) sess = null;
@@ -195,7 +197,7 @@ function calStart(){
   out = ctx.createGain(); out.connect(bus.click);
   cal = { P, clicks: Array.from({ length: n }, (_, i) => t0 + i * P), offs: [] };
   cal.clicks.forEach((t, i) => clickAt(ctx, out, t, i % 4 ? 1100 : 1600, LEVEL[0]));
-  beats = cal.clicks.map((t, i) => ({ t, accent: i % 4 === 0, i })); trail = []; seen = new Map();
+  beats = cal.clicks.map((t, i) => ({ t, accent: i % 4 === 0, beat: true, i })); trail = []; seen = new Map();
   phase = 'cal'; $('tapclock').focus();
   timer = setTimeout(() => calEnd(false), ((t0 + n * P) - ctx.currentTime) * 1000 + 300);
   paint();
@@ -230,7 +232,7 @@ function paint(){
   const el = $('tapclock'); if(!el) return;
   el.dataset.phase = phase;
   const pinned = prefs.pin != null;
-  put('tch', phase === 'idle' ? (starts.length ? `Tap ${starts.length + 1} of ${TC.START_TAPS}` : `Tap here or any key ${TC.START_TAPS} times to begin`)
+  put('tch', phase === 'idle' ? (starts.length ? `Tap ${starts.length + 1} of ${TC.START_TAPS}` : `Tap here or any key ${TC.START_TAPS} times to begin${(prefs.tpb || 1) > 1 ? ', on the beat' : ''}`)
     : phase === 'playing' ? 'Tap with the music'
     : phase === 'cal' ? `Tap along with the click · ${Math.max(0, cal.offs.length)} of ${TC.CAL_BEATS}`
     : 'What slipped?');
@@ -239,8 +241,8 @@ function paint(){
   put('tcdialv', dial.toFixed(2));
   const s = c ? TC.steadiness(c.intervals) : null;
   put('tcsteady', s == null ? (phase === 'playing' ? 'listening…' : '–') : `${(s * 100).toFixed(1)} %`);
-  put('tcbpm', c ? `${Math.round(TC.bpmOf(c.P))}` : prefs.bpm ? `${prefs.bpm}` : '–');
-  put('tcstart', c ? `started at ${Math.round(TC.bpmOf(c.P0))}` : 'bpm');
+  put('tcbpm', c ? `${Math.round(TC.bpmOf(c.P, c.tpb))}` : prefs.bpm ? `${prefs.bpm}` : '–');
+  put('tcstart', c ? `started at ${Math.round(TC.bpmOf(c.P0, c.tpb))}` : 'bpm');
   put('tcmode', pinned ? `Pinned at ${(+prefs.pin).toFixed(2)}` : 'The app turns the dial');
   $('tcauto').setAttribute('aria-pressed', !pinned); $('tcpin').setAttribute('aria-pressed', pinned);
   $('tcpinv').hidden = !pinned; if(pinned && document.activeElement !== $('tcpinv')) $('tcpinv').value = prefs.pin;
@@ -250,6 +252,7 @@ function paint(){
   put('tcnote', noteText || (phase === 'idle' ? 'Any key is a tap too, so a foot switch works. Esc stops.' : ''));
   { const n = logAll().length; put('tclogn', `${n} session${n === 1 ? '' : 's'}`); }
   put('tcsbpm', shown.tcbpm); put('tcssteady', s == null ? '…' : `${(s * 100).toFixed(1)} %`); put('tcsdial', dial.toFixed(2));
+  for(const b of document.querySelectorAll('#tctpb [data-tpb]')){ b.setAttribute('aria-pressed', +b.dataset.tpb === (prefs.tpb || 1)); b.disabled = tapRunning(); }
   $('tcask').hidden = phase !== 'ask';
   $('tcstop').hidden = !tapRunning();
   for(const b of ['tccal', 'tcclose', 'tclabel']) $(b).disabled = tapRunning();
@@ -279,7 +282,7 @@ function logWrite(a){ try{ localStorage.setItem(LOG, JSON.stringify(a.slice(-LOG
 function logAdd(s){ const a = logAll(); a.push(s); logWrite(a); }
 function logPut(s){ const a = logAll(), i = a.findIndex(x => x.at === s.at); if(i >= 0) a[i] = s; else a.push(s); logWrite(a); }
 const logJson = (sessions = logAll()) => JSON.stringify({ app: 'BackTrack Tap Clock', version: 1, exported: new Date().toISOString(),
-  constants: { tapsPerBeat: TC.TAPS_PER_BEAT, window: TC.WINDOW, checkEvery: TC.CHECK_EVERY, steady: TC.STEADY, unsteady: TC.UNSTEADY,
+  constants: { window: TC.WINDOW, checkEvery: TC.CHECK_EVERY, steady: TC.STEADY, unsteady: TC.UNSTEADY,
     raise: TC.RAISE, lower: TC.LOWER, glidePerSec: TC.GLIDE }, sessions }, null, 1);
 async function copyLog(last){
   const a = logAll(), s = last ? a.slice(-1) : a;
@@ -311,15 +314,15 @@ function keysLit(perf){
 // them). When a tap moves the clock, each mark glides to its new place (τ 90 ms) instead of jumping. Your taps leave
 // a small dot where they landed, travelling on with the road: a trace, never a grade. A mark glides less the nearer it is, and is exactly
 // on its pulse from 5 ms of a pulse's length before it, so it lands on the now line as the click is heard. ----
-const AHEAD = 3.2, BEHIND = .5, GLIDE_TAU = .09;    // pulses visible ahead of now / after it; glide time constant (s)
+const AHEAD = 3.2, BEHIND = .5, GLIDE_TAU = .09;    // beats visible ahead of now / pulses after it; glide time constant (s)
 let trail = [], seen = new Map(), lastPerf = 0;
 function forecast(now){
-  const P = cal ? cal.P : c ? c.P : .6, out = [];
+  const P = phase === 'cal' ? cal.P : c ? c.P : .6, out = [];
   const last = beats.length ? beats[beats.length - 1] : null;
   for(const b of beats) if(b.t > now - BEHIND * P * 1.2) out.push(b);
   if(last && c && phase === 'playing') for(let i = last.i + 1; ; i++){
-    const t = TC.pulseTime(c, i); if(t > now + (AHEAD + .5) * P) break;
-    out.push({ i, t, accent: (i - 1) % (TC.BEATS_PER_BAR * TC.TAPS_PER_BEAT) === 0 });
+    const t = TC.pulseTime(c, i); if(t > now + (AHEAD + .5) * P * c.tpb) break;
+    out.push({ i, t, accent: TC.isOne(c, i), beat: TC.isBeat(c, i) });
   }
   return { out, P };
 }
@@ -331,7 +334,7 @@ function road(now, perf){
   if(!pal || performance.now() - palAt > 2000){ pal = palette(); palAt = performance.now(); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   const dt = Math.min(.1, Math.max(0, (perf - lastPerf) / 1000)); lastPerf = perf;
-  const { out, P } = forecast(now), span = AHEAD * P;
+  const { out, P } = forecast(now), span = AHEAD * P * (c && phase === 'playing' ? c.tpb : 1);
   // a gentle perspective: the far end narrower and the beats closer together, so the near ones read as arriving
   const nowY = H - Math.max(18, H * .12), topY = Math.max(8, H * .04), wNear = Math.min(W - 32, Math.max(220, W * .5)), wFar = wNear * .38;
   const K = 2.2, ease = d => (1 - 1 / (1 + K * d)) / (1 - 1 / (1 + K));        // d: 0 at now … 1 at the far end
@@ -351,7 +354,8 @@ function road(now, perf){
     t = tau > .005 ? t + (b.t - t) * (1 - Math.exp(-dt / tau)) : b.t; if(Math.abs(b.t - t) < 1e-4) t = b.t;
     keep.set(b.i, t);
     const d = t - now; if(d > span || d < -BEHIND * P) continue;
-    const y = yOf(d), w = wOf(y) * (b.accent ? .96 : .8), th = Math.max(3, (b.accent ? 9 : 6) * (w / wNear));
+    const sub = b.beat === false;                                      // a subdivision: a short, thin mark between the beats
+    const y = yOf(d), w = wOf(y) * (b.accent ? .96 : sub ? .34 : .8), th = Math.max(2, (b.accent ? 9 : sub ? 3.5 : 6) * (wOf(y) / wNear));
     const past = d < 0, arriving = !past && d < P * .12;
     g.globalAlpha = past ? Math.max(0, 1 + d / (BEHIND * P)) * .5 : y < topY + (nowY - topY) * .3 ? .35 + .65 * (y - topY) / ((nowY - topY) * .3) : 1;
     g.fillStyle = arriving || past ? pal.bob : b.accent ? pal.bob : pal.muted;
@@ -374,4 +378,11 @@ function palette(){
   const cs = getComputedStyle($('tapclock'));
   return { line: cs.getPropertyValue('--border-color').trim() || '#ccc', muted: cs.getPropertyValue('--text-muted').trim() || '#888',
     bob: cs.getPropertyValue('--primary').trim() || '#36c', soft: cs.getPropertyValue('--primary-soft').trim() || '#eef' };
+}
+
+// Which browser made a session: each keeps its own calibration and reports its own latency (David's Safari session
+// read 19 ms where Chrome had read 34–61), so sessions from two browsers compare only with a calibration in each.
+function browserName(){
+  const u = navigator.userAgent;
+  return /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'other';
 }

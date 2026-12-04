@@ -179,3 +179,47 @@ test('at 1 the music follows a change of tempo, sudden or gradual', () => {
     assert.ok(Math.abs(TC.bpmOf(c.P) - 150) < .5, `ramp ${ramp}, alpha ${alpha}: ${TC.bpmOf(c.P).toFixed(1)} bpm`);
   }
 });
+
+// Taps per beat (David, 2026-12-04: his finger rolls were four taps a beat, and three in four read as doubles).
+function runSub({ tpb, dial, bpm = 104, beats = 120, alpha = .3, gap = .012, jitter = .004, pattern = null, seed = 7 }){
+  // a listener with an internal pulse (as listener() above): taps every subdivision of its own beat, corrects a
+  // share alpha of its last error, hands alternate with the right a little late, plus a few ms of keyboard jitter
+  const B = 60 / bpm, c = TC.createClock({ period: B, at: 0, pinned: dial, tpb }), g = gauss(rng(seed)), res = [];
+  let tn = 0, last = 0;
+  for(let n = 1; n <= beats * tpb; n++){
+    tn += B / tpb - alpha * last;
+    if(pattern && !pattern[n % tpb]) continue;
+    const t = tn + (n % 2 ? gap : 0) + jitter * g();
+    TC.due(c, t + LOOKAHEAD);
+    const r = TC.tap(c, t); res.push(r); if(!r.ignored) last = r.err;
+  }
+  return { c, res };
+}
+for(const tpb of [2, 4]) test(`${tpb} taps a beat: every tap counts, none is a double, the tempo holds at any dial`, () => {
+  for(const dial of [0, .5, 1]){
+    const { c, res } = runSub({ tpb, dial });
+    assert.equal(res.filter(r => r.ignored).length, 0, `dial ${dial}: no doubles`);
+    const errs = res.slice(40).map(r => r.err);
+    assert.ok(Math.max(...errs.map(Math.abs)) < .045, `dial ${dial}: errors stay small (${Math.max(...errs.map(Math.abs)).toFixed(3)})`);
+    assert.ok(Math.abs(TC.bpmOf(c.P, tpb) - 104) < 3, `dial ${dial}: ${TC.bpmOf(c.P, tpb).toFixed(1)} bpm`);
+  }
+});
+test('4 taps a beat: steadiness is read over a beat, so even 16ths let the app turn the dial up', () => {
+  const c = TC.createClock({ period: 60 / 104, at: 0, tpb: 4 });
+  const { c: run } = (() => { let now = 0; const g = gauss(rng(3)), taps = [];
+    while(now < 60){ now += DT; for(const p of TC.due(c, now + LOOKAHEAD)) taps.push(p.t + .004 * g()); taps.sort((a, b) => a - b);
+      while(taps.length && taps[0] <= now) TC.tap(c, taps.shift()); TC.glide(c, DT); } return { c }; })();
+  assert.ok(TC.steadiness(run.intervals) < TC.STEADY, `steadiness ${TC.steadiness(run.intervals).toFixed(4)}`);
+  assert.ok(run.target > .5, `dial target ${run.target}`);
+});
+test('4 taps a beat with a rhythm (1, e, and): only a tap with a partner one beat before makes an interval', () => {
+  const { c, res } = runSub({ tpb: 4, dial: .5, pattern: [1, 1, 1, 0] });
+  assert.equal(res.filter(r => r.ignored).length, 0);
+  assert.ok(Math.abs(TC.bpmOf(c.P, 4) - 104) < 3);
+});
+test('beats and "one" on the subdivided grid', () => {
+  const c = TC.createClock({ period: .6, at: 0, tpb: 4 });
+  assert.ok(Math.abs(c.P - .15) < 1e-12);
+  assert.deepEqual([0, 1, 4, 8, 16, 20].map(i => TC.isBeat(c, i)), [true, false, true, true, true, true]);
+  assert.deepEqual([4, 8, 16, 20, 21].map(i => TC.isOne(c, i)), [true, false, false, true, false]);
+});
