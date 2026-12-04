@@ -620,6 +620,30 @@ body.lab #bhint{margin-left:auto}
 .tcseg{display:inline-flex; gap:2px}
 .tapclock .tcseg button[aria-pressed="true"]{background:var(--primary); color:var(--on-primary); border-color:var(--primary)}
 .tcnote{margin:0; min-height:1.3em; font-size:var(--fs-sm); color:var(--text-muted); text-align:center}
+/* the hand guide: home keys as the fingers rest (left A W E F, right J I O ;, thumbs on space); the key just tapped lights */
+.tchands{display:grid; grid-template-columns:auto auto; justify-content:center; column-gap:clamp(18px, 6vw, 56px); row-gap:6px; pointer-events:none}
+.tchand{display:grid; grid-template-columns:repeat(4, 30px); grid-template-rows:30px 30px auto; gap:4px 5px}
+.tck{display:grid; place-items:center; border-radius:7px; border:var(--border-w) solid var(--border-color); background:var(--bg-raised); font-family:var(--font-mono); font-size:13px; color:var(--text-muted); transition:background .35s, color .35s, border-color .35s}
+.tck[data-row="top"]{grid-row:1} .tck[data-row="home"]{grid-row:2}
+.tchand .tck:nth-child(1){grid-column:1} .tchand .tck:nth-child(2){grid-column:2} .tchand .tck:nth-child(3){grid-column:3} .tchand .tck:nth-child(4){grid-column:4}
+.tck[data-on]{background:var(--primary); border-color:var(--primary); color:var(--on-primary); transition:none}
+.tchl{grid-row:3; grid-column:1 / -1; text-align:center; font-size:11px; color:var(--text-muted); letter-spacing:.04em}
+.tcspace{grid-column:1 / -1; justify-self:center; display:grid; grid-template-columns:44px auto 44px; align-items:center; gap:10px; width:min(100%, 300px); height:26px; padding:0 8px; border-radius:7px; border:var(--border-w) solid var(--border-color); justify-content:space-between}
+.tcthumb{height:16px; border-radius:8px}
+.tcspl{font-size:11px; color:var(--text-muted); text-align:center}
+.tcpend{display:none; width:100%; height:100%; min-height:0}
+.tcstrip{display:none}
+/* playing (and calibrating): the window is the pendulum and the hands; the numbers shrink to one quiet strip */
+.tapclock[data-phase="playing"], .tapclock[data-phase="cal"]{padding:0; gap:0; overflow:hidden}
+.tapclock:is([data-phase="playing"], [data-phase="cal"]) > :not(.tcpad):not(.tcstrip){display:none !important}
+.tapclock:is([data-phase="playing"], [data-phase="cal"]) .tcpad{flex:1 1 auto; position:relative; min-height:0; border-radius:0; box-shadow:none; background:var(--bg); grid-template-rows:minmax(0, 1fr) auto; justify-items:stretch; align-content:stretch; padding:var(--sp-3) 16px var(--sp-3)}
+.tapclock:is([data-phase="playing"], [data-phase="cal"]) .tcpend{display:block}
+.tapclock:is([data-phase="playing"], [data-phase="cal"]) .tcpulse{display:none}
+.tapclock[data-phase="playing"] .tch{display:none}
+.tapclock[data-phase="cal"] .tch{position:absolute; top:var(--sp-3); left:0; right:0; color:var(--text-muted); font-size:var(--fs-sm)}
+.tapclock:is([data-phase="playing"], [data-phase="cal"]) .tcstrip{display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 18px; padding:8px 16px max(8px, env(safe-area-inset-bottom)); border-top:var(--border-w) solid var(--border-color); font-size:var(--fs-sm); color:var(--text-muted)}
+.tcstrip b{font-family:var(--font-mono); font-weight:500; color:var(--text)}
+.tapclock .tcstrip .tcstop{padding:4px 18px; min-height:32px}
 @media (prefers-reduced-motion: reduce){ .tcpulse{transition:none; transform:none !important} }
 </style>
 
@@ -677,7 +701,7 @@ body.lab #bhint{margin-left:auto}
 <!-- Tap Clock (?tap only: tap.js shows the button above and drives this). Nothing on it calls a tap wrong. -->
 <section class="tapclock" id="tapclock" hidden tabindex="-1" aria-label="Tap Clock">
   <header><h2>Tap Clock</h2><button class="tcx" id="tcclose" aria-label="Close Tap Clock">✕</button></header>
-  <div class="tcpad" id="tcpad"><div class="tcpulse" id="tcpulse" aria-hidden="true"></div><p class="tch" id="tch" aria-live="polite"></p></div>
+  <div class="tcpad" id="tcpad"><canvas class="tcpend" id="tcpend" aria-hidden="true"></canvas><div class="tcpulse" id="tcpulse" aria-hidden="true"></div><p class="tch" id="tch" aria-live="polite"></p><div class="tchands" id="tchands" aria-hidden="true"><div class="tchand" data-hand="left"><span class="tck" data-k="KeyA" data-row="home">A</span><span class="tck" data-k="KeyW" data-row="top">W</span><span class="tck" data-k="KeyE" data-row="top">E</span><span class="tck" data-k="KeyF" data-row="home">F</span><span class="tchl">left hand</span></div><div class="tchand" data-hand="right"><span class="tck" data-k="KeyJ" data-row="home">J</span><span class="tck" data-k="KeyI" data-row="top">I</span><span class="tck" data-k="KeyO" data-row="top">O</span><span class="tck" data-k="Semicolon" data-row="home">;</span><span class="tchl">right hand</span></div><div class="tcspace"><span class="tck tcthumb" data-k="Space" data-thumb="left"></span><span class="tcspl">space</span><span class="tck tcthumb" data-k="Space" data-thumb="right"></span></div></div></div>
   <div class="tcdial">
     <div class="tclabels"><span>Music keeps time</span><b id="tcdialv"></b><span>Music follows you</span></div>
     <div class="tctrack"><div class="tcfill" id="tcdialfill"></div></div>
@@ -690,7 +714,7 @@ body.lab #bhint{margin-left:auto}
     <button data-slip="nothing"><kbd>N</kbd> nothing</button><button data-slip="tapping"><kbd>T</kbd> tapping</button>
     <button data-slip="pitch"><kbd>P</kbd> pitch</button><button data-slip="vowel"><kbd>V</kbd> vowel</button>
   </div>
-  <button class="tcstop" id="tcstop" hidden>Stop</button>
+  <div class="tcstrip" id="tcstrip"><span><b id="tcsbpm"></b> bpm</span><span>steady <b id="tcssteady"></b></span><span>dial <b id="tcsdial"></b></span><button class="tcstop" id="tcstop">Stop</button></div>
   <div class="tcrow">
     <span id="tcmode"></span>
     <span class="tcseg"><button id="tcauto" aria-pressed="true">Auto</button><button id="tcpin" aria-pressed="false">Pin</button></span>

@@ -12,6 +12,9 @@ A keyboard practice screen for your internal clock, off unless the address has `
 - Tap the pad on the screen, or any key, four times to set the tempo; the click starts one beat after your fourth tap. Any key is a tap, so a
   foot switch that sends keystrokes works too. Esc stops; then one key answers "What slipped?"
   (**N** nothing, **T** tapping, **P** pitch, **V** vowel; any other key skips it).
+- While it plays, the window is a pendulum that reaches a side on each beat (following the beat when your taps move it)
+  and the hand guide (left hand A W E F, right hand J I O ;, thumbs on space), where the key you just tapped lights.
+  The numbers sit in a strip at the bottom.
 - The dial (responsiveness, 0 to 1) is how much the music follows you: at 0 it keeps its tempo, at 1 the next beat
   lands the average of your last two intervals after your last tap (two, so hands that land a few ms apart don't
   swing the music). Every 8 taps the app turns it up when your tapping is even and
