@@ -17,7 +17,7 @@ const CAL_BPM = 90;          // calibration's click when no session has set a te
 const LEVEL = [.3, .14];     // click levels: the accent / every other pulse (the click-only levels of the groove)
 const SLIPS = { KeyN: 'nothing', KeyT: 'tapping', KeyP: 'pitch', KeyV: 'vowel' };
 
-let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0, label: '' };   // cal: keys, calTouch: the screen (each has its own delay)
+let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0, label: '', view: 'road' };   // cal: keys, calTouch: the screen (each has its own delay)
 try{ Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); }catch(e){}
 const savePrefs = () => { try{ localStorage.setItem(PREFS, JSON.stringify(prefs)); }catch(e){} };
 
@@ -46,6 +46,7 @@ export function initTap(hooks){
   lab.value = prefs.label || '';
   lab.addEventListener('change', () => { prefs.label = lab.value.trim().slice(0, 30); lab.value = prefs.label; savePrefs(); });
   $('tcexport').addEventListener('click', exportLog);
+  for(const [id, v] of [['tcvroad', 'road'], ['tcvpend', 'pendulum']]) $(id).addEventListener('click', () => { prefs.view = v; savePrefs(); paint(); });
   initPad();
   for(const b of document.querySelectorAll('#tcask [data-slip]')) b.addEventListener('click', () => answer(b.dataset.slip));
   addEventListener('keydown', onKey, true);    // capture: before the app's own keys (Space, ←/→, Esc)
@@ -128,7 +129,7 @@ function begin(P, at, seed){
   sess = { at: new Date().toISOString(), key: S.key, label: prefs.label || '', drone: washWanted() ? S.dsrc : 'off', beat: isMachine() ? `${S.beat}.${S.kit}` : null, startBpm: +TC.bpmOf(P).toFixed(1),
     calMs: Math.round(prefs.cal), calTouchMs: Math.round(prefs.calTouch || 0), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, pins: [], checks: [],
     taps: starts.map((s, i) => ({ k: s.k, beat: i - TC.START_TAPS + 1, ms: null })), slipped: null };
-  starts = []; beats = [{ t: at, accent: false, i: 0 }];   // pulse 0 = the 4th start tap: the pendulum swings from it
+  starts = []; trail = []; seen = new Map(); beats = [{ t: at, accent: false, i: 0 }];   // pulse 0 = the 4th start tap: the pendulum swings from it
   out = ctx.createGain(); out.connect(bus.click);
   mach = null;
   if(isMachine()){                                       // Groove's machine beat follows the clock (the loops can't)
@@ -154,7 +155,8 @@ function schedule(){
   }
 }
 function playTap(perf, code, kind){
-  const r = TC.tap(c, heard(perf, kind));
+  const h = heard(perf, kind), r = TC.tap(c, h);
+  trail.push(h); if(trail.length > 12) trail.shift();
   sess.taps.push(r.ignored ? { k: code, beat: null, ms: null, double: true } : { k: code, beat: r.i, ms: Math.round(r.err * 1000) });
   if(r.check) sess.checks.push({ tap: r.check.tap, dial: +r.check.dial.toFixed(3), target: +r.check.target.toFixed(3),
     steadiness: r.check.steadiness == null ? null : +r.check.steadiness.toFixed(4), bpm: +r.check.bpm.toFixed(1) });
@@ -194,7 +196,7 @@ function calStart(){
   out = ctx.createGain(); out.connect(bus.click);
   cal = { P, clicks: Array.from({ length: n }, (_, i) => t0 + i * P), offs: [] };
   cal.clicks.forEach((t, i) => clickAt(ctx, out, t, i % 4 ? 1100 : 1600, LEVEL[0]));
-  beats = cal.clicks.map((t, i) => ({ t, accent: i % 4 === 0, i }));
+  beats = cal.clicks.map((t, i) => ({ t, accent: i % 4 === 0, i })); trail = []; seen = new Map();
   phase = 'cal'; $('tapclock').focus();
   timer = setTimeout(() => calEnd(false), ((t0 + n * P) - ctx.currentTime) * 1000 + 300);
   paint();
@@ -202,6 +204,7 @@ function calStart(){
 function calTap(perf, kind){
   cal.kind = kind;
   const h = heard(perf, kind, false), counted = cal.clicks.slice(TC.CAL_LEAD);
+  trail.push(h); if(trail.length > 12) trail.shift();
   const near = counted.reduce((a, t) => Math.abs(h - t) < Math.abs(h - a) ? t : a, Infinity);
   if(Math.abs(h - near) <= TC.CAL_NEAR * cal.P) cal.offs.push(h - near);
   paint();
@@ -248,6 +251,7 @@ function paint(){
   put('tcnote', noteText || (phase === 'idle' ? 'Any key is a tap too, so a foot switch works. Esc stops.' : ''));
   { const n = logAll().length; put('tclogn', `${n} session${n === 1 ? '' : 's'}`); }
   put('tcsbpm', shown.tcbpm); put('tcssteady', s == null ? '…' : `${(s * 100).toFixed(1)} %`); put('tcsdial', dial.toFixed(2));
+  $('tcvroad').setAttribute('aria-pressed', prefs.view !== 'pendulum'); $('tcvpend').setAttribute('aria-pressed', prefs.view === 'pendulum');
   $('tcask').hidden = phase !== 'ask';
   $('tcstop').hidden = !tapRunning();
   for(const b of ['tccal', 'tcclose', 'tclabel']) $(b).disabled = tapRunning();
@@ -262,7 +266,7 @@ function frames(){
       const now = perf / 1000 + clk.k - clk.lat, b = beats.filter(x => x.t <= now).pop();
       const lit = b && now - b.t < .12;
       $('tcpulse').dataset.on = lit ? (b.accent ? 'accent' : 'beat') : '';
-      if(phase === 'playing' || phase === 'cal') pendulum(now);
+      if(phase === 'playing' || phase === 'cal') (prefs.view === 'pendulum' ? pendulum : road)(now, perf);
     }
     keysLit(perf);
     if(tapRunning() || phase === 'idle') paint();
@@ -302,6 +306,68 @@ function keysLit(perf){
     const on = perf - (litAt[k.dataset.k] ?? -1e9) < LIT_MS;
     if(on !== k.hasAttribute('data-on')) k.toggleAttribute('data-on', on);
   }
+}
+
+// ---- the road: beats come down it toward the "now" line just above the hands, and arrive on it exactly as heard.
+// The road ahead is the clock's forecast (pulses already scheduled are fixed; later ones are where the clock now puts
+// them). When a tap moves the clock, each mark glides to its new place (τ 90 ms) instead of jumping. Your taps leave
+// a small dot where they landed, travelling on with the road: a trace, never a grade. A mark glides less the nearer it is, and is exactly
+// on its pulse from 5 ms of a pulse's length before it, so it lands on the now line as the click is heard. ----
+const AHEAD = 3.2, BEHIND = .5, GLIDE_TAU = .09;    // pulses visible ahead of now / after it; glide time constant (s)
+let trail = [], seen = new Map(), lastPerf = 0;
+function forecast(now){
+  const P = cal ? cal.P : c ? c.P : .6, out = [];
+  const last = beats.length ? beats[beats.length - 1] : null;
+  for(const b of beats) if(b.t > now - BEHIND * P * 1.2) out.push(b);
+  if(last && c && phase === 'playing') for(let i = last.i + 1; ; i++){
+    const t = TC.pulseTime(c, i); if(t > now + (AHEAD + .5) * P) break;
+    out.push({ i, t, accent: (i - 1) % (TC.BEATS_PER_BAR * TC.TAPS_PER_BEAT) === 0 });
+  }
+  return { out, P };
+}
+function road(now, perf){
+  const cv = $('tcpend'), W = cv.clientWidth, H = cv.clientHeight;
+  if(!W || !H) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  if(!pal || performance.now() - palAt > 2000){ pal = palette(); palAt = performance.now(); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const dt = Math.min(.1, Math.max(0, (perf - lastPerf) / 1000)); lastPerf = perf;
+  const { out, P } = forecast(now), span = AHEAD * P;
+  // a gentle perspective: the far end narrower and the beats closer together, so the near ones read as arriving
+  const nowY = H - Math.max(18, H * .12), topY = Math.max(8, H * .04), wNear = Math.min(W - 32, Math.max(220, W * .5)), wFar = wNear * .38;
+  const K = 2.2, ease = d => (1 - 1 / (1 + K * d)) / (1 - 1 / (1 + K));        // d: 0 at now … 1 at the far end
+  const yOf = dt => dt >= 0 ? nowY - (nowY - topY) * ease(Math.min(1, dt / span)) : nowY + (-dt / (BEHIND * P)) * (H - nowY);
+  const wOf = y => y >= nowY ? wNear : wFar + (wNear - wFar) * (y - topY) / (nowY - topY);
+  // the road's edges, fading out toward the far end
+  const grad = g.createLinearGradient(0, topY, 0, nowY); grad.addColorStop(0, 'transparent'); grad.addColorStop(.35, pal.line); grad.addColorStop(1, pal.line);
+  g.strokeStyle = grad; g.lineWidth = 2;
+  for(const sd of [-1, 1]){ g.beginPath(); g.moveTo(W / 2 + sd * wFar / 2, topY); g.lineTo(W / 2 + sd * wNear / 2, nowY); g.lineTo(W / 2 + sd * wNear / 2, H); g.stroke(); }
+  // the now line
+  g.strokeStyle = pal.muted; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2 - wNear / 2 - 10, nowY); g.lineTo(W / 2 + wNear / 2 + 10, nowY); g.stroke();
+  // the beats: each one's shown time glides to the forecast
+  const keep = new Map();
+  for(const b of out){
+    let t = seen.has(b.i) ? seen.get(b.i) : b.t;
+    const tau = GLIDE_TAU * Math.min(1, Math.max(0, (b.t - now) / P));   // quicker as it nears: it lands on the beat as heard
+    t = tau > .005 ? t + (b.t - t) * (1 - Math.exp(-dt / tau)) : b.t; if(Math.abs(b.t - t) < 1e-4) t = b.t;
+    keep.set(b.i, t);
+    const d = t - now; if(d > span || d < -BEHIND * P) continue;
+    const y = yOf(d), w = wOf(y) * (b.accent ? .96 : .8), th = Math.max(3, (b.accent ? 9 : 6) * (w / wNear));
+    const past = d < 0, arriving = !past && d < P * .12;
+    g.globalAlpha = past ? Math.max(0, 1 + d / (BEHIND * P)) * .5 : y < topY + (nowY - topY) * .3 ? .35 + .65 * (y - topY) / ((nowY - topY) * .3) : 1;
+    g.fillStyle = arriving || past ? pal.bob : b.accent ? pal.bob : pal.muted;
+    g.beginPath(); g.roundRect(W / 2 - w / 2, y - th / 2, w, th, th / 2); g.fill();
+  }
+  g.globalAlpha = 1; seen = keep;
+  // where your taps landed: small hollow dots that travel on with the road (beside the centre, never on top of a beat)
+  g.strokeStyle = pal.muted; g.lineWidth = 1.5;
+  for(const t of trail){
+    const d = t - now; if(d < -BEHIND * P || d > span) continue;
+    const y = yOf(d); g.globalAlpha = d < 0 ? Math.max(0, 1 + d / (BEHIND * P)) * .8 : .8;
+    g.beginPath(); g.arc(W / 2 + wOf(y) / 2 + 12, y, 4, 0, 7); g.stroke();
+  }
+  g.globalAlpha = 1;
 }
 
 // ---- the pendulum: reaches one side exactly on each pulse, from the pulse just heard to the next one the clock
