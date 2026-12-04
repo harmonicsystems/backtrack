@@ -17,7 +17,7 @@ const CAL_BPM = 90;          // calibration's click when no session has set a te
 const LEVEL = [.3, .14];     // click levels: the accent / every other pulse (the click-only levels of the groove)
 const SLIPS = { KeyN: 'nothing', KeyT: 'tapping', KeyP: 'pitch', KeyV: 'vowel' };
 
-let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0, label: '', view: 'road' };   // cal: keys, calTouch: the screen (each has its own delay)
+let prefs = { cal: 0, calTouch: 0, pin: null, bpm: 0, label: '' };   // cal: keys, calTouch: the screen (each has its own delay)
 try{ Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); }catch(e){}
 const savePrefs = () => { try{ localStorage.setItem(PREFS, JSON.stringify(prefs)); }catch(e){} };
 
@@ -46,7 +46,6 @@ export function initTap(hooks){
   lab.value = prefs.label || '';
   lab.addEventListener('change', () => { prefs.label = lab.value.trim().slice(0, 30); lab.value = prefs.label; savePrefs(); });
   $('tcexport').addEventListener('click', exportLog);
-  for(const [id, v] of [['tcvroad', 'road'], ['tcvpend', 'pendulum']]) $(id).addEventListener('click', () => { prefs.view = v; savePrefs(); paint(); });
   initPad();
   for(const b of document.querySelectorAll('#tcask [data-slip]')) b.addEventListener('click', () => answer(b.dataset.slip));
   addEventListener('keydown', onKey, true);    // capture: before the app's own keys (Space, ←/→, Esc)
@@ -129,7 +128,7 @@ function begin(P, at, seed){
   sess = { at: new Date().toISOString(), key: S.key, label: prefs.label || '', drone: washWanted() ? S.dsrc : 'off', beat: isMachine() ? `${S.beat}.${S.kit}` : null, startBpm: +TC.bpmOf(P).toFixed(1),
     calMs: Math.round(prefs.cal), calTouchMs: Math.round(prefs.calTouch || 0), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, pins: [], checks: [],
     taps: starts.map((s, i) => ({ k: s.k, beat: i - TC.START_TAPS + 1, ms: null })), slipped: null };
-  starts = []; trail = []; seen = new Map(); beats = [{ t: at, accent: false, i: 0 }];   // pulse 0 = the 4th start tap: the pendulum swings from it
+  starts = []; trail = []; seen = new Map(); beats = [{ t: at, accent: false, i: 0 }];   // pulse 0 = the 4th start tap
   out = ctx.createGain(); out.connect(bus.click);
   mach = null;
   if(isMachine()){                                       // Groove's machine beat follows the clock (the loops can't)
@@ -251,7 +250,6 @@ function paint(){
   put('tcnote', noteText || (phase === 'idle' ? 'Any key is a tap too, so a foot switch works. Esc stops.' : ''));
   { const n = logAll().length; put('tclogn', `${n} session${n === 1 ? '' : 's'}`); }
   put('tcsbpm', shown.tcbpm); put('tcssteady', s == null ? '…' : `${(s * 100).toFixed(1)} %`); put('tcsdial', dial.toFixed(2));
-  $('tcvroad').setAttribute('aria-pressed', prefs.view !== 'pendulum'); $('tcvpend').setAttribute('aria-pressed', prefs.view === 'pendulum');
   $('tcask').hidden = phase !== 'ask';
   $('tcstop').hidden = !tapRunning();
   for(const b of ['tccal', 'tcclose', 'tclabel']) $(b).disabled = tapRunning();
@@ -266,7 +264,7 @@ function frames(){
       const now = perf / 1000 + clk.k - clk.lat, b = beats.filter(x => x.t <= now).pop();
       const lit = b && now - b.t < .12;
       $('tcpulse').dataset.on = lit ? (b.accent ? 'accent' : 'beat') : '';
-      if(phase === 'playing' || phase === 'cal') (prefs.view === 'pendulum' ? pendulum : road)(now, perf);
+      if(phase === 'playing' || phase === 'cal') road(now, perf);
     }
     keysLit(perf);
     if(tapRunning() || phase === 'idle') paint();
@@ -370,44 +368,10 @@ function road(now, perf){
   g.globalAlpha = 1;
 }
 
-// ---- the pendulum: reaches one side exactly on each pulse, from the pulse just heard to the next one the clock
-// expects (so it follows a tap that moves the beat); a cosine swing, slowest at the sides like a real one ----
+// ---- colours from the theme (re-read every 2 s: night mode can change mid-session) ----
 let pal = null, palAt = 0;
 function palette(){
   const cs = getComputedStyle($('tapclock'));
   return { line: cs.getPropertyValue('--border-color').trim() || '#ccc', muted: cs.getPropertyValue('--text-muted').trim() || '#888',
     bob: cs.getPropertyValue('--primary').trim() || '#36c', soft: cs.getPropertyValue('--primary-soft').trim() || '#eef' };
-}
-function pendulum(now){
-  const cv = $('tcpend'), W = cv.clientWidth, H = cv.clientHeight;
-  if(!W || !H) return;
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  if(!pal || performance.now() - palAt > 2000){ pal = palette(); palAt = performance.now(); }   // night mode can change mid-session
-  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  // where between two pulses: A = the last one heard, B = the next (scheduled, or where the clock now puts it)
-  let A = null, B = null;
-  for(const b of beats){ if(b.t <= now) A = b; else if(!B) B = b; }
-  if(A && (!B || B.i !== A.i + 1)) B = { i: A.i + 1, t: c && phase === 'playing' ? TC.pulseTime(c, A.i + 1) : A.t + (cal ? cal.P : .6) };
-  if(!A && B) A = { i: B.i - 1, t: B.t - (cal ? cal.P : c ? c.P : .6) };
-  const u = A && B ? Math.min(1, Math.max(0, (now - A.t) / Math.max(.05, B.t - A.t))) : 0;
-  const ph = A ? A.i + u : 0;
-  // geometry: the pivot at the top centre, the bob reaching ~42 % of the width either side
-  const r = Math.max(10, Math.min(26, Math.min(W, H) * .05));
-  const reachW = W * .42 - r, L = Math.max(40, Math.min(H - r * 2.2, reachW / Math.sin(.9)));   // a wide swing (up to ~52°) on a tall screen too
-  const px = W / 2, py = Math.max(r * .6, (H - L - r * 1.6) / 2);                                    // and the whole swing centred
-  const amp = Math.asin(Math.min(.99, Math.min(reachW, L * Math.sin(1.0)) / L));
-  const th = -amp * Math.cos(Math.PI * ph), bx = px + L * Math.sin(th), by = py + L * Math.cos(th);
-  // the path, and a glow at the side just reached (stronger on "one"), fading over a quarter of the swing
-  g.lineWidth = 1.5; g.strokeStyle = pal.line;
-  g.beginPath(); g.arc(px, py, L, Math.PI / 2 - amp, Math.PI / 2 + amp); g.stroke();
-  for(const sd of [-1, 1]){
-    const ex = px + L * Math.sin(sd * amp), ey = py + L * Math.cos(sd * amp);
-    const reached = A && Math.sign(-Math.cos(Math.PI * A.i)) === sd ? Math.max(0, 1 - u * 4) : 0;
-    if(reached > 0){ g.globalAlpha = reached * (A.accent ? .9 : .5); g.fillStyle = pal.soft; g.beginPath(); g.arc(ex, ey, r * 2.1, 0, 7); g.fill(); g.globalAlpha = 1; }
-    g.strokeStyle = pal.muted; g.lineWidth = 2; g.beginPath(); g.arc(ex, ey, r * 1.25, 0, 7); g.stroke();
-  }
-  g.strokeStyle = pal.muted; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(bx, by); g.stroke();
-  g.fillStyle = pal.muted; g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill();
-  g.fillStyle = pal.bob; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill();
 }

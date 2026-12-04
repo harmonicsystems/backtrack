@@ -633,7 +633,7 @@ body.lab #bhint{margin-left:auto}
 .tcspl{font-size:11px; color:var(--text-muted); text-align:center}
 .tcpend{display:none; width:100%; height:100%; min-height:0}
 .tcstrip{display:none}
-/* playing (and calibrating): the window is the pendulum and the hands; the numbers shrink to one quiet strip */
+/* playing (and calibrating): the window is the road and the hands; the numbers shrink to one quiet strip */
 .tapclock[data-phase="playing"], .tapclock[data-phase="cal"]{padding:0; gap:0; overflow:hidden}
 .tapclock:is([data-phase="playing"], [data-phase="cal"]) > :not(.tcpad):not(.tcstrip){display:none !important}
 .tapclock:is([data-phase="playing"], [data-phase="cal"]) .tcpad{flex:1 1 auto; position:relative; min-height:0; border-radius:0; box-shadow:none; background:var(--bg); grid-template-rows:minmax(0, 1fr) auto; justify-items:stretch; align-content:stretch; padding:var(--sp-3) 16px var(--sp-3)}
@@ -721,7 +721,6 @@ body.lab #bhint{margin-left:auto}
     <input type="range" id="tcpinv" min="0" max="1" step="0.05" aria-label="Pinned responsiveness" hidden>
   </div>
   <div class="tcrow"><span id="tccalv"></span><button id="tccal">Calibrate</button></div>
-  <div class="tcrow"><span>Picture while playing</span><span class="tcseg"><button id="tcvroad" aria-pressed="true">Road</button><button id="tcvpend" aria-pressed="false">Pendulum</button></span></div>
   <div class="tcrow"><span id="tcbeat"></span><span class="tcsub">Setup ▸ Groove</span></div>
   <div class="tcrow"><span id="tcdrone"></span><span class="tcsub">Setup ▸ Drone</span></div>
   <div class="tcrow"><label for="tclabel">Practising</label><input id="tclabel" class="tclabel" list="tclabels" maxlength="30" placeholder="eighths, pinkies…" autocomplete="off" enterkeyhint="done"><datalist id="tclabels"></datalist></div>
