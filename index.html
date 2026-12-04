@@ -272,6 +272,11 @@ body[data-mode="tune"] .guide{padding-inline:0}
 #snread{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}   /* one line (the panel's height); each bar's full name is its aria-valuetext */
 #synthsw,#stemp{width:min(240px, 100%)}
 .sblock{display:grid; gap:var(--sp-1)}
+.linkbtn{font:inherit; color:var(--primary-strong); background:none; border:0; padding:6px 0; margin:-6px 0; cursor:pointer}
+.utext{font:inherit; font-size:16px; height:40px; padding:0 var(--sp-2); border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:transparent; color:var(--text); width:100%; box-sizing:border-box}
+.usum{margin:0; height:168px; overflow:auto; white-space:pre-wrap; font-family:var(--font-mono); font-size:12px; line-height:1.45; color:var(--text); background:var(--surface); border-radius:var(--radius); padding:var(--sp-2)}
+.urow{display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--sp-2)}
+.urow .btn{white-space:normal; padding:8px 4px}
 .sharerow{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
 .sharerow:has(#copylink[hidden]){grid-template-columns:1fr}
 .sharerow .btn[hidden]{display:none}
@@ -761,6 +766,7 @@ body.lab #bhint{margin-left:auto}
         <button class="grow sub" data-tab="chords" data-modes="groove" aria-controls="panel-chords"><span class="gk">Chords</span></button>
         <button class="grow sub" data-tab="fx" data-modes="groove" aria-controls="panel-fx"><span class="gk">Effects</span></button>
         <button class="grow sub" data-tab="dmo" data-modes="groove" aria-controls="panel-dmo"><span class="gk">Motion</span></button>
+        <button class="grow sub" data-tab="usage" data-modes="groove breathe tune noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="neq" data-modes="noise" aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="nwave" data-modes="noise" aria-controls="panel-nwave"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c3 0 4-6 8-6 3 0 3 4 6 4 2 0 3-2 6-2"/><path d="M2 19c3 0 4-3 8-3 3 0 3 2 6 2 2 0 3-1 6-1"/></svg><span class="gk">Waves</span><span class="gv" id="gv-nwave"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -1086,8 +1092,14 @@ body.lab #bhint{margin-left:auto}
       <div class="about">
         <div class="row"><span><span id="countwrap"><span id="countlabel">Bars</span> <b id="bars-done">0</b> · </span>Elapsed <b id="elapsed">0:00</b></span><span class="badge" id="offline" hidden>Works offline</span></div>
         <div>This setup is the URL: <code id="hashview">?p=96-C</code> · nothing leaves this page</div>
-        <div>Harmonic Systems</div>
+        <div class="row"><span>Harmonic Systems</span><button class="linkbtn" data-opens="usage">Usage log ›</button></div>
       </div>
+    </section>
+    <section class="panel" id="panel-usage" role="tabpanel" hidden>
+      <div class="field"><label class="flabel" for="udev">This device</label><input id="udev" class="utext" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
+      <pre class="usum" id="usum" tabindex="0" aria-label="Summary of the last 30 days"></pre>
+      <div class="urow"><button class="btn" id="ucopysum">Copy summary</button><button class="btn" id="ucopylog">Copy 7 days</button><button class="btn" id="uexport">Export all</button></div>
+      <div class="schint"><span id="ucount"></span> Kept only in this browser; each home-screen shortcut keeps its own. Nothing is sent.</div>
     </section>
     <section class="panel" id="panel-mic" data-mode="mic" aria-labelledby="sheettitle" hidden>
       <ul class="points">
