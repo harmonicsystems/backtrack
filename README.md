@@ -16,6 +16,8 @@ A keyboard practice screen for your internal clock, off unless the address has `
   (when your taps move the beat, the ones ahead glide to their new places). Your taps leave small dots beside it.
   Below it is the hand guide (left hand A W E F, right hand J I O ;, thumbs on space), where the key you just tapped lights.
   The numbers sit in a strip at the bottom.
+- **Taps per beat** (1, 2 or 4) sets the grid your taps fall on, for 8ths and 16ths. The four start taps are still
+  beats. Steadiness is measured over a beat, so 16ths aren't read as less steady than quarters.
 - The dial (responsiveness, 0 to 1) is how much the music follows you: at 0 it keeps its tempo, at 1 the next beat
   lands the average of your last two intervals after your last tap (two, so hands that land a few ms apart don't
   swing the music). Every 8 taps the app turns it up when your tapping is even and

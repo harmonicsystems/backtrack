@@ -5,13 +5,14 @@
 // (tap.js: the key's own timeStamp → the audio clock → minus the output latency → minus the calibration). So a tap
 // exactly on the beat you hear has the same time as that beat's scheduled time, whatever the speakers' delay.
 //
-// The clock is a grid of pulses (one pulse = one tap; TAPS_PER_BEAT of them make a beat): pulse n sounds at
+// The clock is a grid of pulses (one pulse = one tap; c.tpb of them make a beat, 1, 2 or 4): pulse n sounds at
 // anchor.t + (n − anchor.i)·P. Pulses already handed to the scheduler (`done`) are fixed. Each tap belongs to the
 // nearest pulse; it moves the anchor toward itself and the period toward its last two intervals' average, each by the dial (`dial`, the
 // responsiveness, 0…1). Nothing a tap does is ever an error: a double hit is ignored, a skipped beat changes nothing.
 
 // ---- The numbers to tune by feel (David's starting guesses, 2026-12-03) ----
-export const TAPS_PER_BEAT = 1;       // taps in one beat (1: every tap is a beat)
+export const TAPS_PER_BEAT = 1;       // taps in one beat by default (1: every tap is a beat); a session can choose 2 or 4
+export const TPBS = [1, 2, 4];        // the choices (David, 2026-12-04: his finger rolls are 16ths)
 export const BEATS_PER_BAR = 4;       // the accent's spacing (for orientation only; the clock has no bars)
 export const START_TAPS = 4;          // taps that set the starting tempo (as Setup's Tap tempo: the median interval)
 export const START_GAP = 2;           // s: a longer pause while starting begins the count again
@@ -31,21 +32,27 @@ export const CAL_BEATS = 16;          //   … then the clicks whose taps are av
 export const CAL_MIN = 8;             //   fewer usable taps and the old calibration stays
 export const CAL_NEAR = 0.4;          //   a tap further than this fraction of a pulse from its click isn't used
 
-const clampP = P => Math.min(60 / (MIN_BPM * TAPS_PER_BEAT), Math.max(60 / (MAX_BPM * TAPS_PER_BEAT), P));
-export const bpmOf = P => 60 / (P * TAPS_PER_BEAT);
+const clampP = (P, tpb = 1) => Math.min(60 / (MIN_BPM * tpb), Math.max(60 / (MAX_BPM * tpb), P));
+export const bpmOf = (P, tpb = 1) => 60 / (P * tpb);
+export const isBeat = (c, i) => i % c.tpb === 0;                                   // pulse 0 (the last start tap) is a beat
+export const isOne = (c, i) => isBeat(c, i) && i > 0 && (i / c.tpb - 1) % BEATS_PER_BAR === 0;   // the first beat after the start is "one"
 
-// The starting pulse from the start taps (times in seconds, any frame): the median interval, as Tap tempo does.
+// The starting beat from the start taps (times in seconds, any frame): the median interval, as Tap tempo does.
+// The start taps are beats whatever the taps per beat; createClock divides.
 export function startPeriod(times){
   const iv = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
   return iv.length ? clampP(iv[Math.min(iv.length - 1, Math.floor(iv.length / 2))]) : 0;
 }
 
 // at: when the last start tap was (it is pulse 0, which has "sounded": the next one sounds a period later).
-// seed: the start taps' intervals, so steadiness can count them.
-export function createClock({ period, at, dial = 0, pinned = null, seed = [] }){
-  const P = clampP(period);
-  return { P, P0: P, anchor: { i: 0, t: at }, done: 0, past: [{ i: 0, t: at }], dial: pinned ?? dial, target: pinned ?? dial,
-    pinned, last: { i: 0, t: at }, intervals: seed.filter(x => Math.abs(x / P - 1) <= OUTLIER).slice(-WINDOW), taps: 0, since: 0 };
+// period: the BEAT (start taps); the pulse is period / tpb. seed: the start taps' intervals, so steadiness can count them.
+// Intervals are kept per pulse but measured over a beat (a tap and the one tpb pulses before it), so steadiness reads
+// a beat's spread whatever the subdivision: a few ms of keyboard jitter is the same share of a beat at 1, 2 or 4.
+export function createClock({ period, at, dial = 0, pinned = null, seed = [], tpb = 1 }){
+  const P = clampP(period / tpb, tpb);
+  return { P, P0: P, tpb, anchor: { i: 0, t: at }, done: 0, past: [{ i: 0, t: at }], dial: pinned ?? dial, target: pinned ?? dial,
+    pinned, last: { i: 0, t: at }, hist: [{ i: 0, t: at }],
+    intervals: seed.map(x => x / tpb).filter(x => Math.abs(x / P - 1) <= OUTLIER).slice(-WINDOW), taps: 0, since: 0 };
 }
 
 export const pulseTime = (c, n) => c.anchor.t + (n - c.anchor.i) * c.P;
@@ -55,7 +62,7 @@ export function due(c, horizon){
   const out = [];
   while(pulseTime(c, c.done + 1) <= horizon){
     const p = { i: ++c.done, t: pulseTime(c, c.done) };
-    c.past.push(p); if(c.past.length > 4) c.past.shift();
+    c.past.push(p); if(c.past.length > 4 * c.tpb) c.past.shift();
     out.push(p);
   }
   return out;
@@ -89,26 +96,30 @@ export function tap(c, t){
   for(const p of [...c.past, { i: c.done + 1, t: pulseTime(c, c.done + 1) }])
     if(!k || Math.abs(t - p.t) < Math.abs(t - k.t)) k = p;
   if(c.last && k.i <= c.last.i) return { ignored: 'double' };     // that beat has its tap already
-  const r = c.dial, err = t - k.t;
+  // The dial is per BEAT: with tpb taps a beat each one moves the clock by f, where tpb taps of f add up to the dial
+  // ((1 − f)^tpb = 1 − dial). So a beat of 16ths follows me as much as one tap a beat does, and 1 is still "follow".
+  const r = c.tpb === 1 ? c.dial : 1 - Math.pow(1 - c.dial, 1 / c.tpb), err = t - k.t;
   let iv = null;
-  if(c.last && k.i - c.last.i === 1){                              // a skipped beat in between: no interval at all
-    const I = t - c.last.t;
+  const prev = c.hist.find(h => h.i === k.i - c.tpb);              // my tap one beat before this one (none: no interval)
+  if(prev){
+    const I = (t - prev.t) / c.tpb;                                // a beat's span, per pulse
     if(Math.abs(I / c.P - 1) <= OUTLIER){ iv = I; c.intervals.push(I); if(c.intervals.length > WINDOW) c.intervals.shift(); }
   }
   // Tempo toward my last two intervals' average (David, 2026-12-04): alternating hands that land a few ms apart
   // make the intervals alternate long/short; one interval at a time played that back and the swing grew near 1.
   const I2 = iv != null && c.intervals.length >= 2 ? (c.intervals.at(-1) + c.intervals.at(-2)) / 2 : iv;
-  const P = iv == null ? c.P : clampP(c.P + r * (I2 - c.P));      // tempo toward my intervals …
+  const P = iv == null ? c.P : clampP(c.P + r * (I2 - c.P), c.tpb);      // tempo toward my intervals …
   c.anchor = { i: k.i, t: k.t + r * err };                         // … and the beat toward my tap, both by the dial
   c.P = P;
   c.last = { i: k.i, t };
+  c.hist.push(c.last); if(c.hist.length > c.tpb + 1) c.hist.shift();
   c.taps++;
   const out = { i: k.i, err, iv };
   if(++c.since >= CHECK_EVERY){
     c.since = 0;
     const s = steadiness(c.intervals);
     if(c.pinned == null) c.target = nextTarget(c.target, s);
-    out.check = { tap: c.taps, dial: c.dial, target: c.pinned ?? c.target, steadiness: s, bpm: bpmOf(c.P) };
+    out.check = { tap: c.taps, dial: c.dial, target: c.pinned ?? c.target, steadiness: s, bpm: bpmOf(c.P, c.tpb) };
   }
   return out;
 }
