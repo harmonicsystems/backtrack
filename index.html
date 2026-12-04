@@ -235,6 +235,11 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .mrow .slider{flex:1 1 auto; min-width:0}
 .fxbtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .flabel .fxon{font-weight:400; color:var(--text-muted)}
+.linkbtn.tapelink{display:block; justify-self:start; text-align:left; font-size:var(--fs-sm); margin:-14px 0 -6px}
+.tapelink .dot,.tapebtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
+.taperows .slider > span{width:84px}
+.tapestrip{display:block; width:176px; height:22px}
+.tapestrip[hidden]{display:none}
 /* Setup ▸ Chords: your own progression. The steps in order (four to a line, room for twelve so the sheet keeps one
    height), then the chords to pick from: the key's own six, then the other six roots. */
 .csteps{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); grid-auto-rows:42px; gap:6px; min-height:138px; align-content:start}
@@ -685,6 +690,7 @@ body.lab #bhint{margin-left:auto}
       <path class="base" id="bwbase" d=""/><path class="lit" id="bwlit" d=""/><circle class="dot" id="bwdot" cx="0" cy="0"/>
     </svg>
     <div class="tline" id="tline" aria-hidden="true" data-idle="true"><canvas id="tlinec"></canvas><span class="tidle">Sing or play, and your line appears here</span></div>
+    <canvas class="tapestrip" id="tapestrip" role="img" hidden></canvas>
     <button class="guidebtn meta" id="guidebtn" aria-label="Open Setup"><span class="title" id="ptitle" style="display:inline-block">96 bpm</span> · <span id="partist" style="display:inline-block">Wash in C</span></button>
     <div class="hint" id="hint" aria-hidden="true">Tap the circle to stop</div>
     <div class="quick" id="quick" role="group" aria-label="Key and tempo">
@@ -766,6 +772,7 @@ body.lab #bhint{margin-left:auto}
         <button class="grow sub" data-tab="chords" data-modes="groove" aria-controls="panel-chords"><span class="gk">Chords</span></button>
         <button class="grow sub" data-tab="fx" data-modes="groove" aria-controls="panel-fx"><span class="gk">Effects</span></button>
         <button class="grow sub" data-tab="dmo" data-modes="groove" aria-controls="panel-dmo"><span class="gk">Motion</span></button>
+        <button class="grow sub" data-tab="tape" data-modes="groove" aria-controls="panel-tape"><span class="gk">Tape</span></button>
         <button class="grow sub" data-tab="usage" data-modes="groove breathe tune noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="neq" data-modes="noise" aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -1008,13 +1015,25 @@ body.lab #bhint{margin-left:auto}
         <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxrl" min="0" max="100" step="5" value="30" aria-label="Reverb level"></span><output id="fxrlout">30</output></label></div>
       <div class="field"><span class="flabel">Delay <span class="fxon">on the drums, in time</span></span><div class="chips" id="fxd" role="group" aria-label="Delay on the drums"></div>
         <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxdl" min="0" max="100" step="5" value="30" aria-label="Delay level"></span><output id="fxdlout">30</output></label></div>
+      <button class="linkbtn tapelink" data-opens="tape"></button>
+    </section>
+
+    <section class="panel" id="panel-tape" role="tabpanel" hidden>
+      <div class="field"><span class="flabel">Tape on</span><div class="chips" id="fxt" role="group" aria-label="Tape on"></div></div>
+      <div class="eqrows taperows">
+      <label class="slider"><span>Hiss</span><span class="track"><input type="range" id="fxth" min="0" max="100" step="5" value="30" aria-label="Tape hiss"></span><output id="fxthout">30</output></label>
+      <label class="slider"><span>Wow</span><span class="track"><input type="range" id="fxtw" min="0" max="100" step="5" value="30" aria-label="Tape wow"></span><output id="fxtwout">30</output></label>
+      <label class="slider"><span>Flutter</span><span class="track"><input type="range" id="fxtf" min="0" max="100" step="5" value="30" aria-label="Tape flutter"></span><output id="fxtfout">30</output></label>
+      <label class="slider"><span>Saturation</span><span class="track"><input type="range" id="fxts" min="0" max="100" step="5" value="40" aria-label="Tape saturation"></span><output id="fxtsout">40</output></label>
+      <label class="slider"><span>Age</span><span class="track"><input type="range" id="fxta" min="0" max="100" step="5" value="30" aria-label="Tape age"></span><output id="fxtaout">30</output></label>
+      </div>
+      <div class="schint" id="tapenote"></div>
     </section>
 
     <section class="panel" id="panel-dmo" role="tabpanel" hidden>
       <div class="field"><span class="flabel">Pan <span class="fxon">a side on each</span></span><div class="chips" id="fxp" role="group" aria-label="Pan the drone, a side on each"></div>
         <label class="slider"><span>Width</span><span class="track"><input type="range" id="fxpw" min="10" max="100" step="5" value="60" aria-label="Pan width"></span><output id="fxpwout">60</output></label></div>
-      <div class="field"><span class="flabel">Phase <span class="fxon">a detuned twin</span></span><div class="chips" id="fxph" role="group" aria-label="Phase: a detuned twin of the drone"></div>
-        <label class="slider"><span>Twin</span><span class="track"><input type="range" id="fxphm" min="10" max="100" step="5" value="70" aria-label="Twin level"></span><output id="fxphmout">70</output></label></div>
+      <button class="btn synthbtn tapebtn" data-opens="tape"></button>
       <div class="schint" id="dmonote"></div>
     </section>
 

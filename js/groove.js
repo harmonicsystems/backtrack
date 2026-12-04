@@ -1,6 +1,6 @@
 // The groove: the drum loop (or the click alone), its clock, and the bar scheduler (drop-outs, rate steps, clicks).
 import { S, droneAt, progCode, progEvery, progMinor, washWanted } from './state.js';
-import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop } from './audio.js';
+import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop, fxRun } from './audio.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn, rampString } from './timeline.js';
 import { loadKit, scheduleBeat } from './machine.js';
 
@@ -91,6 +91,7 @@ export async function grooveStart(isCurrent, g = S, extra = null){
   newClickBus(); fxTempo(quarterOf(tl, 0), 0);
   clock.t0 = ctx.currentTime + .1 + clock.countBars * tl.barSecOf(0);
   fxPanStop();                                                     // the drone's pan starts again on this session's bars
+  fxRun(true);                                                     // and the tape hisses while it plays
   if(clock.countBars) fxPanBar(-1, clock.t0 - tl.barSecOf(0), tl.barSecOf(0), tl.meter.beats.length);
   if(src) src.start(clock.t0, src.loopStart);
   scheduleClicks(liveT(), tl, -clock.countBars, 0);               // the count-in: one bar of the meter's pulses

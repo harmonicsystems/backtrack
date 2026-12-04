@@ -9,7 +9,8 @@ import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { renderRate } from './audio.js';
-import { COMPS, ROOMS, DELAYS, PANS, TWINS, PHASE_HZ } from './fx.js';
+import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
+import { tapeStrip } from './tapestrip.js';
 import { grid, place } from './grid.js';
 
 export const $ = id => document.getElementById(id);
@@ -46,7 +47,7 @@ export function initControls(){
   for(const id of ['lscale', 'tlscale']) $(id).innerHTML = LSCALES.filter(x => !LMODES.includes(x[0])).map(opt).join('')
     + `<optgroup label="Modes">${LSCALES.filter(x => LMODES.includes(x[0])).map(opt).join('')}</optgroup>`;
   initSynth(); initChords();
-  for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxph', TWINS, 'fxph']])
+  for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxt', TAPES, 'fxt']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
   $('csub').innerHTML = [1, 2, 3, 4].map(n => `<button class="btn" data-sub="${n}">${n}</button>`).join('');
   $('ramps').innerHTML = RAMPS.map(([r, l]) => `<button class="btn" data-r="${r}">${l}</button>`).join('') + '<button class="btn" data-r="to">Over the session</button>';
@@ -77,28 +78,48 @@ function renderFx(){
   for(const k of ['fxc', 'fxr', 'fxd']) document.querySelectorAll(`#${k} [data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === S[k]));
   for(const k of ['fxrl', 'fxdl']){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
   const on = [S.fxc !== '0' && (COMPS.find(c => c[0] === S.fxc) || [])[1] + ' compression', S.fxr !== '0' && (S.fxr === 'hall' ? 'Hall' : 'Room') + ' reverb',
-              S.fxd !== '0' && (DELAYS.find(c => c[0] === S.fxd) || [])[1] + ' delay'].filter(Boolean);
+              S.fxd !== '0' && (DELAYS.find(c => c[0] === S.fxd) || [])[1] + ' delay', S.fxt === 't' && 'tape on the whole track'].filter(Boolean);
   const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}Effects <span aria-hidden="true">›</span>`;
   const b = $('gfx'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
   b.setAttribute('aria-label', 'Effects: ' + (on.length ? on.join(', ') : 'off'));
 }
-// Setup ▸ Drone ▸ Motion: pan and phase, and its button beside the Drone level.
+// Setup ▸ Drone ▸ Motion: the pan, and the way to Tape; its button beside the Drone level.
 function renderMotion(){
-  for(const k of ['fxp', 'fxph']) document.querySelectorAll(`#${k} [data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === S[k]));
-  for(const k of ['fxpw', 'fxphm']){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
-  const pn = (PANS.find(c => c[0] === S.fxp) || [])[1], ph = (TWINS.find(c => c[0] === S.fxph) || [])[1];
-  const on = [S.fxp !== '0' && `pan a side each ${pn.toLowerCase()}`, S.fxph !== '0' && `${ph.toLowerCase()} phase`].filter(Boolean);
+  document.querySelectorAll('#fxp [data-fxp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fxp === S.fxp));
+  if($('fxpw').value !== S.fxpw) $('fxpw').value = S.fxpw; $('fxpwout').textContent = S.fxpw;
+  const pn = (PANS.find(c => c[0] === S.fxp) || [])[1];
+  const on = [S.fxp !== '0' && `pan a side each ${pn.toLowerCase()}`, S.fxt === 'd' && 'tape'].filter(Boolean);
   const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}Motion <span aria-hidden="true">›</span>`;
   const b = $('gmo'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
   b.setAttribute('aria-label', 'Drone motion: ' + (on.length ? on.join(', ') : 'off'));
-  const hz = PHASE_HZ[S.fxph];
-  const note = (S.fxp !== '0' ? 'The drone reaches a side on each line. ' : '')
-    + (hz ? `A twin ${hz} Hz below drifts in and out of step with it: a swell every ${+(1 / hz).toFixed(1)} s, the overtones faster.`
-          : 'Phase doubles the drone, a hair flat, so the two drift in and out of step.');
+  const note = S.fxp !== '0' ? 'The drone reaches a side on each line.' : 'Pan moves the drone side to side in time with the bars.';
   if($('dmonote').textContent !== note) $('dmonote').textContent = note;
 }
+// Setup ▸ Tape (from Effects or Motion): where it's on, the five amounts, and the two buttons that open it.
+const TAPE_WHERE = { d:'on the drone', t:'on the whole track' };
+const TAPE_NOTE = { fxth:'Hiss: the tape’s own noise, under everything.', fxtw:'Wow: a slow wander in pitch, like a reel that isn’t quite round.',
+  fxtf:'Flutter: a fast shimmer in pitch from the capstan and the rollers.', fxts:'Saturation: the peaks rounded off, with a little warmth added.',
+  fxta:'Age: the highs worn away, and now and then a short dropout.' };
+let tapeTouched = 'fxth';
+export const tapeKnob = k => { tapeTouched = k; };
+function renderTape(){
+  document.querySelectorAll('#fxt [data-fxt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fxt === S.fxt));
+  for(const [k] of TAPE_KNOBS){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
+  const where = TAPE_WHERE[S.fxt];
+  const dot = '<span class="dot" aria-hidden="true"></span>';
+  const link = where ? `${dot}Tape ${where} <span aria-hidden="true">›</span>` : 'Tape <span aria-hidden="true">›</span>';
+  for(const b of document.querySelectorAll('[data-opens="tape"]')){
+    const l = b.classList.contains('tapebtn') ? `<span>${S.fxt === 'd' ? dot : ''}Tape${S.fxt === 'd' ? ' on the drone' : S.fxt === 't' ? ' on the whole track' : ''}</span><span aria-hidden="true">›</span>` : link;
+    if(b.dataset.label !== l){ b.dataset.label = l; b.innerHTML = l; }
+    b.setAttribute('aria-label', 'Tape: ' + (where || 'off'));
+  }
+  const note = !where ? 'Hiss, wow, flutter, saturation and age, on the drone alone or on the whole track. The click stays clean.'
+    : TAPE_NOTE[tapeTouched] + (S.fxt === 't' ? ' On the drums and the drone; the click stays clean.' : '');
+  if($('tapenote').textContent !== note) $('tapenote').textContent = note;
+  tapeStrip($('tapestrip'), S.mode === 'groove' && where ? { where: S.fxt, hiss: +S.fxth / 100, wow: +S.fxtw / 100, flut: +S.fxtf / 100, sat: +S.fxts / 100, age: +S.fxta / 100 } : null);
+}
 export function render(){
-  renderFx(); renderMotion();
+  renderFx(); renderMotion(); renderTape();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
   if(document.body.dataset.mode !== S.mode){ document.body.dataset.mode = S.mode; syncTabs(); }
@@ -673,19 +694,22 @@ function selectTab(name){
   const row = tabs.find(t => t.dataset.tab === name);
   sheet.dataset.view = name === 'list' ? 'list' : 'panel';
   $('sheetback').hidden = name === 'list';
-  $('sheetback').lastChild.textContent = SUBS.includes(name) && subBack && subBack !== 'list' ? titleOf(subBack) : 'Setup';   // ‹ Drone / ‹ Sound
+  const back = subBack[subBack.length - 1];
+  $('sheetback').lastChild.textContent = SUBS.includes(name) && back && back !== 'list' ? titleOf(back) : 'Setup';   // ‹ Drone / ‹ Sound / ‹ Effects
   $('sheettitle').textContent = row ? row.dataset.title || row.querySelector('.gk').textContent : 'Setup';
   if(name === 'neq') kickSpectrum();
 }
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['synth', 'chords', 'fx', 'dmo', 'usage'];   // panels opened from another panel (Chords: below; Effects from Groove; Usage log from Save)
-let subBack = null, sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
+const SUBS = ['synth', 'chords', 'fx', 'dmo', 'tape', 'usage'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save)
+// the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
+let subBack = [], sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
 const titleOf = tab => { const r = tabs.find(t => t.dataset.tab === tab); return r ? r.querySelector('.gk').textContent : 'Setup'; };
 export function openSub(name){
-  subBack = currentTab; nread = tread = null;
+  if(!SUBS.includes(currentTab)) subBack = [];
+  subBack.push(currentTab); nread = tread = null;
   if(name === 'chords'){ const n = chordSteps().length; chordSel = n < PMAX ? n : n - 1; }   // ready to add the next chord
   selectTab(name); renderSynth(); renderChords(); $('sheetback').focus({preventScroll:true});
 }
@@ -907,13 +931,13 @@ export function initSheet(){
   syncTabs();
   tabs.forEach(t => t.addEventListener('click', () => { selectTab(t.dataset.tab); $('sheetback').focus({preventScroll:true}); }));
   $('sheetback').addEventListener('click', () => {
-    const was = currentTab, from = subBack;
+    const was = currentTab, from = subBack.pop();
     if(SUBS.includes(was) && from && from !== 'list' && modeTabs().some(t => t.dataset.tab === from)){   // back to the panel that opened it
-      subBack = null; selectTab(from);
+      selectTab(from);
       const b = $(tabs.find(t => t.dataset.tab === from).getAttribute('aria-controls')).querySelector(`[data-opens="${was}"]`); if(b) b.focus({preventScroll:true});
       return;
     }
-    selectTab('list'); (tabs.find(t => t.dataset.tab === was) || tabs[0]).focus({preventScroll:true});
+    subBack = []; selectTab('list'); (tabs.find(t => t.dataset.tab === was) || tabs[0]).focus({preventScroll:true});
   });
   $('gv-recents').addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if(b){ glanceHooks.load(b.dataset.preset); refreshRecents(); } });   // the loaded setup is now the current one, so it leaves the row
   $('sheetdone').addEventListener('click', closeSheet);

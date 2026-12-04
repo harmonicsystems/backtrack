@@ -7,7 +7,8 @@ import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
 import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, walk, machineChange } from './groove.js';
 import { loadKit, kitOf } from './machine.js';
-import { $, reduced, render, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow } from './ui.js';
+import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow } from './ui.js';
+import { TAPE_KNOBS } from './fx.js';
 import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow, initMicPicker, refreshMics } from './tune.js';
 import { createTracker } from './pitch.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
@@ -573,15 +574,13 @@ for(const k of ['fxc', 'fxr', 'fxd']) $(k).addEventListener('click', e => { cons
 // a level moved while its effect is off turns it on (a Room reverb, a dotted-8th delay)
 $('fxrl').addEventListener('input', () => { S.fxrl = $('fxrl').value; if(S.fxr === '0' && +S.fxrl > 0) S.fxr = 'room'; update(); });
 $('fxdl').addEventListener('input', () => { S.fxdl = $('fxdl').value; if(S.fxd === '0' && +S.fxdl > 0) S.fxd = '8d'; update(); });
-// Setup ▸ Drone ▸ Motion. The pan follows S through update() (fx.js: a new rate starts on the next bar line). Phase
-// changes the drone's voices, so a playing drone starts again with its twin (as an Octave change does).
+// Setup ▸ Drone ▸ Motion. The pan follows S through update() (fx.js: a new rate starts on the next bar line).
 $('fxp').addEventListener('click', e => { const b = e.target.closest('[data-fxp]'); if(!b) return; S.fxp = b.dataset.fxp; update(); });
 $('fxpw').addEventListener('input', () => { S.fxpw = $('fxpw').value; if(S.fxp === '0') S.fxp = '1'; update(); });
-const twinRebuild = () => { if(!running || runMode !== 'groove' || !washWanted()) return; washStop(.3); washStart(.3); droneRefresh(); };
-$('fxph').addEventListener('click', e => { const b = e.target.closest('[data-fxph]'); if(!b || b.dataset.fxph === S.fxph) return; S.fxph = b.dataset.fxph; update(); twinRebuild(); });
-let twinTimer = 0;
-$('fxphm').addEventListener('input', () => { S.fxphm = $('fxphm').value; const was = S.fxph; if(S.fxph === '0') S.fxph = 'm'; update();
-  clearTimeout(twinTimer); twinTimer = setTimeout(twinRebuild, was === '0' ? 0 : 400); });
+// Setup ▸ Tape: heard at once (fx.js glides every amount), nothing restarts. An amount moved while tape is off turns it
+// on the drone (the texture David asked for first).
+$('fxt').addEventListener('click', e => { const b = e.target.closest('[data-fxt]'); if(!b) return; S.fxt = b.dataset.fxt; update(); });
+for(const [k] of TAPE_KNOBS) $(k).addEventListener('input', () => { S[k] = $(k).value; tapeKnob(k); if(S.fxt === '0') S.fxt = 'd'; update(); });
 bind('wvol', 'input', () => { if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
 bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); } } });   // (a key walk starts over from the new key)
 // The Drone menu (Wash · Synth · Off): a new source crossfades in over 1.5 s, the moves already scheduled follow it.
