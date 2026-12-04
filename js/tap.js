@@ -2,9 +2,10 @@
 // your tapping stays even. Errorless: nothing here calls a tap wrong. Loaded only with ?tap (app.js imports it on
 // demand), so normal use never downloads it. The clock math is pure, in tapclock.js; this is the page around it:
 // keys → the audio clock, the beat-at-a-time scheduler, calibration, the screen and the session log.
-import { ctx, bus, unlock, idle, washStart, washStop, clickAt } from './audio.js';
+import { ctx, bus, unlock, idle, washStart, washStop, clickAt, getUrlBuf } from './audio.js';
 import { clockUpdate, clockReset, clk } from './clock.js';
-import { S, keyLabel, washWanted } from './state.js';
+import { S, keyLabel, washWanted, isMachine } from './state.js';
+import { loadKit, kitOf, beatOf, scheduleQuarter } from './machine.js';
 import * as TC from './tapclock.js';
 
 const $ = id => document.getElementById(id);
@@ -22,7 +23,7 @@ const savePrefs = () => { try{ localStorage.setItem(PREFS, JSON.stringify(prefs)
 
 let app = { stopApp(){}, running: () => false };
 let phase = 'closed';        // closed · idle (counting the start taps) · playing · cal · ask (What slipped?)
-let c = null, out = null, timer = 0, raf = 0, lastTick = 0, starts = [], beats = [], sess = null, cal = null, shown = {};
+let c = null, out = null, mach = null, kitP = null, timer = 0, raf = 0, lastTick = 0, starts = [], beats = [], sess = null, cal = null, shown = {};
 
 export const tapRunning = () => phase === 'playing' || phase === 'cal';
 export const tapState = () => ({ phase, beats, clock: c, cal, prefs });   // (for tests in the browser)
@@ -51,6 +52,7 @@ function open(){
   phase = 'idle'; starts = []; shown = {};
   $('tapclock').hidden = false; document.querySelector('main.wrap').inert = true;
   $('tapclock').focus();
+  if(isMachine()) kitP = loadKit(S.kit, getUrlBuf);     // fetched now, so the beat is ready by the 4th tap
   paint(); frames();
 }
 function close(){
@@ -112,11 +114,19 @@ function begin(P, at, seed){
   unlock();
   c = TC.createClock({ period: P, at, pinned: prefs.pin, seed });
   prefs.bpm = Math.round(TC.bpmOf(P)); savePrefs();
-  sess = { at: new Date().toISOString(), key: S.key, drone: washWanted() ? S.dsrc : 'off', startBpm: +TC.bpmOf(P).toFixed(1),
+  sess = { at: new Date().toISOString(), key: S.key, drone: washWanted() ? S.dsrc : 'off', beat: isMachine() ? `${S.beat}.${S.kit}` : null, startBpm: +TC.bpmOf(P).toFixed(1),
     calMs: Math.round(prefs.cal), calTouchMs: Math.round(prefs.calTouch || 0), latencyMs: Math.round(clk.lat * 1000), pinned: prefs.pin, checks: [],
     taps: starts.map((s, i) => ({ k: s.k, beat: i - TC.START_TAPS + 1, ms: null })), slipped: null };
   starts = []; beats = [];
   out = ctx.createGain(); out.connect(bus.click);
+  mach = null;
+  if(isMachine()){                                       // Groove's machine beat follows the clock (the loops can't)
+    const g = ctx.createGain(); g.connect(bus.drums);
+    mach = { c: ctx, dest: g, open: [], kit: null, beat: S.beat };
+    (kitP || (kitP = loadKit(S.kit, getUrlBuf))).then(k => {
+      if(mach && mach.dest === g){ mach.kit = k; if(!k.count) note(`Couldn’t load the ${kitOf(S.kit).name} sounds. They come from archive.org the first time.`); }
+    });
+  }
   phase = 'playing'; document.activeElement && document.activeElement.blur && document.activeElement.blur(); $('tapclock').focus();
   washStart(1.5);
   lastTick = performance.now(); schedule(); timer = setInterval(schedule, TICK);
@@ -126,8 +136,9 @@ function schedule(){
   if(!ctx || !c) return;
   const perf = performance.now(); TC.glide(c, (perf - lastTick) / 1000); lastTick = perf;
   for(const p of TC.due(c, ctx.currentTime + LOOKAHEAD)){
-    const t = Math.max(p.t, ctx.currentTime + .005), accent = p.i % (TC.BEATS_PER_BAR * TC.TAPS_PER_BEAT) === 0, beat = p.i % TC.TAPS_PER_BEAT === 0;
-    clickAt(ctx, out, t, accent ? 1600 : 1100, beat ? LEVEL[0] * (accent ? 1 : .8) : LEVEL[1]);
+    const t = Math.max(p.t, ctx.currentTime + .005), accent = (p.i - 1) % (TC.BEATS_PER_BAR * TC.TAPS_PER_BEAT) === 0, beat = p.i % TC.TAPS_PER_BEAT === 0;
+    if(!mach || S.click !== 'off') clickAt(ctx, out, t, accent ? 1600 : 1100, beat ? LEVEL[0] * (accent ? 1 : .8) : LEVEL[1]);
+    if(mach) scheduleQuarter(mach, mach.beat, (p.i - 1) % TC.BEATS_PER_BAR, t, c.P);
     beats.push({ t, accent }); if(beats.length > 8) beats.shift();
   }
 }
@@ -141,6 +152,8 @@ function stop(quiet){
   clearInterval(timer); timer = 0;
   if(out && ctx){ const g = out; g.gain.setTargetAtTime(0, ctx.currentTime, .01); setTimeout(() => g.disconnect(), 300); }
   out = null; washStop(quiet ? .3 : 2);
+  if(mach && ctx){ const g = mach.dest; g.gain.setTargetAtTime(0, ctx.currentTime, .02); setTimeout(() => g.disconnect(), 400); }
+  mach = null;
   if(phase === 'playing' && sess){
     sess.endBpm = +TC.bpmOf(c.P).toFixed(1); sess.driftBpm = +(sess.endBpm - sess.startBpm).toFixed(1);
     sess.endDial = +c.dial.toFixed(3); sess.endedAt = new Date().toISOString(); logAdd(sess);
@@ -215,6 +228,7 @@ function paint(){
   $('tcauto').setAttribute('aria-pressed', !pinned); $('tcpin').setAttribute('aria-pressed', pinned);
   $('tcpinv').hidden = !pinned; if(pinned && document.activeElement !== $('tcpinv')) $('tcpinv').value = prefs.pin;
   put('tccalv', `On the beat: keys ${sign(prefs.cal)} · screen ${sign(prefs.calTouch || 0)} ms`);
+  put('tcbeat', isMachine() ? `${beatOf(S.beat)?.name || 'Beat'} on the ${kitOf(S.kit).name}` : S.sound === 'drums' ? 'Click (drum loops can’t follow you)' : 'Click');
   put('tcdrone', washWanted() ? `${S.dsrc === 'synth' ? 'Synth' : 'Wash'} in ${keyLabel(S.key)}` : 'No drone');
   put('tcnote', noteText || (phase === 'idle' ? 'Any key is a tap too, so a foot switch works. Esc stops.' : ''));
   put('tclogn', `${logAll().length} sessions`);

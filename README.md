@@ -13,8 +13,11 @@ A keyboard practice screen for your internal clock, off unless the address has `
   foot switch that sends keystrokes works too. Esc stops; then one key answers "What slipped?"
   (**N** nothing, **T** tapping, **P** pitch, **V** vowel; any other key skips it).
 - The dial (responsiveness, 0 to 1) is how much the music follows you: at 0 it keeps its tempo, at 1 the next beat
-  lands one of your intervals after your last tap. Every 8 taps the app turns it up when your tapping is even and
+  lands the average of your last two intervals after your last tap (two, so hands that land a few ms apart don't
+  swing the music). Every 8 taps the app turns it up when your tapping is even and
   down, faster, when it isn't. **Pin** holds it where you set it.
+- With Setup ▸ Groove ▸ Sound on **Machine**, the beat plays on that machine and follows the clock (the click
+  only if Groove's click pattern is on). Drum loops can't follow a moving tempo, so with Drums it's the click.
 - **Calibrate** plays 16 clicks after 4 to settle in on; the average distance of your taps from them becomes
   "on the beat". The screen and the keys each keep their own. Calibrate again when you change keyboard, speakers or headphones.
 - The session log stays in this browser (the last 50 sessions): **Copy log** or **Export JSON**. Each tap is logged
