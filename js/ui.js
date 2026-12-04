@@ -9,7 +9,7 @@ import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { renderRate } from './audio.js';
-import { COMPS, ROOMS, DELAYS } from './fx.js';
+import { COMPS, ROOMS, DELAYS, PANS, TWINS, PHASE_HZ } from './fx.js';
 import { grid, place } from './grid.js';
 
 export const $ = id => document.getElementById(id);
@@ -46,7 +46,7 @@ export function initControls(){
   for(const id of ['lscale', 'tlscale']) $(id).innerHTML = LSCALES.filter(x => !LMODES.includes(x[0])).map(opt).join('')
     + `<optgroup label="Modes">${LSCALES.filter(x => LMODES.includes(x[0])).map(opt).join('')}</optgroup>`;
   initSynth(); initChords();
-  for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd']])
+  for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxph', TWINS, 'fxph']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
   $('csub').innerHTML = [1, 2, 3, 4].map(n => `<button class="btn" data-sub="${n}">${n}</button>`).join('');
   $('ramps').innerHTML = RAMPS.map(([r, l]) => `<button class="btn" data-r="${r}">${l}</button>`).join('') + '<button class="btn" data-r="to">Over the session</button>';
@@ -82,8 +82,23 @@ function renderFx(){
   const b = $('gfx'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
   b.setAttribute('aria-label', 'Effects: ' + (on.length ? on.join(', ') : 'off'));
 }
+// Setup ▸ Drone ▸ Motion: pan and phase, and its button beside the Drone level.
+function renderMotion(){
+  for(const k of ['fxp', 'fxph']) document.querySelectorAll(`#${k} [data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === S[k]));
+  for(const k of ['fxpw', 'fxphm']){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
+  const pn = (PANS.find(c => c[0] === S.fxp) || [])[1], ph = (TWINS.find(c => c[0] === S.fxph) || [])[1];
+  const on = [S.fxp !== '0' && `pan a side each ${pn.toLowerCase()}`, S.fxph !== '0' && `${ph.toLowerCase()} phase`].filter(Boolean);
+  const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}Motion <span aria-hidden="true">›</span>`;
+  const b = $('gmo'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
+  b.setAttribute('aria-label', 'Drone motion: ' + (on.length ? on.join(', ') : 'off'));
+  const hz = PHASE_HZ[S.fxph];
+  const note = (S.fxp !== '0' ? 'The drone reaches a side on each line. ' : '')
+    + (hz ? `A twin ${hz} Hz below drifts in and out of step with it: a swell every ${+(1 / hz).toFixed(1)} s, the overtones faster.`
+          : 'Phase doubles the drone, a hair flat, so the two drift in and out of step.');
+  if($('dmonote').textContent !== note) $('dmonote').textContent = note;
+}
 export function render(){
-  renderFx();
+  renderFx(); renderMotion();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
   if(document.body.dataset.mode !== S.mode){ document.body.dataset.mode = S.mode; syncTabs(); }
@@ -664,7 +679,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['synth', 'chords', 'fx'];   // panels opened from another panel (Chords: below; Effects from Groove)
+const SUBS = ['synth', 'chords', 'fx', 'dmo'];   // panels opened from another panel (Chords: below; Effects from Groove)
 let subBack = null, sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { start(){}, edit(){} };
 export const setSynthHooks = h => { synthHooks = h; };
 const titleOf = tab => { const r = tabs.find(t => t.dataset.tab === tab); return r ? r.querySelector('.gk').textContent : 'Setup'; };

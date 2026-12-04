@@ -188,13 +188,24 @@ export function makeBank(c, out, spec, voicing, t, fade){
     o.frequency.value = own[0][1]; vg.gain.value = level(own[0][2]);
     for(const [tt, hz, n] of own.slice(1)){ o.frequency.setValueAtTime(hz, tt); vg.gain.setTargetAtTime(level(n), tt, .004); }
     if(ramp){ xg.gain.setValueAtTime(0, at); xg.gain.linearRampToValueAtTime(1, at + ramp); }
-    o.connect(xg).connect(vg).connect(g); o.start(at);
-    return { o, x: xg, g: vg, sched: own, t0: at, in: at + ramp };
+    // Phase (spec.twin = { hz, mix }): a second oscillator `hz` below this one, playing the same tone and following the
+    // same moves, so the pair drifts in and out of step `hz` times a second (its harmonics k·hz) and every voice swells
+    // together. The pair is scaled to one voice's loudness on average.
+    let tw = null;
+    if(s.twin){
+      const k = 1 / Math.sqrt(1 + s.twin.mix * s.twin.mix), mg = c.createGain(), tg = c.createGain(), dh = s.twin.hz;
+      tw = c.createOscillator(); tw.setPeriodicWave(waveOf(c, s.tone)); tw.frequency.value = Math.max(1, own[0][1] - dh);
+      for(const [tt, hz] of own.slice(1)) tw.frequency.setValueAtTime(Math.max(1, hz - dh), tt);
+      mg.gain.value = k; tg.gain.value = s.twin.mix * k;
+      o.connect(mg).connect(xg); tw.connect(tg).connect(xg); tw.start(at);
+    } else o.connect(xg);
+    xg.connect(vg).connect(g); o.start(at);
+    return { o, tw, x: xg, g: vg, sched: own, t0: at, in: at + ramp };
   };
   const fadeOut = (v, at, d) => {
     const a = Math.max(at, v.in), p = v.x.gain;                 // (after its own fade-in, if that's still going)
     p.setValueAtTime(1, a); p.linearRampToValueAtTime(0, a + d);
-    try{ v.o.stop(a + d + .02); }catch(e){}
+    try{ v.o.stop(a + d + .02); if(v.tw) v.tw.stop(a + d + .02); }catch(e){}
   };
   const nAt = (v, x) => v.sched[idx(v.sched, x)][2], hzAt = (v, x) => v.sched[idx(v.sched, x)][1];
   voices = voicing.map(nv => voice([[t, nv.hz, nv.n]], t, 0));
@@ -211,6 +222,7 @@ export function makeBank(c, out, spec, voicing, t, fade){
         const S = v.sched, j = S.findIndex(e => Math.abs(e[0] - at) < 1e-6);
         if(j >= 0) S[j] = [at, nv.hz, nv.n]; else { S.push([at, nv.hz, nv.n]); S.sort((a, b) => a[0] - b[0]); }
         v.o.frequency.setValueAtTime(nv.hz, at); v.g.gain.setTargetAtTime(level(nv.n), at, .004);
+        if(v.tw) v.tw.frequency.setValueAtTime(Math.max(1, nv.hz - s.twin.hz), at);
       });
     },
     // New levels for the same harmonics: each voice glides (moves already scheduled are issued again by the caller).
@@ -234,7 +246,7 @@ export function makeBank(c, out, spec, voicing, t, fade){
       const p = g.gain;
       if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else { p.cancelScheduledValues(at); p.setValueAtTime(p.value, at); }
       try{ p.setTargetAtTime(0, at + 1 / sr, Math.max(d, .02) / 3); }catch(e){}
-      for(const v of voices) try{ v.o.stop(at + 2 * d + .05); }catch(e){}   // by then the glide is at −52 dB
+      for(const v of voices) try{ v.o.stop(at + 2 * d + .05); if(v.tw) v.tw.stop(at + 2 * d + .05); }catch(e){}   // by then the glide is at −52 dB
       voices = [];
       setTimeout(() => { try{ g.disconnect(); }catch(e){} }, (at - (c.currentTime || 0) + 2 * d + .5) * 1000);
     },
