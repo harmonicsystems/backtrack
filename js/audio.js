@@ -1,7 +1,7 @@
 // The audio engine: one AudioContext, its buses, file loading, the drone player, clicks and reference tones.
 import { S, FREQ, washWanted, tuning, synthSpec, synthVoicing, droneAt, progMinor } from './state.js';
 import { makeBank } from './synth.js';
-import { makeFx, fxSpec, twinSpec } from './fx.js';
+import { makeFx, fxSpec } from './fx.js';
 
 export let ctx = null;
 let fx = null;   // the backing's effects (fx.js), built with each context
@@ -128,6 +128,7 @@ export function fxTempo(quarter, at){ if(fx) fx.tempo(quarter, at); }
 // The drone's pan, in time with the groove's bars (groove.js), and back to the middle when it stops.
 export function fxPanBar(b, at, barSec, beats){ if(fx) fx.panBar(b, at, barSec, beats); }
 export function fxPanStop(){ if(fx) fx.panStop(); }
+export function fxRun(on){ if(fx) fx.run(on); }   // the tape's hiss plays while the groove does
 export const fxReduction = () => fx ? fx.reduction() : 0;
 
 // Drop whatever is scheduled on p and glide to v. The glide starts one sample after the cancel point: a curve cut
@@ -207,7 +208,7 @@ function voice(c, buf, t, fade){
   return end;
 }
 function chainStart(buf, key, rate, t, fade){
-  const c = { key, rate, g: ctx.createGain(), voices: new Set(), timer: 0, done: false, twin: twinSpec(S) };
+  const c = { key, rate, g: ctx.createGain(), voices: new Set(), timer: 0, done: false, twin: null };   // (Phase, hidden 2026-12-04: twinSpec gave the twin)
   c.g.connect(bus.wash); chains.push(c);
   const loop = (tt, f) => { const next = voice(c, buf, tt, f);
     c.timer = setTimeout(() => { if(!c.done) loop(next, XF); }, (next - ctx.currentTime - 1.5) * 1000); };
@@ -239,7 +240,7 @@ function synthStart(fade){
   if(!ctx) return;
   const d = hooks.drone() || firstStep(), now = ctx.currentTime;
   if(bank) bank.stop(now, fade);
-  bank = makeBank(ctx, bus.wash, { ...synthSpec(), twin: twinSpec(S) }, voicingNow(), now + .05, fade); bank.d = d;
+  bank = makeBank(ctx, bus.wash, { ...synthSpec(), twin: null }, voicingNow(), now + .05, fade); bank.d = d;
 }
 // The voicing for the bar under way (hooks.voicing: a groove's progression or walk), else home.
 const voicingNow = () => hooks.voicing() || synthVoicing(-1, S, null, washRate());

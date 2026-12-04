@@ -6,8 +6,9 @@
 //   drums ─┬─ bypass ──────────────┬─ post ─┬──────────────────────────────── out
 //          └─ comp ─ makeup ───────┘        ├─ dsend ─ hp ─ lp ─ ping-pong delay ─ dwet ─┬─ out
 //                                           │                                           └─ (into the reverb, as the drums are)
-//          drone ─ pan (an LFO in time with the bars) ──────────────────── out
+//          drone ─ [tape] ─ pan (an LFO in time with the bars) ─────────── out
 //                                           └─ rsend (drums 1, drone .6) ─ convolver ─ rwet ─ out
+//          out ─ [tape on the whole track] ─ the session's fade
 //
 // The click never goes through here: it stays dry, so the time stays clear.
 
@@ -15,14 +16,17 @@
 export const COMPS = [['0', 'Off'], ['1', 'Light'], ['2', 'Punchy']];
 export const ROOMS = [['0', 'Off'], ['room', 'Room'], ['hall', 'Hall']];
 export const DELAYS = [['0', 'Off'], ['8', '8th'], ['8d', 'Dotted 8th'], ['4', 'Quarter']];
-// The drone's motion (Setup ▸ Drone ▸ Motion): pan side to side in time, and a detuned twin of the drone ("phase").
-// Pan: one side per two bars, per bar or per felt beat. Phase: the twin sits this many Hz below every voice, so each
-// voice and its twin drift in and out of step that many times a second (the synth); the Wash's twin plays its recording
-// that much slower at its root (audio.js).
+// The drone's motion (Setup ▸ Drone ▸ Motion): pan side to side in time. One side per two bars, per bar or per felt beat.
 export const PANS = [['0', 'Off'], ['2', '2 bars'], ['1', 'Bar'], ['b', 'Beat']];
-export const TWINS = [['0', 'Off'], ['s', 'Slow'], ['m', 'Medium'], ['f', 'Fast']];
+// Phase (a detuned twin of the drone) was taken out of Setup on 2026-12-04 (David: "remove or hide the phase feature";
+// tape took its place). The twin's engine is still in synth.js (spec.twin) and audio.js (the Wash's twin) and nothing
+// turns it on; sound.html's phase picture still uses these speeds.
 export const PHASE_HZ = { s:.15, m:.4, f:1 };
-export const FXDEFAULTS = { fxc:'0', fxr:'0', fxrl:'30', fxd:'0', fxdl:'30', fxp:'0', fxpw:'60', fxph:'0', fxphm:'70' };
+// Tape (Setup ▸ Tape, opened from Effects and from Motion): on the drone or on the whole track (drums, drone and their
+// effects; the click stays dry), with five amounts 0–100: hiss, wow, flutter, saturation, age.
+export const TAPES = [['0', 'Off'], ['d', 'Drone'], ['t', 'Whole track']];
+export const TAPE_KNOBS = [['fxth', 'Hiss'], ['fxtw', 'Wow'], ['fxtf', 'Flutter'], ['fxts', 'Saturation'], ['fxta', 'Age']];
+export const FXDEFAULTS = { fxc:'0', fxr:'0', fxrl:'30', fxd:'0', fxdl:'30', fxp:'0', fxpw:'60', fxt:'0', fxth:'30', fxtw:'30', fxtf:'30', fxts:'40', fxta:'30' };
 const QUARTERS = { '8':.5, '8d':.75, '4':1 };
 
 // Compression. The compressor sits after the Drums slider, so the drums go in at full level (÷ the slider) and come out
@@ -45,14 +49,10 @@ export function fxSpec(g){
   if(!g || g.mode !== 'groove') return null;
   const lvl = v => Math.max(0, Math.min(100, +v || 0)) / 100;
   return { comp: COMP[g.fxc] ? g.fxc : '0', room: ROOM[g.fxr] ? g.fxr : '0', rl: lvl(g.fxrl), delay: QUARTERS[g.fxd] ? g.fxd : '0', dl: lvl(g.fxdl), dvol: +g.dvol,
-           pan: PANS.some(p => p[0] === g.fxp) ? g.fxp : '0', pw: lvl(g.fxpw) };
+           pan: PANS.some(p => p[0] === g.fxp) ? g.fxp : '0', pw: lvl(g.fxpw),
+           tape: TAPES.some(t => t[0] === g.fxt) ? g.fxt : '0', hiss: lvl(g.fxth), wow: lvl(g.fxtw), flut: lvl(g.fxtf), sat: lvl(g.fxts), age: lvl(g.fxta) };
 }
-// The drone's twin (Groove only, like the effects): { hz, mix } or null. mix is the twin's level against the drone's.
-export function twinSpec(g){
-  if(!g || g.mode !== 'groove' || !PHASE_HZ[g.fxph]) return null;
-  return { hz: PHASE_HZ[g.fxph], mix: Math.max(0, Math.min(100, +g.fxphm || 0)) / 100 };
-}
-export const fxOn = spec => !!spec && (spec.comp !== '0' || spec.room !== '0' || spec.delay !== '0');
+export const fxOn = spec => !!spec && (spec.comp !== '0' || spec.room !== '0' || spec.delay !== '0' || spec.tape !== '0');
 
 // The impulse response: two channels of seeded noise (the same room every time, live or in a file), falling 60 dB over
 // rt seconds after a short gap, with a lowpass that closes as the tail goes on (real rooms lose the highs first).
@@ -76,16 +76,122 @@ export function roomBuffer(c, name){
   return buf;
 }
 
-export function makeFx(c, out){
+// ---- Tape (2026-12-04, David: "a 'tape noise' effect with different granular settings … add texture to the drones that
+//      could make BackTrack feel more analog"). One machine, built on any context:
+//
+//   in ─┬─ dry ───────────────────────────────────────────────────────────────────────────── out
+//       └─ wet ─ drive ─ shaper (tanh, a little lopsided) ─ trim ─ dc ─ wow/flutter delay ─ age lowpass ─ dropouts ─┘
+//   hiss (looped seeded noise, highpassed) ─ hissG ─ hissOut (the owner decides where: past the pan and the reverb)
+//
+// Saturation: the drive is 0.25 (−12 dB) at 0 and 4 (+12 dB) at 100, with 1 / drive after it, so quiet sounds pass at
+// their own level and only peaks are rounded (measured on a 0.5 sine: at 40 the 2nd harmonic −33 dB, at 100 the 3rd −16 dB); the curve's small offset adds even harmonics, a dc filter takes the
+// offset back out. Wow and flutter: a short delay (4 ms) whose time a few slow sines move, which bends the pitch by
+// the speed of the change: wow up to 0.5 % (8.7¢) at 100 from 0.5, 0.83 and 1.37 Hz; flutter up to 0.25 % from 6.3, 9.7
+// and 13.1 Hz (incommensurate, so the wobble never repeats audibly). Age: the highs go (a lowpass from 16 kHz at 0 to
+// 4 kHz at 100) and the level dips now and then (dropouts, up to −8 dB, deeper with age²). Hiss: −64 dB at 1 to −34 dB
+// at 100 (0 is none). The wet path runs 4 ms behind the dry one (the delay's middle), so a tape on the whole track puts
+// the backing 4 ms after the click (inaudible, like the compressor's 6 ms).
+const BASE = .004, WOW = [[.5, 1], [.83, .5], [1.37, .25]], FLUT = [[6.3, 1], [9.7, .5], [13.1, .3]];
+const devSum = list => 2 * Math.PI * list.reduce((a, [f, w]) => a + f * w, 0);   // peak pitch deviation per second of depth
+const R = 8;                                                                      // the shaper's curve spans ±R
+function seeded(seed){
+  let s = seed >>> 0;
+  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+let shaperCurve = null;
+function tapeCurve(){
+  if(shaperCurve) return shaperCurve;
+  const n = 4096, k = new Float32Array(n), b = .12, z = Math.tanh(b);
+  for(let i = 0; i < n; i++){ const x = (i / (n - 1)) * 2 - 1; k[i] = Math.tanh(R * x + b) - z; }
+  return shaperCurve = k;
+}
+// Hiss: two decorrelated channels of seeded white noise, RMS 1, 2^17 samples (2.7 s at 48 kHz; white noise doesn't
+// reveal a loop that long).
+export function hissBuffer(c, seed = 1){
+  const n = 1 << 17, buf = c.createBuffer(2, n, c.sampleRate);
+  for(let ch = 0; ch < 2; ch++){
+    const rnd = seeded(0x5bd1e995 ^ (seed * 0x27d4eb2f) ^ (ch * 0x85ebca6b)), d = buf.getChannelData(ch);
+    for(let i = 0; i < n; i++) d[i] = (rnd() * 2 - 1) * Math.sqrt(3);
+  }
+  return buf;
+}
+// Dropouts: a slow envelope (at 3 kHz, looped every 29 s) of short dips, 0 = none, 1 = the deepest; one every ~2.5 s,
+// 25–140 ms long, of random depth. Fed to a gain's AudioParam (× −depth), so 0 depth leaves the level alone.
+function dropBuffer(c, seed = 1){
+  let sr = 3000, buf;
+  try{ buf = c.createBuffer(1, Math.round(29 * sr), sr); }catch(e){ sr = c.sampleRate; buf = c.createBuffer(1, Math.round(29 * sr), sr); }
+  const d = buf.getChannelData(0), rnd = seeded(0x9e3779b9 ^ (seed * 0x6d2b79f5));
+  for(let t = rnd() * 2; t < 28.6; t += .6 + rnd() * 3.8){
+    const len = .025 + rnd() * rnd() * .115, depth = .3 + rnd() * .7, a = Math.round(t * sr), m = Math.max(2, Math.round(len * sr));
+    for(let i = 0; i < m && a + i < d.length; i++) d[a + i] = Math.max(d[a + i], depth * .5 * (1 - Math.cos(2 * Math.PI * i / m)));
+  }
+  return buf;
+}
+export function makeTape(c, seed = 1){
   const G = v => { const g = c.createGain(); g.gain.value = v; return g; };
-  const drums = G(1), drone = G(1), bypass = G(1), cin = G(1), comp = c.createDynamicsCompressor(), makeup = G(0), post = G(1);
+  const input = G(1), output = G(1), dry = G(1), wet = G(0), drive = G(1), trim = G(1), shaper = c.createWaveShaper();
+  const dc = c.createBiquadFilter(), delay = c.createDelay(.05), age = c.createBiquadFilter(), drop = G(1), dropDepth = G(0);
+  shaper.curve = tapeCurve(); shaper.oversample = '4x';
+  dc.type = 'highpass'; dc.frequency.value = 12; dc.Q.value = .5;
+  delay.delayTime.value = BASE;
+  age.type = 'lowpass'; age.frequency.value = 16000; age.Q.value = .6;
+  input.connect(dry).connect(output);
+  input.connect(wet).connect(drive).connect(shaper).connect(trim).connect(dc).connect(delay).connect(age).connect(drop).connect(output);
+  // wow and flutter: each a group of oscillators summed into one depth gain on the delay's time
+  const t0 = c.currentTime + .02, rnd = seeded(0x1b873593 ^ seed), oscs = [];
+  const mod = list => { const depth = G(0); for(const [f, w] of list){ const o = c.createOscillator(), g = G(w); o.frequency.value = f; o.connect(g).connect(depth); o.start(t0 + rnd() / f); oscs.push(o); } depth.connect(delay.delayTime); return depth; };
+  const wowD = mod(WOW), flutD = mod(FLUT);
+  const ds = c.createBufferSource(); ds.buffer = dropBuffer(c, seed); ds.loop = true; ds.connect(dropDepth).connect(drop.gain); ds.start(t0, rnd() * 20);
+  const hs = c.createBufferSource(), hp = c.createBiquadFilter(), hlp = c.createBiquadFilter(), hissG = G(0), run = G(0), hissOut = G(1);
+  hs.buffer = hissBuffer(c, seed); hs.loop = true; hp.type = 'highpass'; hp.frequency.value = 400; hlp.type = 'lowpass'; hlp.frequency.value = 13000;
+  hs.connect(hp).connect(hlp).connect(hissG).connect(run).connect(hissOut); hs.start(t0, rnd() * 2);
+  const now = () => c.currentTime;
+  const glide = (p, v, tau = .08) => { const t = now(); if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); } try{ p.setTargetAtTime(v, t + 1 / c.sampleRate, tau); }catch(e){} };
+  const setNow = (p, v) => { p.cancelScheduledValues(0); p.value = v; };
+  return {
+    input, output, hissOut,
+    // t: { hiss, wow, flut, sat, age } 0–1, or null (off: the dry path alone)
+    set(t, instant = false){
+      const set = instant ? setNow : glide, on = !!t;
+      set(dry.gain, on ? 0 : 1); set(wet.gain, on ? 1 : 0);
+      if(!on){ set(hissG.gain, 0); return; }
+      const g = Math.pow(10, (t.sat * 24 - 12) / 20);
+      set(drive.gain, g / R); set(trim.gain, (1 + .3 * t.sat * t.sat) / g);   // (+2.3 dB at 100: the rounded peaks measured 2.4 dB quieter on a −13 dBFS tone)
+      set(wowD.gain, .005 * t.wow / devSum(WOW)); set(flutD.gain, .0025 * t.flut / devSum(FLUT));
+      set(age.frequency, 16000 * Math.pow(4000 / 16000, t.age), .15);
+      set(dropDepth.gain, -.6 * t.age * t.age);
+      set(hissG.gain, t.hiss > 0 ? Math.pow(10, (-64 + 30 * t.hiss) / 20) : 0);
+    },
+    // the hiss only while something plays (a machine left running hisses; this one stops with the groove)
+    run(on, instant = false){ (instant ? setNow : (p, v) => glide(p, v, on ? .15 : .25))(run.gain, on ? 1 : 0); },
+    stop(){ for(const o of oscs) try{ o.stop(); }catch(e){} try{ ds.stop(); hs.stop(); }catch(e){} },
+  };
+}
+
+export function makeFx(c, dest){
+  const G = v => { const g = c.createGain(); g.gain.value = v; return g; };
+  // everything below meets in `out`, which reaches the session's fade straight (passT) or through the whole track's
+  // tape; the drone meets `dpost` straight (passD) or through its own tape. A tape is built the first time it's chosen.
+  const out = G(1), passT = G(1), dronePre = G(1), passD = G(1), dpost = G(1);
+  out.connect(passT).connect(dest); dronePre.connect(passD).connect(dpost);
+  const tapes = { t: null, d: null };
+  function tapeOf(k){
+    if(tapes[k]) return tapes[k];
+    const T = tapes[k] = makeTape(c, k === 't' ? 1 : 2);
+    T.set(null, true); T.run(running, true);
+    if(k === 't'){ out.connect(T.input); T.output.connect(dest); T.hissOut.connect(dest); passT.gain.value = 0; }
+    else { dronePre.connect(T.input); T.output.connect(dpost); T.hissOut.connect(out); passD.gain.value = 0; }
+    return T;
+  }
+  let running = false;
+  const drums = G(1), drone = dronePre, bypass = G(1), cin = G(1), comp = c.createDynamicsCompressor(), makeup = G(0), post = G(1);
   drums.connect(bypass).connect(post); drums.connect(cin).connect(comp).connect(makeup).connect(post); post.connect(out);
   // the drone's pan: a StereoPannerNode moved by a slow oscillator (the LFO) that the groove keeps in time, bar by bar
   // (panBar). Its input is made stereo (a mono synth is copied to both sides), so a side is the whole drone on that side:
   // L + R stays the same wherever it is, and a phone speaker or a car that sums to mono hears it at one level.
   const pan = c.createStereoPanner ? c.createStereoPanner() : null;
-  if(pan){ pan.channelCount = 2; pan.channelCountMode = 'explicit'; pan.channelInterpretation = 'speakers'; drone.connect(pan).connect(out); }
-  else drone.connect(out);
+  if(pan){ pan.channelCount = 2; pan.channelCountMode = 'explicit'; pan.channelInterpretation = 'speakers'; dpost.connect(pan).connect(out); }
+  else dpost.connect(out);
   // the echo: a ping-pong pair (left, then right, then left …), filtered on the way in so the repeats sit behind the kit
   const dsend = G(0), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), dl = c.createDelay(4), dr = c.createDelay(4);
   const fbA = G(FEEDBACK), fbB = G(FEEDBACK), fbLp = c.createBiquadFilter(), merge = c.createChannelMerger(2), dwet = G(1);
@@ -94,7 +200,7 @@ export function makeFx(c, out){
   dl.connect(fbA).connect(dr); dr.connect(fbB).connect(fbLp).connect(dl);
   dl.connect(merge, 0, 0); dr.connect(merge, 0, 1); merge.connect(dwet).connect(out);
   // the reverb: built only once a room is chosen (a convolver costs the phone's CPU even when it hears silence)
-  const rsend = G(1), rdrone = G(0), rdrums = G(0); post.connect(rdrums).connect(rsend); dwet.connect(rdrums); drone.connect(rdrone).connect(rsend);
+  const rsend = G(1), rdrone = G(0), rdrums = G(0); post.connect(rdrums).connect(rsend); dwet.connect(rdrums); dpost.connect(rdrone).connect(rsend);
   let conv = null, rwet = null, roomNow = '0', quarter = .5, spec = null;
   // pan LFOs: { o, d (its depth), mode, t0 }; the last one is the live one (an old one fades out after a change)
   let lfos = [];
@@ -149,7 +255,12 @@ export function makeFx(c, out){
         if(pm !== L.mode) lfoEnd(L, now());
         else if(Math.abs(L.w - s.pw) > 1e-6){ L.w = s.pw; glide(L.d.gain, s.pw, .1); }
       }
+      // tape: on the drone or on the whole track (one at a time); the other one, if it was built, goes dry
+      const tk = s ? s.tape : '0';
+      for(const k of ['t', 'd']){ if(k === tk) tapeOf(k).set(s, instant); else if(tapes[k]) tapes[k].set(null, instant); }
     },
+    // The groove started or stopped: the tape's hiss comes and goes with it.
+    run(on, instant){ running = !!on; for(const k in tapes) if(tapes[k]) tapes[k].run(running, instant); },
     // Bar b of the groove starts at `at` and lasts barSec, with `beats` felt beats (groove.js, each bar as it's issued,
     // and the count-in as bar −1). The pan reaches a side on the bar's line: h half-swings a bar (½ for two bars a side,
     // 1 for a bar, one per felt beat), so the LFO's rate is h / (2 · barSec) and changes only on bar lines, where its
