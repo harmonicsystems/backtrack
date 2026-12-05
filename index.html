@@ -238,8 +238,10 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .linkbtn.tapelink{display:block; justify-self:start; text-align:left; font-size:var(--fs-sm); margin:-14px 0 -6px}
 .tapelink .dot,.tapebtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .taperows .slider > span{width:84px}
-.tapestrip{display:block; width:176px; height:22px}
-.tapestrip[hidden]{display:none}
+/* the tape's grain on the circle's disc (tapegrain.js): it swells with the pulse */
+.pulse{position:relative; overflow:hidden}
+.grain{position:absolute; inset:0; width:100%; height:100%; border-radius:50%; image-rendering:pixelated}
+.grain[hidden]{display:none}
 /* Setup ▸ Chords: your own progression. The steps in order (four to a line, room for twelve so the sheet keeps one
    height), then the chords to pick from: the key's own six, then the other six roots. */
 .csteps{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); grid-auto-rows:42px; gap:6px; min-height:138px; align-content:start}
@@ -673,7 +675,7 @@ body.lab #bhint{margin-left:auto}
   </div>
   <button class="stage" id="go" data-running="false" aria-label="Start">
     <span class="ring"></span>
-    <span class="pulse"></span>
+    <span class="pulse"><canvas class="grain" id="tapegrain" aria-hidden="true" hidden></canvas></span>
     <span class="face">
       <span>
         <span class="word" id="word">Tap to start</span>
@@ -690,7 +692,6 @@ body.lab #bhint{margin-left:auto}
       <path class="base" id="bwbase" d=""/><path class="lit" id="bwlit" d=""/><circle class="dot" id="bwdot" cx="0" cy="0"/>
     </svg>
     <div class="tline" id="tline" aria-hidden="true" data-idle="true"><canvas id="tlinec"></canvas><span class="tidle">Sing or play, and your line appears here</span></div>
-    <canvas class="tapestrip" id="tapestrip" role="img" hidden></canvas>
     <button class="guidebtn meta" id="guidebtn" aria-label="Open Setup"><span class="title" id="ptitle" style="display:inline-block">96 bpm</span> · <span id="partist" style="display:inline-block">Wash in C</span></button>
     <div class="hint" id="hint" aria-hidden="true">Tap the circle to stop</div>
     <div class="quick" id="quick" role="group" aria-label="Key and tempo">
