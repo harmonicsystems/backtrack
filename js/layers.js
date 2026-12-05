@@ -52,7 +52,7 @@ const fire = (src, ev) => src.dispatchEvent(new Event(ev, { bubbles:true }));
 function makeDial(id, label, color){
   const src = $(id), min = +src.min, max = +src.max, step = +src.step || 1;
   const box = el('div', 'ldial');
-  const k = el('div', 'lknob'); k.tabIndex = 0; k.setAttribute('role', 'slider'); k.setAttribute('aria-label', src.getAttribute('aria-label') || label);
+  const k = el('div', 'lknob'); k.tabIndex = 0; k.dataset.for = id; k.setAttribute('role', 'slider'); k.setAttribute('aria-label', src.getAttribute('aria-label') || label);
   k.setAttribute('aria-valuemin', min); k.setAttribute('aria-valuemax', max);
   k.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path class="lt" fill="none"/><path class="lv" fill="none"/><line class="lp" x1="24" y1="24"/></svg>';
   const [pt, pv, pl] = k.querySelectorAll('path, line'); pv.style.stroke = color;
@@ -132,7 +132,7 @@ export function initLayers(){
     head.append(btn);
     if(L.level){
       const src = $(L.level), wrap = el('span', 'track'), r = el('input'), out = el('output', 'lout');
-      Object.assign(r, { type:'range', min:src.min, max:src.max, step:src.step }); r.setAttribute('aria-label', L.name + ' level');
+      Object.assign(r, { type:'range', min:src.min, max:src.max, step:src.step }); r.setAttribute('aria-label', L.name + ' level'); r.dataset.for = L.level;
       wrap.append(r); head.append(wrap, out);
       r.addEventListener('input', () => { src.value = r.value; fire(src, 'input'); out.textContent = Math.round(+r.value * 100); fill(r); });
       syncs.push(() => { if(document.activeElement !== r && r.value !== src.value) r.value = src.value; out.textContent = Math.round(+r.value * 100); fill(r); });
