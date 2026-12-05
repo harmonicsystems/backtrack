@@ -2,6 +2,7 @@
 import { S, FREQ, washWanted, tuning, synthSpec, synthVoicing, droneAt, progMinor } from './state.js';
 import { makeBank } from './synth.js';
 import { makeFx, fxSpec } from './fx.js';
+import { makeOutEq } from './outeq.js';
 
 export let ctx = null;
 let fx = null;   // the backing's effects (fx.js), built with each context
@@ -47,7 +48,7 @@ export function unlock(){
 export function ensureCtx(){
   if(!ctx){
     ctx = new (window.AudioContext || window.webkitAudioContext)(); born = performance.now(); builds++;
-    bus.master = ctx.createGain(); bus.master.connect(ctx.destination);
+    bus.master = ctx.createGain(); oeq = makeOutEq(ctx, bus.master);   // the output EQ (outeq.js) between master and the speakers
     bus.session = ctx.createGain(); bus.session.connect(bus.master);
     for(const b of ['drums','click','noise']){ bus[b] = ctx.createGain(); bus[b].connect(bus.session); }
     bus.wash = ctx.createGain(); bus.swellLP = ctx.createBiquadFilter(); bus.swellAmp = ctx.createGain();
@@ -104,7 +105,7 @@ export function closeCtx(why){
   if(!ctx || hooks.running() || hooks.busy()) return false;
   const old = ctx;
   clearTimeout(idleTimer); idleTimer = 0; washGen++; for(const c of chains){ c.done = true; clearTimeout(c.timer); } chains = []; bank = null;
-  clickBus = null; machBus = null; dying.clear(); fx = null;
+  clickBus = null; machBus = null; dying.clear(); fx = null; oeq = null;
   old.onstatechange = null; ctx = null;
   if(old.sampleRate >= 44100) lastRate = old.sampleRate;             // (a call-quality 16/24 kHz engine mustn't set what renders decode at)
   for(const k in bus) bus[k] = null;
@@ -131,6 +132,10 @@ export function fxTempo(quarter, at){ if(fx) fx.tempo(quarter, at); }
 export function fxPanBar(b, at, barSec, beats){ if(fx) fx.panBar(b, at, barSec, beats); }
 export function fxPanStop(){ if(fx) fx.panStop(); }
 export function fxRun(on){ if(fx) fx.run(on); }   // the tape's hiss plays while the groove does
+// The output EQ: a band or the speaker changed (ui.js); the analyser behind its spectrum (null with no context).
+let oeq = null;
+export function outEqApply(){ if(oeq) oeq.apply(); }
+export const outAnalyser = () => oeq && oeq.analyser;
 export const fxReduction = () => fx ? fx.reduction() : 0;
 
 // Drop whatever is scheduled on p and glide to v. The glide starts one sample after the cancel point: a curve cut

@@ -32,8 +32,8 @@ const LAYERS = [
     sum: () => pressed('fxt'),
     body: [['chips', 'fxt', 'Tape on'], ['dials', [['fxth', 'Hiss'], ['fxtw', 'Wow'], ['fxtf', 'Flutter'], ['fxts', 'Saturation'], ['fxta', 'Age']]]] },
   { id:'out', name:'Output', color:'var(--text)',
-    sum: () => 'EQ and spectrum: next',
-    body: [['note', 'An output EQ with a live picture of the frequencies is being built in its own thread; it will live here.']] },
+    sum: () => { const w = pressed('oeqout'); return !w || w === 'Off' ? 'EQ off' : 'EQ for ' + w.toLowerCase(); },
+    body: [['chips', 'oeqout', 'Listening on (each keeps its own curve)'], ['more', [['Output EQ and spectrum', 'oeq']]]] },
 ];
 
 const opt = id => { const s = $(id); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].textContent.trim() : ''; };
