@@ -1,7 +1,7 @@
 // The usage log: what this device does with BackTrack, kept only here, in this browser (IndexedDB 'backtrack-usage'),
 // so David can read back how he really uses it (2026-12-04, David: "track my usage of the app with local logs on each
 // device/browser … find insights into how I use it"). Nothing is sent anywhere: Setup ▸ Save ▸ Usage log shows a
-// summary, copies it or the log, and exports the whole log as a JSON file.
+// summary, copies it, what's new since the last copy, or the last 7 days, and exports the whole log as a JSON file.
 // Each browser keeps its own log, and so does each iOS home-screen shortcut (each has its own storage): `device`
 // names where a log came from.
 // Events are small objects { t: ms since 1970, e: type, … }:
@@ -21,7 +21,7 @@ import { S } from './state.js';
 import { $, toast } from './ui.js';
 import { initReach, tapMark, takeTaps, touchStats, touchLines, layoutNow } from './reach.js';
 
-const DB = 'backtrack-usage', KEEP_DAYS = 400, DEV = 'backtrack-usage-device';
+const DB = 'backtrack-usage', KEEP_DAYS = 400, DEV = 'backtrack-usage-device', COPIED = 'backtrack-usage-copied';
 let dbp = null, snap = () => ({}), viewToks = () => [], cache = null, errors = 0, version = '';
 function db(){
   return dbp ||= new Promise((res, rej) => {
@@ -160,6 +160,29 @@ async function refresh(){
   $('usum').textContent = summarize(cache).text;
   if(showMap) drawMap();
   $('ucount').textContent = `${cache.length} events kept since ${cache.length ? new Date(cache[0].t).toLocaleDateString() : 'today'}.`;
+  showNew();
+}
+// Copy new: only the events since the last Copy new, so each paste into a chat is just what happened since
+// (2026-12-05, David pasted Export all, the whole log, every time). The mark is the time of the last Copy new,
+// kept in this browser (localStorage), so each home-screen shortcut has its own, as it has its own log. It moves only
+// when the clipboard took the text; Export all and the other copies leave it alone.
+const when = t => new Date(t).toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+const copiedAt = () => +localStorage.getItem(COPIED) || 0;
+const fresh = () => { const m = copiedAt(); return (cache || []).filter(x => x.t > m); };
+function showNew(){
+  const n = fresh().length, b = $('ucopynew');
+  b.textContent = n ? 'Copy new' : 'Nothing new';
+  b.disabled = !n;
+  const m = copiedAt();
+  $('unew').textContent = m ? `${n} new since ${when(m)}.` : '';
+}
+async function copyNew(){
+  const ev = fresh(), m = copiedAt();
+  if(!ev.length) return;
+  const ok = await copy(logJson(ev, m ? { since: new Date(m).toISOString() } : {}),
+    `Copied ${ev.length} new events${m ? ` since ${when(m)}` : ''}`);
+  // the mark is now: the touches of this very tap were copied or come after it; the count shows again on the next opening
+  if(ok){ try{ localStorage.setItem(COPIED, String(Date.now())); }catch(e){} const b = $('ucopynew'); b.textContent = 'Copied'; b.disabled = true; $('unew').textContent = 'Copy new starts again from here.'; }
 }
 // The thumb map: every finger touch of the last 30 days as a faint dot, upright on the left, sideways (turned or held
 // sideways, in the page's frame) on the right; a touch that missed, or fell outside the control it reached, is a ring
@@ -197,11 +220,11 @@ function setMap(on){
   if(on) drawMap();
 }
 
-const logJson = events => JSON.stringify({ app: 'BackTrack usage log', version: 1, appVersion: version, device: deviceName(), deviceId: device().id,
-  userAgent: navigator.userAgent, exported: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, events }, null, 0);
+const logJson = (events, extra = {}) => JSON.stringify({ app: 'BackTrack usage log', version: 1, appVersion: version, device: deviceName(), deviceId: device().id,
+  userAgent: navigator.userAgent, exported: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...extra, events }, null, 0);
 async function copy(text, said){
-  try{ await navigator.clipboard.writeText(text); toast(said); }
-  catch(e){ toast('Copying was refused here: use Export'); }
+  try{ await navigator.clipboard.writeText(text); toast(said); return true; }
+  catch(e){ toast('Copying was refused here: use Export'); return false; }
 }
 function exportAll(){
   const ev = cache || [], name = `backtrack-usage-${deviceName().replace(/[^\w]+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json`;
@@ -242,6 +265,7 @@ export function initUsage(h){
   dev.addEventListener('change', () => { setDeviceName(dev.value); refresh(); });
   dev.addEventListener('keydown', e => { if(e.key === 'Enter') dev.blur(); });
   document.querySelectorAll('[data-opens="usage"]').forEach(b => b.addEventListener('click', refresh));
+  $('ucopynew').addEventListener('click', copyNew);
   $('ucopysum').addEventListener('click', () => { const s = summarize(cache || []); copy(s.text + '\n\n' + JSON.stringify(s.stats), 'Copied the summary'); });
   $('ucopylog').addEventListener('click', () => { const ev = (cache || []).filter(x => x.t >= Date.now() - 7 * 864e5); copy(logJson(ev), `Copied ${ev.length} events from the last 7 days`); });
   $('uexport').addEventListener('click', exportAll);
