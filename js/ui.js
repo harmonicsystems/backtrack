@@ -8,7 +8,8 @@ import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, harmonicInfo } from
 import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
-import { renderRate } from './audio.js';
+import { renderRate, outEqApply, outAnalyser } from './audio.js';
+import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
 import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
 import { tapeGrain } from './tapegrain.js';
 import { grid, place } from './grid.js';
@@ -46,7 +47,7 @@ export function initControls(){
   const opt = ([c, l]) => `<option value="${c}">${l}</option>`;
   for(const id of ['lscale', 'tlscale']) $(id).innerHTML = LSCALES.filter(x => !LMODES.includes(x[0])).map(opt).join('')
     + `<optgroup label="Modes">${LSCALES.filter(x => LMODES.includes(x[0])).map(opt).join('')}</optgroup>`;
-  initSynth(); initChords();
+  initSynth(); initChords(); initOutEq();
   for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxt', TAPES, 'fxt']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
   $('csub').innerHTML = [1, 2, 3, 4].map(n => `<button class="btn" data-sub="${n}">${n}</button>`).join('');
@@ -698,11 +699,12 @@ function selectTab(name){
   $('sheetback').lastChild.textContent = SUBS.includes(name) && back && back !== 'list' ? titleOf(back) : 'Setup';   // ‹ Drone / ‹ Sound / ‹ Effects
   $('sheettitle').textContent = row ? row.dataset.title || row.querySelector('.gk').textContent : 'Setup';
   if(name === 'neq') kickSpectrum();
+  if(name === 'oeq'){ renderOutEq(); kickOut(); }
 }
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['synth', 'chords', 'fx', 'dmo', 'tape', 'usage'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save)
+const SUBS = ['synth', 'chords', 'fx', 'dmo', 'tape', 'oeq', 'usage'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save)
 // the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
 let subBack = [], sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
@@ -926,6 +928,118 @@ function drawSpectrum(){
   }
   specRaf = requestAnimationFrame(drawSpectrum);
 }
+// ---- Setup ▸ Output EQ (outeq.js): a curve per speaker on everything the app plays. The picture: what leaves the app,
+//      live from the analyser after the EQ (dBFS, 0 at the top, −96 at the bottom), with the EQ's own curve over it on
+//      ±15 dB. A spectrum analyser of the output, not an audiogram (that's a hearing test). ≤ 30 fps, only while the
+//      panel shows. The panel works the graph directly: the EQ is the phone's, not part of S or a link. ----
+const OEQ_NOTE = { off:'Off: untouched. Each speaker keeps its own curve.', spk:'The phone’s speaker', hp:'AirPods and headphones', car:'CarPlay or Bluetooth' };
+const OX = f => Math.log(f / 20) / Math.log(1000), OY = db => .5 - db / 30;   // fractions of the picture: log 20 Hz–20 kHz, ±15 dB
+const OSHOW = [32, 250, 1000, 4000, 16000];   // where each band's dot sits: the shelves out where they reach their full gain
+function initOutEq(){
+  $('oeqout').innerHTML = OUTS.map(([k, l]) => `<button class="btn" data-out="${k}">${l}</button>`).join('');
+  $('oeqout').addEventListener('click', e => { const b = e.target.closest('[data-out]'); if(!b) return; setOut(b.dataset.out); outEqApply(); renderOutEq(); });
+  // the bands are handles on the picture: drag one up or down (turned: up is the screen's right), or focus it and use the keys
+  const box = $('oeqbox');
+  $('oeqh').innerHTML = OBANDS.map((_, i) => `<button class="oeqh" role="slider" tabindex="0" aria-valuemin="-12" aria-valuemax="12" data-i="${i}" style="left:${(OX(OSHOW[i]) * 100).toFixed(2)}%"></button>`).join('');
+  const hs = [...$('oeqh').children];
+  const put = (i, db) => {
+    db = Math.max(-12, Math.min(12, Math.round(db)));
+    if(outEq().out === 'off') setOut('spk');                         // shaping while Off starts the phone's own curve
+    if(outCurve()[i] === db){ renderOutEq(); return; }
+    setBand(i, db); outEqApply(); renderOutEq();
+  };
+  let drag = null;
+  const at = e => {                                                  // the band nearest the finger across, its dB from the height
+    const t = turned(), r = box.getBoundingClientRect();
+    const across = t ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width, up = t ? (e.clientX - r.left) / r.width : (r.bottom - e.clientY) / r.height;
+    let i = 0; OSHOW.forEach((f, k) => { if(Math.abs(OX(f) - across) < Math.abs(OX(OSHOW[i]) - across)) i = k; });
+    return { i, db: (up - .5) * 30 };
+  };
+  box.addEventListener('pointerdown', e => {
+    const h = at(e); e.preventDefault(); try{ box.setPointerCapture(e.pointerId); }catch(err){}
+    drag = { i: h.i }; put(h.i, h.db); hs[h.i].focus({ preventScroll:true });
+  });
+  box.addEventListener('pointermove', e => { if(drag) put(drag.i, at(e).db); });   // a drag stays on the band it started on
+  const up = () => { drag = null; };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  box.addEventListener('keydown', e => {
+    const b = e.target.closest('.oeqh'); if(!b) return;
+    const i = +b.dataset.i, v = outCurve()[i];
+    const n = { ArrowUp: v + 1, ArrowRight: v + 1, ArrowDown: v - 1, ArrowLeft: v - 1, PageUp: v + 3, PageDown: v - 3, Home: -12, End: 12 }[e.key];
+    if(n == null) return;
+    e.preventDefault(); put(i, n);
+  });
+  $('oeqflat').addEventListener('click', () => { flatten(); outEqApply(); renderOutEq(); });
+  renderOutEq();
+}
+const OUT_NAME = Object.fromEntries(OUTS);
+const dbText = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+function renderOutEq(){
+  const s = outEq(), db = outCurve(), shaped = db.some(v => v), on = s.out !== 'off' && shaped;
+  document.querySelectorAll('#oeqout [data-out]').forEach(b => b.setAttribute('aria-pressed', b.dataset.out === s.out));
+  [...$('oeqh').children].forEach((h, i) => {
+    const top = (OY(db[i]) * 100).toFixed(2) + '%';
+    if(h.style.top !== top) h.style.top = top;
+    h.classList.toggle('off', s.out === 'off');
+    const t = `${OBANDS[i][2] === 'Low' ? 'Low shelf, 80 Hz' : OBANDS[i][2] === 'High' ? 'High shelf, 10 kHz' : OBANDS[i][2].replace('k', ' kHz').replace(/^(\d+)$/, '$1 Hz')}: ${dbText(db[i])} dB`;
+    if(h.getAttribute('aria-valuetext') !== t){ h.setAttribute('aria-valuenow', db[i]); h.setAttribute('aria-valuetext', t); }
+  });
+  $('oeqflat').disabled = s.out === 'off' || !shaped;
+  const hr = headroom(db);
+  const note = s.out === 'off' ? 'Off: nothing shaped. Phone, Headphones and Car each keep their own curve; drag a dot to start.'
+    : `${OUT_NAME[s.out]}: ` + (!shaped ? 'flat. Drag a dot up or down.' : 'shapes everything, the click too.' + (hr >= .1 ? ` ${hr.toFixed(1)} dB down overall, so a boost can’t clip.` : ''));
+  if($('oeqnote').textContent !== note) $('oeqnote').textContent = note;
+  const dot = on ? '<span class="dot" aria-hidden="true"></span>' : '';
+  for(const b of document.querySelectorAll('[data-opens="oeq"]')){
+    const l = `${dot}Output EQ <span aria-hidden="true">›</span>`;
+    if(b.dataset.label !== l){ b.dataset.label = l; b.innerHTML = l; }
+    b.setAttribute('aria-label', 'Output EQ: ' + (on ? OUT_NAME[s.out] : 'off'));
+  }
+}
+const OFREQS = Float32Array.from({ length:160 }, (_, i) => 20 * Math.pow(1000, i / 159));
+let outRaf = 0, outAt = 0, oBins = null;
+function outLevels(an){                                             // dBFS, a sixth of an octave around each point
+  if(!oBins || oBins.length !== an.frequencyBinCount) oBins = new Float32Array(an.frequencyBinCount);
+  an.getFloatFrequencyData(oBins);
+  const hz = an.context.sampleRate / an.fftSize, k6 = Math.pow(2, 1 / 12);
+  return Array.from(OFREQS, f => { const a = Math.max(1, Math.floor(f / k6 / hz)), b = Math.min(oBins.length - 1, Math.max(a, Math.ceil(f * k6 / hz)));
+    let p = 0; for(let i = a; i <= b; i++) p += Math.pow(10, oBins[i] / 10); return 10 * Math.log10(p / (b - a + 1) || 1e-12); });
+}
+function drawOut(){
+  outRaf = 0;
+  if(!sheetOpen() || currentTab !== 'oeq' || document.hidden) return;
+  const now = performance.now(), cv = $('oeqspec');
+  if(now - outAt >= 33){
+    outAt = now;
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if(w && h){
+      if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      const X = f => w * OX(f), Yc = db => h * OY(db), Ys = db => h * Math.min(1, Math.max(0, -db / 96));
+      const an = outAnalyser(), playing = an && an.context.state === 'running', eq = responseOf(outCurve(), OFREQS);
+      g.strokeStyle = col('--border-color'); g.lineWidth = 1; g.setLineDash([3, 3]);
+      for(const f of [100, 1000, 10000]){ g.beginPath(); g.moveTo(X(f), 0); g.lineTo(X(f), h); g.stroke(); }
+      g.beginPath(); g.moveTo(0, Yc(0)); g.lineTo(w, Yc(0)); g.stroke(); g.setLineDash([]);
+      g.fillStyle = col('--text-muted'); g.font = '10px ' + (col('--font-mono') || 'monospace');
+      if(playing){
+        const lv = outLevels(an);
+        g.beginPath(); g.moveTo(0, h);
+        OFREQS.forEach((f, i) => g.lineTo(X(f), Ys(lv[i])));
+        g.lineTo(w, h); g.closePath(); g.globalAlpha = .28; g.fillStyle = col('--primary'); g.fill(); g.globalAlpha = 1;
+        g.fillStyle = col('--text-muted');
+      } else g.fillText('Start to see what’s playing', 6, h - 18);
+      const cur = outCurve(); g.textAlign = 'center';
+      OBANDS.forEach(([, , l], i) => g.fillText(`${l} ${dbText(cur[i])}`, Math.max(26, Math.min(w - 26, X(OSHOW[i]))), 12));
+      g.textAlign = 'left';
+      g.beginPath(); OFREQS.forEach((f, i) => { const y = Math.max(1, Math.min(h - 1, Yc(eq[i]))); i ? g.lineTo(X(f), y) : g.moveTo(X(f), y); });
+      g.strokeStyle = col('--primary'); g.lineWidth = 1.6; g.stroke();
+      [['100', 100], ['1k', 1000], ['10k', 10000]].forEach(([t, f]) => g.fillText(t, X(f) + 3, h - 4));
+    }
+  }
+  outRaf = requestAnimationFrame(drawOut);
+}
+function kickOut(){ if(!outRaf) outRaf = requestAnimationFrame(drawOut); }
 export function kickSpectrum(){ if(!specRaf) specRaf = requestAnimationFrame(drawSpectrum); }
 export function initSheet(){
   syncTabs();
