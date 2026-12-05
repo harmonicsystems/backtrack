@@ -117,7 +117,9 @@ export function closeCtx(why){
 // quarter note from a bar line on (groove.js).
 // Called from every update(): only a real change reaches the graph (a Drums drag fires many times a second).
 let fxKey = '';
-const keyOf = s => s ? [s.comp, s.room, s.rl, s.delay, s.dl, s.pan, s.pw].join() : '';
+// every field of the spec but the Drums level (that one glides through fx.level): a field left out here never reaches
+// the graph while a context lives (Tape's did, v67: changes were silent until the context was rebuilt)
+const keyOf = s => s ? Object.entries(s).filter(([k]) => k !== 'dvol').map(([k, v]) => k + '=' + v).join() : '';
 export function fxApply(){
   if(!fx) return;
   const s = fxSpec(S), k = keyOf(s);
