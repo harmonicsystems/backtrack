@@ -598,6 +598,57 @@ body.lab #bhint{margin-left:auto}
 .labbar.min #lb-show{display:inline-block}
 
 @media (prefers-reduced-motion: reduce){ .beats .row i{transition:none} }
+/* Layers (?layers, js/layers.js): the sound as a stack of rows under a smaller circle; a row's level is a slider on the row,
+   its other controls open in place, as dials. Groove only. Every control mirrors one in Setup. */
+/* upright: the circle beside the readout and the quick row, the layers full width under them */
+:root:not([data-turn]) body.layers[data-mode="groove"] .wrap{grid-template-columns:auto minmax(0, 1fr); column-gap:var(--sp-3); align-content:start; gap:var(--sp-2) var(--sp-3)}
+:root:not([data-turn]) body.layers[data-mode="groove"] :is(.modes, .lstack, .thumbs){grid-column:1 / -1}
+:root:not([data-turn]) body.layers[data-mode="groove"] .stage{width:min(36vw, 150px); margin-block:0; grid-column:1}
+:root:not([data-turn]) body.layers[data-mode="groove"] .guide{grid-column:2; padding-inline:0; align-self:center}
+:root:not([data-turn]) body.layers[data-mode="groove"] .quick{flex-direction:column; align-items:stretch; gap:6px}
+.lstack{user-select:none; -webkit-user-select:none}
+.lhead input[type=range]::-webkit-slider-thumb{background:var(--lc)}
+.lhead input[type=range]::-moz-range-thumb{background:var(--lc)}
+.lbody{grid-template-columns:minmax(0, 1fr) minmax(0, 1fr)}
+.lbody > :is(.lchipf, .ldials, .lmore, .lnote){grid-column:1 / -1}
+body:not([data-mode="groove"]) .lstack{display:none}
+:root[data-turn] .lstack{grid-column:2}
+.lstack{display:grid; gap:6px}
+.lrow{background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:var(--radius-lg); --lc:var(--primary)}
+.lhead{display:grid; grid-template-columns:minmax(0, 1fr) minmax(90px, 40%) 30px; align-items:center; gap:8px; padding:0 10px 0 4px}
+.lname{display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; column-gap:8px; align-items:center; text-align:left; min-height:52px; padding:4px 6px; border:0; background:none; cursor:pointer; min-width:0; border-radius:var(--radius)}
+.lname .ldot{grid-row:1 / span 2; width:10px; height:10px; border-radius:50%; background:var(--lc)}
+.lname .lt{font-weight:600; font-size:15px}
+.lname .lt::after{content:' ▾'; font-size:11px; color:var(--text-muted)}
+.lrow.open .lname .lt::after{content:' ▴'}
+.lname .ls{grid-column:2; font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.lhead .track::before{background:linear-gradient(to right, var(--lc) var(--pct), var(--border-color) var(--pct))}
+.lout{font-family:var(--font-mono); font-size:13px; color:var(--text-muted); text-align:right}
+.lnolevel{grid-column:2 / span 2}
+.lbody{display:grid; gap:10px; padding:10px 12px 12px; border-top:var(--border-w) solid var(--bg-raised)}
+.lbody[hidden],.lbody > [hidden]{display:none}
+.lk{display:block; font-size:12px; color:var(--text-muted); margin-bottom:4px}
+.lsel select{width:100%; font-size:16px; padding:9px 26px 9px var(--sp-2); border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); color:var(--text);
+  -webkit-appearance:none; appearance:none; background-repeat:no-repeat; background-size:5px 5px;
+  background-image:linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:calc(100% - 15px) 55%, calc(100% - 10px) 55%}
+.lsel select:disabled{opacity:.45}
+.lchips{display:flex; flex-wrap:wrap; gap:6px}
+.lchip{font-size:var(--fs-sm); font-weight:600; min-height:40px; padding:0 12px; border-radius:999px; border:var(--border-w) solid var(--border-color); background:transparent; cursor:pointer}
+.lchip[aria-pressed="true"]{background:var(--lc); border-color:var(--lc); color:var(--on-primary)}
+.ldials{display:flex; flex-wrap:wrap; gap:4px 2px}
+.ldial{display:grid; justify-items:center; width:62px; font-size:12px; line-height:1.3}
+.lknob{width:56px; height:56px; touch-action:none; cursor:ns-resize; border-radius:50%; -webkit-tap-highlight-color:transparent}
+.lknob:focus-visible{outline:2px solid var(--primary); outline-offset:1px}
+.lknob svg{width:100%; height:100%; display:block}
+.lknob .lt{stroke:var(--border-color); stroke-width:5; stroke-linecap:round}
+.lknob .lv{stroke-width:5; stroke-linecap:round}
+.lknob .lp{stroke:var(--text); stroke-width:2; stroke-linecap:round}
+.lknob.on{background:var(--bg-raised)}
+.ldial .lval{font-family:var(--font-mono); color:var(--text-muted)}
+.lmore{display:flex; flex-wrap:wrap; gap:6px}
+.lmorebtn{font-size:var(--fs-sm); min-height:40px; padding:0 12px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); cursor:pointer}
+.lnote{margin:0; font-size:13px; color:var(--text-muted)}
 @media (prefers-reduced-motion: reduce){ .pulse,.hint,.nav,.thumbs,.scrim,dialog.sheet,.toast,.modes{transition:none !important} .panel-in,.dot{animation:none !important} }
 @media (max-width:380px){ .sheethead,.panel{padding-inline:var(--sp-3)} }
 /* Tap Clock (?tap): its own full screen inside #app (so Night and Turn apply), calm: no red, no score */
