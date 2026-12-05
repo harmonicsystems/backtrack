@@ -1,5 +1,5 @@
 // Everything on screen: readouts, the circle and the four-beat view, the Setup sheet, night mode, the shortcut card.
-import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
+import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, LAYERS, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
          LINES, inst, writtenKey, tuneLabel, tuneHome, isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
@@ -265,14 +265,14 @@ export const setViewTokens = f => { viewTokens = f; };
 export const viewTokensNow = () => viewTokens();   // (the usage log diffs them)
 export function writeUrl(){
   clearTimeout(urlTimer);
-  const d = [...deviceTokens(), ...viewTokens()].join('/'), url = '?p=' + presetString() + (d ? '&d=' + d : '') + (LAB ? '&lab' : '') + (XRAY ? '&xray' : '') + (TAP ? '&tap' : '');
+  const d = [...deviceTokens(), ...viewTokens()].join('/'), url = '?p=' + presetString() + (d ? '&d=' + d : '') + (LAB ? '&lab' : '') + (XRAY ? '&xray' : '') + (TAP ? '&tap' : '') + (LAYERS ? '&layers' : '');
   // (urlShown: a name with an accent reads back percent-encoded, so the address alone can't say it's already there)
   if((location.search !== url && urlShown !== url) || location.hash) try{ history.replaceState(null, '', url); urlShown = url; }catch(e){}   // refused inside sandboxed viewers (about:srcdoc)
 }
 // The link to send someone: the setup and your settings as a starting point, without the lab or x-ray flags.
 export function shareUrl(){
   writeUrl();
-  const u = new URL(location.href); u.searchParams.delete('lab'); u.searchParams.delete('xray'); u.searchParams.delete('tap'); u.hash = '';
+  const u = new URL(location.href); u.searchParams.delete('lab'); u.searchParams.delete('xray'); u.searchParams.delete('tap'); u.searchParams.delete('layers'); u.hash = '';
   return u.toString().replace(/%2F/g, '/').replace(/%7E/g, '~');
 }
 // ---- Setup ▸ Programming: Off | On, and the three parts of the day, each with its start time, what it plays, and

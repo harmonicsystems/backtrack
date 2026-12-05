@@ -335,6 +335,7 @@ export const LAB = new URLSearchParams(location.search).has('lab');
 export const XRAY = new URLSearchParams(location.search).has('xray');
 // Tap Clock (tap.js, a keyboard practice screen): off unless ?tap is in the address, carried along like ?lab.
 export const TAP = new URLSearchParams(location.search).has('tap');
+export const LAYERS = new URLSearchParams(location.search).has('layers');   // the Layers screen (js/layers.js), like ?tap
 
 // The live settings. Values are strings as the controls hold them, except bpm.
 // tspeed (seconds across the pitch line) and tcents (show the cents) are per-device, like the volumes.

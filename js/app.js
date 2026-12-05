@@ -1,5 +1,5 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
-import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
+import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, LAYERS, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
@@ -30,6 +30,8 @@ if(LAB) import('./lab.js').then(m => { lab = m; m.initLab({ running: () => runni
 let tapc = null;
 const tapOn = () => !!(tapc && tapc.tapRunning());
 if(TAP) import('./tap.js').then(m => { tapc = m; m.initTap({ running: () => running, stopApp: () => { if(running) stop(); } }); }).catch(() => {});
+// Layers loads only with ?layers: the sound as a stack of rows under the circle, each a mirror of its Setup controls.
+if(LAYERS) import('./layers.js').then(m => m.initLayers()).catch(e => console.error(e));
 if(XRAY) import('./xray.js').then(m => m.initXray({ running: () => running, held: () => held, runMode: () => runMode, close: () => {
   if(micActive()) return 'The mic is open: stop Tune first.';
   if(running) stop();
