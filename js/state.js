@@ -638,7 +638,9 @@ function fxTokens(){
   if(S.fxr !== '0') t.push((S.fxr === 'hall' ? 'eh' : 'er') + lv(S.fxrl));
   if(S.fxd !== '0') t.push('ed' + S.fxd + lv(S.fxdl));
   if(S.fxp !== '0') t.push('ep' + S.fxp + (S.fxpw === FXDEFAULTS.fxpw ? '' : '.' + S.fxpw));
-  if(S.fxt !== '0'){ const v = TAPE_KNOBS.map(k => S[k[0]]); t.push('ex' + S.fxt + (v.every((x, i) => x === FXDEFAULTS[TAPE_KNOBS[i][0]]) ? '' : '.' + v.join('.'))); }
+  // the amounts travel even with the tape off (ex0.…), so turning it off and on again, or a relaunch, keeps them
+  { const v = TAPE_KNOBS.map(k => S[k[0]]), dflt = v.every((x, i) => x === FXDEFAULTS[TAPE_KNOBS[i][0]]);
+    if(S.fxt !== '0' || !dflt) t.push('ex' + S.fxt + (dflt ? '' : '.' + v.join('.'))); }
   return t;
 }
 function fxToken(t){
@@ -648,7 +650,7 @@ function fxToken(t){
   else if((g = /^ed(8d|8|4)(?:\.(\d{1,3}))?$/.exec(t))){ S.fxd = g[1]; if(g[2]) S.fxdl = g[2]; }
   else if((g = /^ep([12b])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxp = g[1]; if(g[2]) S.fxpw = g[2]; }
   else if(/^et[smf](?:\.\d{1,3})?$/.test(t)){}                    // Phase: taken out, an old link still opens
-  else if((g = /^ex([dt])((?:\.\d{1,3}){5})?$/.exec(t))){ S.fxt = g[1]; if(g[2]) g[2].slice(1).split('.').forEach((v, i) => { S[TAPE_KNOBS[i][0]] = v; }); }
+  else if((g = /^ex([0dt])((?:\.\d{1,3}){5})?$/.exec(t))){ S.fxt = g[1]; if(g[2]) g[2].slice(1).split('.').forEach((v, i) => { S[TAPE_KNOBS[i][0]] = v; }); }
   else return false;
   return true;
 }

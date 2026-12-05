@@ -10,7 +10,7 @@ import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { renderRate } from './audio.js';
 import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
-import { tapeStrip } from './tapestrip.js';
+import { tapeGrain } from './tapegrain.js';
 import { grid, place } from './grid.js';
 
 export const $ = id => document.getElementById(id);
@@ -116,7 +116,7 @@ function renderTape(){
   const note = !where ? 'Hiss, wow, flutter, saturation and age, on the drone alone or on the whole track. The click stays clean.'
     : TAPE_NOTE[tapeTouched] + (S.fxt === 't' ? ' On the drums and the drone; the click stays clean.' : '');
   if($('tapenote').textContent !== note) $('tapenote').textContent = note;
-  tapeStrip($('tapestrip'), S.mode === 'groove' && where ? { where: S.fxt, hiss: +S.fxth / 100, wow: +S.fxtw / 100, flut: +S.fxtf / 100, sat: +S.fxts / 100, age: +S.fxta / 100 } : null);
+  tapeGrain($('tapegrain'), S.mode === 'groove' && where ? { where: S.fxt, hiss: +S.fxth / 100, wow: +S.fxtw / 100, flut: +S.fxtf / 100, sat: +S.fxts / 100, age: +S.fxta / 100 } : null);
 }
 export function render(){
   renderFx(); renderMotion(); renderTape();
