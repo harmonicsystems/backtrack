@@ -14,9 +14,12 @@
 //   panel   a Setup section opened; tap: a button (Save as audio, Share …)
 //   hide / show   the app went to the background and came back, with playing
 //   error   an uncaught error (at most 10 a launch)
+//   touch   one finger (or mouse) gesture: where, on what, how long and far, a slider's or dial's corrections (reach.js)
+// A change also carries taps: { n, path }, the touches since the change before (how many taps it took).
 // No DOM besides the Usage panel and a few listeners; app.js supplies snap() and calls track().
 import { S } from './state.js';
 import { $, toast } from './ui.js';
+import { initReach, tapMark, takeTaps, touchStats, touchLines, layoutNow } from './reach.js';
 
 const DB = 'backtrack-usage', KEEP_DAYS = 400, DEV = 'backtrack-usage-device';
 let dbp = null, snap = () => ({}), viewToks = () => [], cache = null, errors = 0, version = '';
@@ -68,13 +71,14 @@ function setDeviceName(n){ const d = device(); d.name = n.trim().slice(0, 40); t
 //      fires many times a second) ----
 let base = null, changeTimer = 0, playingNow = () => false;
 const flat = () => { const o = {}; for(const k of Object.keys(S)){ const v = S[k]; o[k] = v && typeof v === 'object' ? JSON.stringify(v) : v; } o.view = viewToks().join('/'); return o; };
-export function noteChange(){ clearTimeout(changeTimer); changeTimer = setTimeout(flushChange, 1500); }
+let mark = 0;
+export function noteChange(){ mark = tapMark(); clearTimeout(changeTimer); changeTimer = setTimeout(flushChange, 1500); }
 function flushChange(){
   const now = flat(), ch = {};
   if(!base){ base = now; return; }
   for(const k of new Set([...Object.keys(base), ...Object.keys(now)])) if(String(base[k]) !== String(now[k])) ch[k] = [base[k] ?? null, now[k] ?? null];
   base = now;
-  if(Object.keys(ch).length) track('change', { ch, playing: playingNow(), s: snap() });
+  if(Object.keys(ch).length) track('change', { ch, playing: playingNow(), s: snap(), taps: takeTaps(mark) });
 }
 
 // ---- the summary: what the log says, in words (and the numbers behind them) ----
@@ -143,6 +147,7 @@ export function summarize(events, days = 30){
     Object.keys(st.panel).length ? `Setup opened: ${top(st.panel, 8, cnt)}` : '',
     Object.keys(st.car).length ? `Car and lock screen: ${top(st.car, 6, cnt)}` : '',
     Object.keys(st.taps).length ? `Buttons: ${top(st.taps, 6, cnt)}` : '',
+    ...touchLines(st.touch = touchStats(ev)),
     `${st.launches} launches${st.errors ? ` · ${st.errors} errors` : ''}`,
   ].filter(Boolean);
   delete st.lengths; st.medianSec = median;
@@ -153,8 +158,45 @@ export function summarize(events, days = 30){
 async function refresh(){
   cache = await readAll();
   $('usum').textContent = summarize(cache).text;
+  if(showMap) drawMap();
   $('ucount').textContent = `${cache.length} events kept since ${cache.length ? new Date(cache[0].t).toLocaleDateString() : 'today'}.`;
 }
+// The thumb map: every finger touch of the last 30 days as a faint dot, upright on the left, sideways (turned or held
+// sideways, in the page's frame) on the right; a touch that missed, or fell outside the control it reached, is a ring
+// in the record colour.
+let showMap = false;
+function drawMap(){
+  const cv = $('umap'), r = { width: cv.clientWidth, height: cv.clientHeight }, dpr = devicePixelRatio || 1;   // its own size, not the turned page's box
+  if(!r.width || !r.height) return;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const c = cv.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim() || '#888';
+  c.scale(dpr, dpr);
+  const W = r.width, H = r.height, pad = 10, lab = 16;
+  const ev = (cache || []).filter(x => x.e === 'touch' && x.p === 't' && x.t >= Date.now() - 30 * 864e5);
+  const up = ev.filter(x => x.L === 'up'), side = ev.filter(x => x.L !== 'up');
+  const asp = (up[0] && up[0].H / up[0].W) || 844 / 390;
+  const ph = H - 2 * pad - lab, pw = ph / asp, sw = Math.min(W - pw - 3 * pad, ph * asp), sh = sw / asp;
+  const boxes = [[pad, pad, pw, ph, up, false, 'Upright'], [2 * pad + pw + (W - 3 * pad - pw - sw) / 2, pad + (ph - sh) / 2, sw, sh, side, true, 'Sideways']];
+  c.font = `12px ${css.getPropertyValue('--font-body') || 'sans-serif'}`; c.textBaseline = 'top';
+  for(const [x0, y0, w, h, xs, sw2, name] of boxes){
+    c.strokeStyle = col('--border-color'); c.lineWidth = 1.5; c.beginPath(); c.roundRect(x0, y0, w, h, Math.min(w, h) * .12); c.stroke();
+    c.fillStyle = col('--text-muted'); c.textAlign = 'center'; c.fillText(`${name} · ${xs.length}`, x0 + w / 2, y0 + h + 3);
+    const a = Math.max(.08, Math.min(.5, 12 / Math.sqrt(xs.length + 1)));
+    for(const t of xs){
+      const [u, v] = !sw2 || t.L === 'land' ? [t.x, t.y] : [t.y, 1 - t.x], px = x0 + u * w, py = y0 + v * h;
+      if(t.miss || t.off){ c.strokeStyle = col('--rec'); c.globalAlpha = .8; c.beginPath(); c.arc(px, py, 3.5, 0, 7); c.stroke(); }
+      else { c.fillStyle = col('--primary'); c.globalAlpha = a; c.beginPath(); c.arc(px, py, 3, 0, 7); c.fill(); }
+    }
+    c.globalAlpha = 1;
+  }
+  if(!ev.length){ c.fillStyle = col('--text-muted'); c.textAlign = 'center'; c.fillText('No finger touches yet', W / 2, H / 2 - 6); }
+}
+function setMap(on){
+  showMap = on; $('umap').hidden = !on; $('usum').hidden = on;
+  $('umapbtn').textContent = on ? 'Summary' : 'Thumb map'; $('umapbtn').setAttribute('aria-pressed', on);
+  if(on) drawMap();
+}
+
 const logJson = events => JSON.stringify({ app: 'BackTrack usage log', version: 1, appVersion: version, device: deviceName(), deviceId: device().id,
   userAgent: navigator.userAgent, exported: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, events }, null, 0);
 async function copy(text, said){
@@ -180,9 +222,10 @@ export function initUsage(h){
     .catch(fromCaches).then(v => { version = v || ''; }).catch(() => {}).finally(() => {
       const q = new URLSearchParams(location.search);
       track('open', { version, device: deviceName(), id: d.id, home: standalone(), shortcut: standalone() ? h.home() : undefined, link: q.get('p') || undefined,
-        s: snap(), screen: `${screen.width}x${screen.height}`, night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
+        s: snap(), screen: `${screen.width}x${screen.height}`, L: layoutNow(), night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
     });
   prune();
+  initReach(track);
   // what's opened in Setup, and a few buttons
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-tab], [data-opens], #audsave, #sharelink, #copylink, #tapbtn');
@@ -202,4 +245,5 @@ export function initUsage(h){
   $('ucopysum').addEventListener('click', () => { const s = summarize(cache || []); copy(s.text + '\n\n' + JSON.stringify(s.stats), 'Copied the summary'); });
   $('ucopylog').addEventListener('click', () => { const ev = (cache || []).filter(x => x.t >= Date.now() - 7 * 864e5); copy(logJson(ev), `Copied ${ev.length} events from the last 7 days`); });
   $('uexport').addEventListener('click', exportAll);
+  $('umapbtn').addEventListener('click', () => setMap(!showMap));
 }

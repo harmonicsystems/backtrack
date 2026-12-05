@@ -286,6 +286,9 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .linkbtn{font:inherit; color:var(--primary-strong); background:none; border:0; padding:6px 0; margin:-6px 0; cursor:pointer}
 .utext{font:inherit; font-size:16px; height:40px; padding:0 var(--sp-2); border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:transparent; color:var(--text); width:100%; box-sizing:border-box}
 .usum{margin:0; height:168px; overflow:auto; white-space:pre-wrap; font-family:var(--font-mono); font-size:12px; line-height:1.45; color:var(--text); background:var(--surface); border-radius:var(--radius); padding:var(--sp-2)}
+.ubox{position:relative}
+.umap{display:block; width:100%; height:168px; border-radius:var(--radius); background:var(--surface)}
+.umap[hidden]{display:none}
 .urow{display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--sp-2)}
 .urow .btn{white-space:normal; padding:8px 4px}
 .sharerow{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
@@ -1185,10 +1188,10 @@ body:not([data-mode="groove"]) .lstack{display:none}
       <div class="oeqfoot"><div class="schint" id="oeqnote" aria-live="polite"></div><button class="btn" id="oeqflat">Flat</button></div>
     </section>
     <section class="panel" id="panel-usage" role="tabpanel" hidden>
-      <div class="field"><label class="flabel" for="udev">This device</label><input id="udev" class="utext" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
-      <pre class="usum" id="usum" tabindex="0" aria-label="Summary of the last 30 days"></pre>
+      <div class="field"><div class="flab"><label class="flabel" for="udev">This device</label><button class="linkbtn" id="umapbtn" aria-pressed="false">Thumb map</button></div><input id="udev" class="utext" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
+      <div class="ubox"><pre class="usum" id="usum" tabindex="0" aria-label="Summary of the last 30 days"></pre><canvas class="umap" id="umap" role="img" aria-label="Where your fingers land, upright and sideways" hidden></canvas></div>
       <div class="urow"><button class="btn" id="ucopysum">Copy summary</button><button class="btn" id="ucopylog">Copy 7 days</button><button class="btn" id="uexport">Export all</button></div>
-      <div class="schint"><span id="ucount"></span> Kept only in this browser; each home-screen shortcut keeps its own. Nothing is sent.</div>
+      <div class="schint"><span id="ucount"></span> Kept only in this browser, touches too; each home-screen shortcut keeps its own. Nothing is sent.</div>
     </section>
     <section class="panel" id="panel-mic" data-mode="mic" aria-labelledby="sheettitle" hidden>
       <ul class="points">
