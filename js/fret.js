@@ -62,12 +62,13 @@ export const tuneOf = a => Object.keys(TUNES).find(k => TUNES[k][1].join('.') ==
 // the fifth when there are five strings or more, and the root in the bass where it can be. Scored for a low position, few fingers, a
 // small reach, few muted strings (a muted top string costs more than a muted bass string) and open strings ringing.
 const cache = new Map();
-export function shapes(tun, root, minor){
-  const key = `${tun.join('.')}/${root}/${minor}`; if(cache.has(key)) return cache.get(key);
+export function shapes(tun, root, minor, power = false){
+  const key = `${tun.join('.')}/${root}/${minor}/${power}`; if(cache.has(key)) return cache.get(key);
   const reentrant = tun.some((t, i) => i && t < tun[i - 1]);
   const n = tun.length, third = (root + (minor ? 3 : 4)) % 12, fifth = (root + 7) % 12;
-  const ok = pc => pc === root || pc === third || pc === fifth;
-  const minSound = n <= 4 ? (Math.min(...tun) < 36 ? 3 : 4) : n - 2, seen = new Set(), all = [];
+  // a power chord: the root and the 5th only, on as few as two strings (the top ones muted)
+  const ok = pc => pc === root || pc === fifth || (!power && pc === third);
+  const minSound = power ? Math.min(n, 2) : n <= 4 ? (Math.min(...tun) < 36 ? 3 : 4) : n - 2, seen = new Set(), all = [];
   for(let p = 1; p <= 12; p++){
     const opts = tun.map(t => { const o = [-1]; for(let f = 0; f <= p + 3; f++) if((f === 0 || f >= p) && ok((t + f) % 12)) o.push(f); return o; });
     const fr = new Array(n);
@@ -86,24 +87,22 @@ export function shapes(tun, root, minor){
       const fretted = [];
       for(let i = a; i <= b; i++){ const m = tun[i] + fr[i], pc = m % 12; if(m < lowM){ lowM = m; lowPc = pc; }
         hasR ||= pc === root; has3 ||= pc === third; has5 ||= pc === fifth; if(fr[i] > 0) fretted.push(i); }
-      if(!hasR || !has3 || (n >= 5 && !has5)) return;
+      if(!hasR || (power ? !has5 : !has3 || (n >= 5 && !has5))) return;
       const inv = lowPc === root ? 0 : reentrant ? 1.5 : 6;          // the root in the bass (re-entrant strings, like a ukulele's, rarely can)
       let fingers = fretted.length, barre = 0;
       if(fretted.length){
         const lo = Math.min(...fretted.map(i => fr[i])), hi = Math.max(...fretted.map(i => fr[i]));
         if(hi - lo > 3) return;
-        if(fingers > 4){
-          const at = fretted.filter(i => fr[i] === lo), f0 = at[0];
-          let can = true; for(let i = f0; i <= b; i++) if(fr[i] < lo) can = false;
-          if(!can) return;
-          fingers = fretted.length - at.length + 1; barre = lo;
-          if(fingers > 4) return;
-        }
+        // a barre: one finger across the lowest fret's strings, where no string under it is open
+        const at = fretted.filter(i => fr[i] === lo), f0 = at[0];
+        let can = at.length > 1; for(let i = f0; i <= at[at.length - 1]; i++) if(fr[i] < lo) can = false;
+        if(can && fretted.length - at.length + 1 < fingers){ fingers = fretted.length - at.length + 1; barre = lo; }
+        if(fingers > 4) return;
         const opens = fr.filter(f => f === 0).length, low = a, high = n - 1 - b;
-        const cost = lo * 1.1 + fingers + (hi - lo) ** 2 * .35 + low * 1.4 + high * 3 + (barre ? 1 : 0) - opens * .3 + inv;
+        const cost = lo * 1.1 + fingers + (hi - lo) ** 2 * .35 + low * 1.4 + high * (power ? .3 : 3) + (barre ? 1 : 0) - opens * .3 + inv - (power ? Math.min(b - a + 1, 4) * 1.2 - Math.max(0, b - a - 3) * .6 : 0);   // a power chord: up to four strings ringing beats fewer
         seen.add(k); all.push({ fr: fr.slice(), cost, lo, hi, barre });
       } else {
-        seen.add(k); all.push({ fr: fr.slice(), cost: a * 1.4 + (n - 1 - b) * 3 - n * .3 + inv, lo: 0, hi: 0, barre: 0 });
+        seen.add(k); all.push({ fr: fr.slice(), cost: a * 1.4 + (n - 1 - b) * (power ? .5 : 3) - n * .3 + inv, lo: 0, hi: 0, barre: 0 });
       }
     };
     rec(0);
@@ -118,28 +117,29 @@ function chordIn(bar, R){
   const d = droneAt(bar, S, R), minor = !!progMinor(bar, S), root = ((midiOf(FREQ[d.key] * d.rate) % 12) + 12) % 12;
   return { id: `${root}/${minor}`, root, minor };
 }
-function box(bar, R, C, K){
-  const I = staffInfo(bar, R), sh = shapes(ST, C.root, C.minor)[0] || null;
-  const name = I.cur ? I.cur.name : pcName(C.root) + (C.minor ? 'm' : ''), num = I.cur ? I.cur.num : '';
+function box(bar, R, C, K, power){
+  const I = staffInfo(bar, R), sh = shapes(ST, C.root, C.minor, power)[0] || null;
+  // a power chord is named by its root and 5 (F5): it has no 3rd, so Fm and F are the same shape
+  const nm = I.cur ? I.cur.name : pcName(C.root) + (C.minor ? 'm' : ''), name = power ? nm.replace(/m$/, '') + '5' : nm, num = I.cur ? I.cur.num : '';
   const third = (C.root + (C.minor ? 3 : 4)) % 12;
   const notes = sh ? sh.fr.map((f, i) => f < 0 ? null : { name: spell(ST[i] + f, K).name, deg: (ST[i] + f) % 12 === C.root ? 'r' : (ST[i] + f) % 12 === third ? '3' : '5' }) : [];
   return { name, num, sh, notes, minor: C.minor };
 }
 // Worked out once per bar (viewer.js caches it), never per frame.
-export function fretInfo(bar, R = null){
+export function fretInfo(bar, R = null, power = false){
   const I = staffInfo(bar, R), on = S.wash === 'on', ladder = progCode(S) === 'ld';
-  const out = { tune: stringsText(ST), keyLine: I.keyLine, count: bar < 0, on, ladder, cur: null, next: null, inBars: 0 };
+  const out = { power, tune: stringsText(ST), keyLine: I.keyLine, count: bar < 0, on, ladder, cur: null, next: null, inBars: 0 };
   if(!on || ladder){                                                  // no chords moving: the key's own chord, as a reference
     const home = CHROMA.indexOf(S.key);
-    const sh = shapes(ST, home, false)[0] || null, third = (home + 4) % 12;
-    out.cur = { name: spell(60 + home, I.K).name, num: 'I', sh, notes: sh ? sh.fr.map((f, i) => f < 0 ? null : { name: spell(ST[i] + f, I.K).name, deg: (ST[i] + f) % 12 === home ? 'r' : (ST[i] + f) % 12 === third ? '3' : '5' }) : [] };
+    const sh = shapes(ST, home, false, power)[0] || null, third = (home + 4) % 12;
+    out.cur = { name: spell(60 + home, I.K).name + (power ? '5' : ''), num: 'I', sh, notes: sh ? sh.fr.map((f, i) => f < 0 ? null : { name: spell(ST[i] + f, I.K).name, deg: (ST[i] + f) % 12 === home ? 'r' : (ST[i] + f) % 12 === third ? '3' : '5' }) : [] };
     return out;
   }
   const C = chordIn(bar, R);
-  out.cur = box(bar, R, C, I.K);
+  out.cur = box(bar, R, C, I.K, power);
   for(let b = Math.max(bar, 0) + 1; b <= Math.max(bar, 0) + 64; b++){
     const N = chordIn(b, R);
-    if(N.id !== C.id){ out.next = box(b, R, N, staffInfo(b, R).K); out.inBars = b - bar; break; }
+    if(power ? N.root !== C.root : N.id !== C.id){ out.next = box(b, R, N, staffInfo(b, R).K, power); out.inBars = b - bar; break; }
   }
   return out;
 }

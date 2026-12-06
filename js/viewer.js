@@ -14,15 +14,16 @@ import { fretInfo, TUNES, strings, setStrings, stringsToken, tuneOf, parseString
 import { $, sheetOpen, turned, glanceView, setViewTokens, writeUrl } from './ui.js';
 
 // The Sway pictures (side to side, full width) share one chip; ‹ › and swipes step through each of them.
-export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', body:'Body', quad:'Quadrants', staff:'Staff', fret:'Frets', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
+export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', body:'Body', quad:'Quadrants', staff:'Staff', fret:'Frets', power:'Power chords', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
 const VKEYS = Object.keys(VIEWS), BKEYS = Object.keys(BSTYLES), SPANS = ['1', '2', '4'], SUBS = ['click', '1', '2', '3', '4'], DIRS = ['loop', 'swing', 'snake', 'snakeb'];
 // Sticking has four pictures under one chip too, for a Machine beat: Kit (the kit from above), Letters (the bar's
 // steps), Body (the meter in the trunk, the strokes as weights thrown and landing) and Quadrants (each limb's bar in
 // its corner of the body: dots for the hands, boxes for the feet).
 const STICKS = ['kit', 'sticks', 'body', 'quad'], isStick = k => STICKS.includes(k);
-// The drone's chords have two pictures under one chip, Chords: Staff (a grand staff) and Frets (chord boxes for any strings)
-const HARMS = ['staff', 'fret'], isHarm = k => HARMS.includes(k);
-const CHIPS = [...Object.keys(VIEWS).filter(k => !SWAYS[k] && !STICKS.includes(k) && k !== 'fret' || k === 'sticks'), 'sway'], isSway = k => !!SWAYS[k];
+// The drone's chords have three pictures under one chip, Chords: Staff (a grand staff), Frets (chord boxes for any strings)
+// and Power chords (the same boxes with the root and 5th only)
+const HARMS = ['staff', 'fret', 'power'], isHarm = k => HARMS.includes(k);
+const CHIPS = [...Object.keys(VIEWS).filter(k => !SWAYS[k] && !STICKS.includes(k) && k !== 'fret' && k !== 'power' || k === 'sticks'), 'sway'], isSway = k => !!SWAYS[k];
 const DEF = { style:'grid', sub:'4', span:'1', dir:'loop', full:'side', sway:'glide', stick:'kit', harm:'staff', pace:'1', ease:'smooth', bstyle:'tide', border:'off' };
 const OK = { style:VKEYS, sub:SUBS, span:SPANS, dir:DIRS, full:['side', 'always'], sway:Object.keys(SWAYS), stick:STICKS, harm:HARMS, pace:['1', '2', 'bar'], ease:['smooth', 'even', 'still'], bstyle:BKEYS, border:['off', 'on'] };
 const V = { ...DEF };   // full: 'side' (turned) | 'always' (upright too); sway: the last Sway picture; pace: beats per side; bstyle: Breathe's picture
@@ -57,10 +58,10 @@ let chipMode = '';
 // The Staff view's chords for the bar under way: worked out when the bar (or the timeline, or a setting) changes
 let stf = null;
 function withStaff(F, tl, pos){
-  if(V.style !== 'staff' && V.style !== 'fret') return F;
+  if(!isHarm(V.style)) return F;
   const bar = tl.at(pos).bar;
-  if(!stf || stf.tl !== tl || stf.bar !== bar || stf.style !== V.style) stf = { tl, bar, style:V.style, I: (V.style === 'fret' ? fretInfo : staffInfo)(bar, tl.routine || null) };
-  F[V.style] = stf.I; return F;
+  if(!stf || stf.tl !== tl || stf.bar !== bar || stf.style !== V.style) stf = { tl, bar, style:V.style, I: V.style === 'staff' ? staffInfo(bar, tl.routine || null) : fretInfo(bar, tl.routine || null, V.style === 'power') };
+  F[V.style === 'power' ? 'fret' : V.style] = stf.I; return F;
 }
 export function viewChanged(){ sh = null; bd = null; stf = null; if(S.mode !== chipMode) sync(); else stickNote(); }
 // drop-out lookups, cached for the few bars on screen (a view asks for every cell, every frame)
@@ -89,14 +90,14 @@ function sync(){
   }
   document.querySelectorAll('#vchips [data-v]').forEach(b => b.setAttribute('aria-pressed', br ? b.dataset.v === V.bstyle : b.dataset.v === V.style || (sw && b.dataset.v === 'sway') || (st && b.dataset.v === 'sticks') || (!br && isHarm(V.style) && b.dataset.v === 'staff')));
   for(const k of ['sub', 'span', 'dir']){ $('v' + k).value = V[k]; $('v' + k).disabled = V.style === 'grid'; }   // Grid is the beats view as it is
-  $('vgridf').hidden = br || sw || st || V.style === 'staff' || V.style === 'fret'; $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style !== 'fret'; showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
+  $('vgridf').hidden = br || sw || st || isHarm(V.style); $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style === 'staff'; showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
   $('vstickf').hidden = !st; $('vstaffnote').hidden = br || V.style !== 'staff'; $('vstick').value = V.stick; stickNote();    // Sticking's row: which picture, and what the beat's sticking does
   for(const k of ['sway', 'pace', 'ease']) $('v' + k).value = V[k];
   $('vfull').checked = V.full === 'always';
   $('vborder').checked = V.border === 'on'; $('vborderrow').hidden = br;   // Groove's bars only
   $('vname').textContent = br ? BSTYLES[V.bstyle] : VIEWS[V.style];
   const subs = { click:"the click's", 1:'beats', 2:'8ths', 3:'triplets', 4:'16ths' };   // the Setup list's View row
-  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'fret' ? stringsText(strings()) : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
+  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
   sh = null; kick();
 }
 export function setView(p){ Object.assign(V, p); sync(); }

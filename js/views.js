@@ -482,6 +482,7 @@ const NOSTAFF = { sig:0, keyLine:'', on:false, count:false, cur:null, next:null 
 DRAW.staff = (g, W, H, F) => drawStaff(g, W, H, F.staff || NOSTAFF, P);
 // Frets: the drone's chord as a chord box for any strings (js/fret.js); viewer.js puts this bar's chords on the frame as F.fret
 DRAW.fret = (g, W, H, F) => drawFrets(g, W, H, F.fret, P);
+DRAW.power = DRAW.fret;   // the same boxes; fretInfo was asked for power chords
 
 DRAW.kit = function(g, W, H, F){
   const N = stickNow(F); if(!N) return noBeat(g, W, H);
