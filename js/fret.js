@@ -162,7 +162,7 @@ function drawBox(g, B, x, y, cw, rows, P, a, labels){
   if(!sh){ g.font = font(500, Math.max(11, r)); g.textAlign = 'center'; g.fillStyle = P.muted; g.fillText('no shape in reach', x + cw / 2, y + gh / 2); return; }
   // a barre: one bar across the strings it holds
   if(sh.barre){
-    const idx = sh.fr.map((f, i) => f === sh.barre ? i : -1).filter(i => i >= 0), i0 = idx[0], i1 = sh.fr.length - 1 - [...sh.fr].reverse().findIndex(f => f >= 0);
+    const idx = sh.fr.map((f, i) => f === sh.barre ? i : -1).filter(i => i >= 0), i0 = idx[0], i1 = idx[idx.length - 1];
     const by = y + (sh.barre - base + .5) * rh;
     g.globalAlpha = .35 * a; g.strokeStyle = P.primary; g.lineWidth = r * 1.5; g.lineCap = 'round';
     g.beginPath(); g.moveTo(x + i0 * sw, by); g.lineTo(x + i1 * sw, by); g.stroke(); g.lineCap = 'butt';
