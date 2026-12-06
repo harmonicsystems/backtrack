@@ -885,6 +885,11 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <div class="cgrid" id="cgrid" role="group" aria-label="One bar: tap a cell for a click, again for an accent, again for off"></div>
       </div>
       <label class="slider"><span>Click</span><span class="track"><input type="range" id="cvol" min="0" max="1" step="0.05" value="1"></span><output id="cvolout">100</output></label>
+      <div class="fields two" id="syncf">
+        <div class="field"><label for="sync">Sync</label>
+          <select id="sync"><option value="0">Off</option><option value="1">With the clock</option></select></div>
+        <div class="field"><label for="snudge">Nudge</label><select id="snudge"></select></div>
+      </div>
       <div class="schint" id="cnote">Accents are the brighter click. The count shows in the big beats: turn the phone sideways, or use night mode.</div>
     </section>
 
