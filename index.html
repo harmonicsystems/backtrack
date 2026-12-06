@@ -289,8 +289,9 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .ubox{position:relative}
 .umap{display:block; width:100%; height:168px; border-radius:var(--radius); background:var(--surface)}
 .umap[hidden]{display:none}
-.urow{display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--sp-2)}
+.urow{display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; gap:var(--sp-2)}
 .urow .btn{white-space:normal; padding:8px 4px}
+.urow .btn.primary{padding:8px 4px; font-size:inherit; white-space:nowrap}
 .sharerow{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
 .sharerow:has(#copylink[hidden]){grid-template-columns:1fr}
 .sharerow .btn[hidden]{display:none}
@@ -1190,8 +1191,8 @@ body:not([data-mode="groove"]) .lstack{display:none}
     <section class="panel" id="panel-usage" role="tabpanel" hidden>
       <div class="field"><div class="flab"><label class="flabel" for="udev">This device</label><button class="linkbtn" id="umapbtn" aria-pressed="false">Thumb map</button></div><input id="udev" class="utext" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
       <div class="ubox"><pre class="usum" id="usum" tabindex="0" aria-label="Summary of the last 30 days"></pre><canvas class="umap" id="umap" role="img" aria-label="Where your fingers land, upright and sideways" hidden></canvas></div>
-      <div class="urow"><button class="btn" id="ucopysum">Copy summary</button><button class="btn" id="ucopylog">Copy 7 days</button><button class="btn" id="uexport">Export all</button></div>
-      <div class="schint"><span id="ucount"></span> Kept only in this browser, touches too; each home-screen shortcut keeps its own. Nothing is sent.</div>
+      <div class="urow"><button class="btn primary" id="ucopynew">Copy new</button><button class="btn" id="ucopysum" aria-label="Copy the summary">Summary</button><button class="btn" id="ucopylog" aria-label="Copy the last 7 days">7 days</button><button class="btn" id="uexport" aria-label="Export all as a file">Export</button></div>
+      <div class="schint"><span id="ucount"></span> <span id="unew"></span> Kept only in this browser, touches too; each home-screen shortcut keeps its own. Nothing is sent.</div>
     </section>
     <section class="panel" id="panel-mic" data-mode="mic" aria-labelledby="sheettitle" hidden>
       <ul class="points">
