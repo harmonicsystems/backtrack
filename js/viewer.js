@@ -37,8 +37,8 @@ if(!savedView){
   for(const t of d.split('/')){ const m = /^(v[a-z])-([a-z0-9]+)$/.exec(t), k = m && Object.keys(VT).find(x => VT[x] === m[1]); if(k && OK[k].includes(m[2])) V[k] = m[2]; }
 }
 setViewTokens(() => [...Object.keys(VT).filter(k => String(V[k]) !== String(DEF[k])).map(k => `${VT[k]}-${V[k]}`), ...stringsToken()]);
-const bigCv = $('bigviz'), prevCv = $('vprev'), beats = $('beats'), panel = $('panel-view');
-[bigCv, prevCv].forEach(observe);
+const bigCv = $('bigviz'), prevCv = $('vprev'), thumbCv = $('gvthumb'), beats = $('beats'), panel = $('panel-view'), list = $('panel-list');
+[bigCv, prevCv, thumbCv].forEach(observe);
 const breathing = () => S.mode === 'breathe';
 
 // The view's grid: the bar's pulses × a subdivision (or the click pattern's), over 1–4 bars, at most 32 cells. Grid is
@@ -97,7 +97,8 @@ function sync(){
   $('vborder').checked = V.border === 'on'; $('vborderrow').hidden = br;   // Groove's bars only
   $('vname').textContent = br ? BSTYLES[V.bstyle] : VIEWS[V.style];
   const subs = { click:"the click's", 1:'beats', 2:'8ths', 3:'triplets', 4:'16ths' };   // the Setup list's View row
-  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) + (capo() ? ` · ${capoWord(capo())}` : '') : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
+  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) + (capo() ? ` · ${capoWord(capo())}` : '') : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`,
+    [V.full === 'always' && 'full screen upright', !br && V.border === 'on' && 'bar border'].filter(Boolean));
   sh = null; kick();
 }
 export function setView(p){ Object.assign(V, p); sync(); }
@@ -167,17 +168,18 @@ function borderAt(B, tl, pos, lb, rest){ const bar = tl.at(pos).bar; drawBorder(
 let live = null;
 export function viewFrame(pos){
   if(LAB || !clock.tl){ live = null; return; }
-  const big = V.style !== 'grid', prev = previewing();
+  const big = V.style !== 'grid', prev = previewing(), th = listing();
   live = true;                                                       // (the silent preview stays off while playing)
   if(V.border === 'on'){
     if(beats.clientWidth) borderAt(bigB, clock.tl, pos, clock.loopBars, restMemo);
     if(prev) borderAt(prevB, clock.tl, pos, clock.loopBars, restMemo);
   }
-  if(!big && !prev) return;                                          // Grid on its own: the beats view draws itself
+  if(!big && !prev && !th) return;                                   // Grid on its own: the beats view draws itself
   const o = shape(); o.lb = clock.loopBars;
   const F = withStaff(frameAt(clock.tl, pos, o), clock.tl, pos);
   if(big && beats.clientWidth) drawViz(bigCv, V.style, F);
   if(prev) drawViz(prevCv, big ? V.style : 'dots', F);
+  if(th) drawViz(thumbCv, big ? V.style : 'dots', F);
 }
 // ---- per frame while breathing: w = where() (the same moment the circle and the swell use), t = seconds since the
 //      first inhale. Tide on its own is the DOM circle, so nothing to draw. ----
@@ -185,35 +187,42 @@ const B = { d:[4, 4, 4, 4], t:0 };
 let bd = null;
 export function viewBreath(w, t, d){
   live = true;
-  const big = V.bstyle !== 'tide', prev = previewing();
-  if(!big && !prev) return;
+  const big = V.bstyle !== 'tide', prev = previewing(), th = listing();
+  if(!big && !prev && !th) return;
   Object.assign(B, w); B.d = d; B.t = t;
   if(big && beats.clientWidth) drawBreath(bigCv, V.bstyle, B);
   if(prev) drawBreath(prevCv, V.bstyle, B);
+  if(th) drawBreath(thumbCv, V.bstyle, B);
 }
 export function viewStop(){ live = null; kick(); }
 
 // ---- the preview in Setup ▸ View: live while playing; otherwise a silent run of the current settings ----
 const previewing = () => sheetOpen() && !panel.hidden && !panel.classList.contains('behind');
+// the View row's small picture in the Setup list: the same picture, running whenever the list shows (Groove, Breathe)
+const listing = () => sheetOpen() && !list.classList.contains('behind') && (S.mode === 'groove' || S.mode === 'breathe') && !LAB;
 let prevRaf = 0, prevKey = '', prevTl = null, prevStart = performance.now();
 function previewLoop(perf){
   prevRaf = 0;
-  if(!previewing() || document.hidden || live) return;
+  const prev = previewing(), th = listing();
+  if((!prev && !th) || document.hidden || live) return;
   if(breathing()){                                                   // the pattern as it stands, breathing silently
     if(!bd){ bd = durs(); prevStart = perf; }
     const t = (perf - prevStart) / 1000;
     Object.assign(B, where(t, bd)); B.d = bd; B.t = t;
-    drawBreath(prevCv, V.bstyle, B);
+    if(prev) drawBreath(prevCv, V.bstyle, B);
+    if(th) drawBreath(thumbCv, V.bstyle, B);
   } else {
     const setup = setupOf(S), k = JSON.stringify(setup);
     if(k !== prevKey){ prevKey = k; prevTl = makeTimeline(setup); prevStart = perf; }
     const o = shape(), pos = (perf - prevStart) / 1000, rest = b => restIn(S.drop, b);
-    drawViz(prevCv, V.style === 'grid' ? 'dots' : V.style, withStaff(frameAt(prevTl, pos, { ...o, rest, lb:+S.bars }), prevTl, pos));
-    if(V.border === 'on') borderAt(prevB, prevTl, pos, +S.bars, rest);
+    const F = withStaff(frameAt(prevTl, pos, { ...o, rest, lb:+S.bars }), prevTl, pos);
+    if(prev) drawViz(prevCv, V.style === 'grid' ? 'dots' : V.style, F);
+    if(th) drawViz(thumbCv, V.style === 'grid' ? 'dots' : V.style, F);
+    if(prev && V.border === 'on') borderAt(prevB, prevTl, pos, +S.bars, rest);
   }
   prevRaf = requestAnimationFrame(previewLoop);
 }
-export function kick(){ if(!prevRaf && previewing() && !document.hidden && !live) prevRaf = requestAnimationFrame(previewLoop); }
+export function kick(){ if(!prevRaf && (previewing() || listing()) && !document.hidden && !live) prevRaf = requestAnimationFrame(previewLoop); }
 
 export function initViewer(){
   $('vchips').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if(!b) return;
@@ -255,7 +264,7 @@ export function initViewer(){
     if(e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
   });
   const mo = new MutationObserver(kick);                              // the View tab (or the sheet) shown: start the preview
-  mo.observe(panel, { attributes:true, attributeFilter:['class', 'hidden'] }); mo.observe($('sheet'), { attributes:true, attributeFilter:['class', 'open'] });
+  mo.observe(panel, { attributes:true, attributeFilter:['class', 'hidden'] }); mo.observe(list, { attributes:true, attributeFilter:['class'] }); mo.observe($('sheet'), { attributes:true, attributeFilter:['class', 'open'] });
   document.addEventListener('visibilitychange', kick);
   sync();
 }

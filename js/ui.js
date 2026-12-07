@@ -306,8 +306,13 @@ const gcell = (top, cap) => `<span class="gc"><span class="gt">${top}</span><sma
 const gbar = v => `<i class="gbar"><i style="width:${Math.round(v * 100)}%"></i></i>`;
 const gnum = n => `<b>${n}</b>`, gword = w => `<span class="w">${w}</span>`, gbadge = t => `<i class="gbadge">${t}</i>`;
 const pct = v => Math.round(v * 100);
-let viewText = ['', ''];   // what the View row says, from viewer.js (the View setting lives there)
-export function glanceView(name, cap){ viewText = [name, cap]; renderGlance(); }
+let viewText = ['', '', []];   // what the View row says, from viewer.js (the View setting lives there)
+export function glanceView(name, cap, tags = []){ viewText = [name, cap, tags]; renderGlance(); }
+// Tags: a row's settings that aren't at their defaults, one small pill each, on a line of their own under the row's
+// values. Nothing changed, no line, so a row only grows when it has something to say.
+const gtags = a => (a = a.filter(Boolean)).length ? `<span class="gtags">${a.map(t => `<i>${t}</i>`).join('')}</span>` : '';
+const lvl = v => v === '30' ? '' : ' ' + v;                          // an effect's level, left out at its default 30
+const ACCTAG = { sharp:'♯ names', flat:'♭ names', both:'♯/♭ names' }, PANTAG = { 2:'pans every 2 bars', 1:'pans every bar', b:'pans every beat' };
 const glanceHooks = { load(){}, async sessions(){ return []; } };
 export const setGlanceHooks = h => Object.assign(glanceHooks, h);
 function renderGlance(){
@@ -328,14 +333,19 @@ function renderGlance(){
     // Groove: the tempo (its stop on the seven-groove scale when the drums play), the drums' level
     const scale = `<i class="gscale">${TEMPOS.map(t => `<i${t === S.bpm ? ' class="on"' : ''}></i>`).join('')}</i>`;
     gput('gv-groove', gcell(gnum(S.bpm) + (click ? '' : scale), `bpm · ${describe().long}`)
-      + (S.beat ? gcell(gbar(+S.dvol), `${kitOf(S.kit).name} ${pct(+S.dvol)}`) : click ? '' : gcell(gbar(+S.dvol), `drums ${pct(+S.dvol)}`)));
+      + (S.beat ? gcell(gbar(+S.dvol), `${kitOf(S.kit).name} ${pct(+S.dvol)}`) : click ? '' : gcell(gbar(+S.dvol), `drums ${pct(+S.dvol)}`))
+      + gtags([+S.fine && `fine ${+S.fine > 0 ? '+' : '−'}${Math.abs(+S.fine)}%`, S.fxc !== '0' && `comp ${COMPS.find(c => c[0] === S.fxc)[1].toLowerCase()}`,
+        S.fxr !== '0' && `${S.fxr}${lvl(S.fxrl)}`, S.fxd !== '0' && `delay ${DELAYS.find(d => d[0] === S.fxd)[1].toLowerCase()}${lvl(S.fxdl)}`, S.fxt === 't' && 'tape on the track']));
     // Click: one bar of the pattern as dots (accent · beat · quiet subdivision · off), the click's level
     const c = cellsNow(), p = PATTERNS.find(x => x[0] === S.click) || PATTERNS[0], label = (M.compound && p[2]) || p[1];
     const dots = `<i class="gdots">${[...c.cells].map(v => `<i class="${['o', 'q', 'b', 'a'][v]}"></i>`).join('')}</i>`;
     gput('gv-click', S.click === 'off' ? gcell(gword('Off'), click && !S.beat ? 'silent beats' : 'drums only')
-      : gcell(dots, label.toLowerCase() + (S.count === 'off' ? '' : ' · count')) + gcell(gbar(+S.cvol), `click ${pct(+S.cvol)}`));
+      : gcell(dots, label.toLowerCase() + (S.count === 'off' ? '' : ' · count')) + gcell(gbar(+S.cvol), `click ${pct(+S.cvol)}`)
+      + gtags([S.sync === '1' && `sync${+S.snudge ? ` ${+S.snudge > 0 ? '+' : '−'}${Math.abs(+S.snudge)} ms` : ''}`]));
     // Drone: the key, the Wash's level
-    gput('gv-drone', gcell(gbadge(k), S.wash === 'on' ? (progShort() || (synth ? droneWord().toLowerCase() : 'wash')) + (S.a4 === '440' ? '' : ` · A ${S.a4}`) : 'no drone') + (S.wash === 'on' ? gcell(gbar(+S.wvol), `${synth ? 'synth' : 'wash'} ${pct(+S.wvol)}`) : ''));
+    const dOn = S.wash === 'on', ps = progShort();
+    gput('gv-drone', gcell(gbadge(k), dOn ? (ps || (synth ? droneWord().toLowerCase() : 'wash')) + (S.a4 === '440' ? '' : ` · A ${S.a4}`) : 'no drone') + (dOn ? gcell(gbar(+S.wvol), `${synth ? 'synth' : 'wash'} ${pct(+S.wvol)}`) : '')
+      + gtags([dOn && synth && ps && droneWord().toLowerCase(), dOn && PANTAG[S.fxp], dOn && S.fxt === 'd' && 'tape', S.kstep === '5' && 'keys by 4ths', ACCTAG[S.acc]]));
     // Practice: loop bars with the drop-out drawn (filled bars on, hollow off), the session length, the ramp
     const [on, off] = S.drop.split('-').map(Number), r = ramp();
     const sq = on ? `<i class="gsq">${'<i></i>'.repeat(on)}${'<i class="off"></i>'.repeat(off)}</i>` : '';
@@ -359,11 +369,11 @@ function renderGlance(){
     gput('gv-tladder', S.tlad === 'on' ? gcell(gword(ladderWords()), ladderEvery()) : gcell(gword('Off'), 'the drone stays put'));
   }
   if(!tune && !noise){
-    const cellsOn = 6, g = `<i class="ggrid">${Array.from({ length:16 }, (_, i) => `<i${i < cellsOn ? ' class="on"' : ''}></i>`).join('')}</i>`;
-    gput('gv-view', viewText[0] ? g + gcell(gword(viewText[0]), viewText[1]) : '');
+    gput('gv-view', viewText[0] ? gcell(gword(viewText[0]), viewText[1]) + gtags(viewText[2] || []) : '');
   }
   const { name, icon } = homeInfo();
-  gput('gv-save', `<img class="gtile" src="${icon}" alt="">` + gcell(gword(name), 'add to Home Screen'));
+  const oe = outEq().out;
+  gput('gv-save', `<img class="gtile" src="${icon}" alt="">` + gcell(gword(name), 'add to Home Screen') + gtags([oe !== 'off' && `${OUTS.find(o => o[0] === oe)[1].toLowerCase()} EQ`]));
 }
 // Recents: the last three distinct setups played (sessions of 20 s or more that logged a preset), newest first,
 // the current one left out. Each tile loads that setup, mode included.
@@ -944,14 +954,14 @@ const OX = f => Math.log(f / 20) / Math.log(1000), OY = db => .5 - db / 30;   //
 const OSHOW = [32, 250, 1000, 4000, 16000];   // where each band's dot sits: the shelves out where they reach their full gain
 function initOutEq(){
   $('oeqout').innerHTML = OUTS.map(([k, l]) => `<button class="btn" data-out="${k}">${l}</button>`).join('');
-  $('oeqout').addEventListener('click', e => { const b = e.target.closest('[data-out]'); if(!b) return; setOut(b.dataset.out); outEqApply(); renderOutEq(); });
+  $('oeqout').addEventListener('click', e => { const b = e.target.closest('[data-out]'); if(!b) return; setOut(b.dataset.out); outEqApply(); renderOutEq(); renderGlance(); });
   // the bands are handles on the picture: drag one up or down (turned: up is the screen's right), or focus it and use the keys
   const box = $('oeqbox');
   $('oeqh').innerHTML = OBANDS.map((_, i) => `<button class="oeqh" role="slider" tabindex="0" aria-valuemin="-12" aria-valuemax="12" data-i="${i}" style="left:${(OX(OSHOW[i]) * 100).toFixed(2)}%"></button>`).join('');
   const hs = [...$('oeqh').children];
   const put = (i, db) => {
     db = Math.max(-12, Math.min(12, Math.round(db)));
-    if(outEq().out === 'off') setOut('spk');                         // shaping while Off starts the phone's own curve
+    if(outEq().out === 'off'){ setOut('spk'); renderGlance(); }      // shaping while Off starts the phone's own curve
     if(outCurve()[i] === db){ renderOutEq(); return; }
     setBand(i, db); outEqApply(); renderOutEq();
   };
