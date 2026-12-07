@@ -88,7 +88,7 @@ export function shapes(tun, root, minor, power = false){
       for(let i = a; i <= b; i++){ const m = tun[i] + fr[i], pc = m % 12; if(m < lowM){ lowM = m; lowPc = pc; }
         hasR ||= pc === root; has3 ||= pc === third; has5 ||= pc === fifth; if(fr[i] > 0) fretted.push(i); }
       if(!hasR || (power ? !has5 : !has3 || (n >= 5 && !has5))) return;
-      const inv = lowPc === root ? 0 : reentrant ? 1.5 : 6;          // the root in the bass (re-entrant strings, like a ukulele's, rarely can)
+      const inv = lowPc === root ? 0 : reentrant ? 1.5 : 8;          // the root in the bass (re-entrant strings, like a ukulele's, rarely can)
       let fingers = fretted.length, barre = 0;
       if(fretted.length){
         const lo = Math.min(...fretted.map(i => fr[i])), hi = Math.max(...fretted.map(i => fr[i]));
@@ -99,7 +99,10 @@ export function shapes(tun, root, minor, power = false){
         if(can && fretted.length - at.length + 1 < fingers){ fingers = fretted.length - at.length + 1; barre = lo; }
         if(fingers > 4) return;
         const opens = fr.filter(f => f === 0).length, low = a, high = n - 1 - b;
-        const cost = lo * 1.1 + fingers + (hi - lo) ** 2 * .35 + low * 1.4 + high * (power ? .3 : 3) + (barre ? 1 : 0) - opens * .3 + inv - (power ? Math.min(b - a + 1, 4) * 1.2 - Math.max(0, b - a - 3) * .6 : 0);   // a power chord: up to four strings ringing beats fewer
+        // what a teacher wouldn't show: a stretch across four frets, and an open string ringing beside a finger up at the 4th fret or above
+        let odd = hi - lo === 3 ? 3 : 0;
+        for(let i = a; i <= b; i++) if(fr[i] === 0 && Math.max(i > a ? fr[i - 1] : 0, i < b ? fr[i + 1] : 0) >= 4) odd += 2;
+        const cost = lo * 1.1 + fingers + (hi - lo) ** 2 * .35 + low * 1.4 + high * (power ? .3 : 3) + (barre ? 1 : 0) - opens * .3 + odd + inv - (power ? Math.min(b - a + 1, 4) * 1.2 - Math.max(0, b - a - 3) * .6 : 0);   // a power chord: up to four strings ringing beats fewer
         seen.add(k); all.push({ fr: fr.slice(), cost, lo, hi, barre });
       } else {
         seen.add(k); all.push({ fr: fr.slice(), cost: a * 1.4 + (n - 1 - b) * (power ? .5 : 3) - n * .3 + inv, lo: 0, hi: 0, barre: 0 });
