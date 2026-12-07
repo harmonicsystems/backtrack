@@ -61,6 +61,12 @@ export const tuneOf = a => Object.keys(TUNES).find(k => TUNES[k][1].join('.') ==
 // above it), a reach of four frets, muted strings only at the edges, only the chord's notes, root and third always,
 // the fifth when there are five strings or more, and the root in the bass where it can be. Scored for a low position, few fingers, a
 // small reach, few muted strings (a muted top string costs more than a muted bass string) and open strings ringing.
+const STD = '40.45.50.55.59.64';
+// by root, C first: majors, then minors (x = muted, low string first)
+const STDSHAPES = [
+  ['x32010', 'x46664', 'xx0232', 'x68886', '022100', '133211', '244322', '320003', '466544', 'x02220', 'x13331', 'x24442'],
+  ['x35543', 'x46654', 'xx0231', 'x68876', '022000', '133111', '244222', '355333', '466444', 'x02210', 'x13321', 'x24432'],
+];
 const cache = new Map();
 export function shapes(tun, root, minor, power = false){
   const key = `${tun.join('.')}/${root}/${minor}/${power}`; if(cache.has(key)) return cache.get(key);
@@ -111,6 +117,14 @@ export function shapes(tun, root, minor, power = false){
     rec(0);
   }
   all.sort((x, y) => x.cost - y.cost);
+  // standard tuning: the shape every teacher teaches comes first (open where the key has one, else the E- or A-form barre)
+  const conv = !power && tun.join('.') === STD && STDSHAPES[minor ? 1 : 0][root];
+  if(conv){ const fr = conv.split('').map(c => c === 'x' ? -1 : +c), i = all.findIndex(x => x.fr.join() === fr.join());
+    const it = i >= 0 ? all.splice(i, 1)[0] : (() => { const f = fr.filter(v => v > 0), lo = f.length ? Math.min(...f) : 0;
+      const at = fr.map((v, j) => v === lo ? j : -1).filter(j => j >= 0);
+      const barre = at.length > 1 && fr.slice(at[0], at[at.length - 1] + 1).every(v => v >= lo) ? lo : 0;
+      return { fr, cost: 0, lo, hi: f.length ? Math.max(...f) : 0, barre }; })();
+    all.unshift(it); }
   const top = all.slice(0, 6); cache.set(key, top); return top;
 }
 
