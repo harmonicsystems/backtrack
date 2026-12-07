@@ -14,7 +14,7 @@ const pcOf = m => ((m % 12) + 12) % 12;
 // accidental takes the app's own name for that pitch. pos: the staff step (C4 = 28, each letter one step).
 // K = { id, name, sig } (keyWritten: with note names set to Sharps, D♭ is written C♯ major).
 const FLATS = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
-function spell(midi, K){
+export function spell(midi, K){
   const kp = CHROMA.indexOf(K.id), pc = pcOf(midi), off = (pc - kp + 12) % 12;
   let li = (LET.indexOf(K.name[0]) + DEG[off]) % 7, acc = ((pc - LPC[li] + 18) % 12) - 6;
   if(Math.abs(acc) > 1){ const nm = FLATS[pc]; li = LET.indexOf(nm[0]); acc = nm[1] === '♭' ? -1 : 0; }
@@ -50,7 +50,7 @@ export function staffInfo(bar, R = null){
   const tonic = spell(60 + home, K).name, called = keyLabel(CHROMA[home]);
   // the key as the menu names it, where that isn't how it's written: "D♯ = E♭ major" (Sharps), "A♭ = G♯ minor"
   const as = called.split('/').includes(tonic) ? '' : `${called} = `;
-  const I = { sig, keyLine: `${as}${tonic} ${mode} · ${sigLabel(sig)}`, on: S.wash === 'on', count: bar < 0, cur: null, next: null };
+  const I = { K, sig, keyLine: `${as}${tonic} ${mode} · ${sigLabel(sig)}`, on: S.wash === 'on', count: bar < 0, cur: null, next: null };
   if(!I.on) return I;
   I.cur = chordAt(bar, R, K, home);
   const nx = chordAt(bar + 1, R, K, home);
