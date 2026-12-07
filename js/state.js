@@ -395,7 +395,7 @@ export function synthToken(t){
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', tspeed:'8', tcents:'show', a4:'440', kstep:'1', acc:'key' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', tspeed:'8', tcents:'show', a4:'440', kstep:'1', acc:'key', sync:'0', snudge:'0' };
 
 // Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
@@ -755,7 +755,7 @@ export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol,
-                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4, kstep:S.kstep, acc:S.acc })); }catch(e){}
+                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4, kstep:S.kstep, acc:S.acc, sync:S.sync, snudge:S.snudge })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
@@ -798,7 +798,7 @@ function seedDevice(saved){
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','drop','click','tspeed','tcents','a4','kstep','acc']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','drop','click','tspeed','tcents','a4','kstep','acc','sync','snudge']) if(saved[k] != null) S[k] = String(saved[k]);
   if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns

@@ -3,11 +3,13 @@ import { S, droneAt, progCode, progEvery, progMinor, washWanted } from './state.
 import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop, fxRun } from './audio.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn, rampString } from './timeline.js';
 import { loadKit, scheduleBeat } from './machine.js';
+import { syncBegin, syncSample, syncOffset, syncKeep } from './sync.js';
 
 // t0 is bar 0's downbeat in ctx time; tl (the timeline) turns bars and cells into seconds from t0 and back.
 // live: the groove is on the clock (false when stopped, or when the loop couldn't load). endBar: the scheduler puts
 // nothing on the clock from this bar on (a session length). beatSec/barSec/rate: the current bar's, for the lab.
-export const clock = { t0:0, tl:null, countBars:0, endBar:Infinity, live:false, loopBars:16, beatSec:.625, barSec:2.5, rate:1 };
+// firstBar: the first bar played (0, or with Sync a bar of today's shared grid); sync: { epoch, nudge() } while synced.
+export const clock = { t0:0, tl:null, countBars:0, firstBar:0, sync:null, endBar:Infinity, live:false, loopBars:16, beatSec:.625, barSec:2.5, rate:1 };
 
 let src = null, out = null, schedTimer = 0, scheduled = 0;   // scheduled = bars whose events are already on the clock
 const muteAt = new Map();                                     // bar → drum level scheduled for it (1 playing, 0 drop-out)
@@ -71,7 +73,8 @@ function droneBar(b){
 // One looping source (or none: the click alone). Loop points come from the tempo, not the file edges.
 // isCurrent() is checked after the (possibly slow) load: a stop or restart meanwhile means this start is stale.
 // extra: a routine's fields for the session ({ routine, bpm }: app.js), laid over g for the timeline only.
-export async function grooveStart(isCurrent, g = S, extra = null){
+// sync: { nudge() } (ms) to play on the wall clock's shared grid (sync.js) with a steady tempo, joining on its next bar line.
+export async function grooveStart(isCurrent, g = S, extra = null, sync = null){
   G = g;
   const drums = g.sound !== 'click', src0 = () => extra ? { ...g, ...extra } : g;
   let buf = null, loop0 = drums ? setupOf(src0()).loop : 0;
@@ -89,23 +92,38 @@ export async function grooveStart(isCurrent, g = S, extra = null){
     out = ctx.createGain(); src.connect(out).connect(bus.drums);   // per-loop gain: drop-outs and the stop fade live here
   } else { src = null; out = null; }
   newClickBus(); fxTempo(quarterOf(tl, 0), 0);
-  clock.t0 = ctx.currentTime + .1 + clock.countBars * tl.barSecOf(0);
+  clock.sync = null; clock.firstBar = 0;
+  if(sync){
+    // bar 0 is the epoch's line: t0 is in the past, and the groove joins on the first bar line its count-in can reach
+    // a fresh context's first timestamps run ~20 ms off (measured in Chromium): a third of a second of them, the last kept
+    const epoch = syncBegin();
+    for(let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, 40)); syncSample(epoch); }
+    syncKeep(4);
+    if(!isCurrent()) return false;
+    const off = syncOffset();
+    if(off != null){
+      clock.t0 = off + sync.nudge() / 1000; clock.sync = { epoch, nudge: sync.nudge };
+      clock.firstBar = Math.max(1, tl.barAtOrAfter(ctx.currentTime + .25 + clock.countBars * tl.barSecOf(0) - clock.t0));
+    }
+  }
+  if(!clock.sync) clock.t0 = ctx.currentTime + .1 + clock.countBars * tl.barSecOf(0);
+  const fb = clock.firstBar, start = clock.t0 + tl.barStart(fb), bsec = tl.barSecOf(fb);
   fxPanStop();                                                     // the drone's pan starts again on this session's bars
   fxRun(true);                                                     // and the tape hisses while it plays
-  if(clock.countBars) fxPanBar(-1, clock.t0 - tl.barSecOf(0), tl.barSecOf(0), tl.meter.beats.length);
-  if(src) src.start(clock.t0, src.loopStart);
-  scheduleClicks(liveT(), tl, -clock.countBars, 0);               // the count-in: one bar of the meter's pulses
+  if(clock.countBars) fxPanBar(fb - 1, start - bsec, bsec, tl.meter.beats.length);
+  if(src) src.start(start, src.loopStart + (fb % setup.bars) * 240 / loop0);
+  scheduleClicks({ t0: start, click: liveT().click }, tl, -clock.countBars, 0);   // the count-in: one bar of the meter's pulses
   // a settings restart keeps the drone flowing: if a progression left it elsewhere (or on home's root, but minor where
   // home is major), it comes back to the first step with the first bar line
   droneIssued.clear(); clock.live = true;                          // (live before the drone is touched: its hooks read the bar from the clock)
-  const home = droneAt(-1, S, tl.routine), now = droneNow();
+  const home = droneAt(fb - 1, S, tl.routine), now = droneNow();
   if(moving() && now){
     // a move still scheduled on the old bar lines would land in this count-in and stay for the whole first step
     // (measured: Root ↔ 4th restarted a bar before its move played F where C was due): the drone starts again instead
     if(movePending()){ washStop(.3); washStart(.3); }
-    else if(!sameDrone(now, home) || (S.dsrc === 'synth' && !!now.minor !== progMinor(-1))) washTo(home.key, home.rate, ctx.currentTime + .1, tl.barSecOf(0) * progEvery(S), -1, tl.routine);
+    else if(!sameDrone(now, home) || (S.dsrc === 'synth' && !!now.minor !== progMinor(fb - 1))) washTo(home.key, home.rate, ctx.currentTime + .1, tl.barSecOf(0) * progEvery(S), fb - 1, tl.routine);
   }
-  scheduled = 0; muteAt.clear(); scheduleAhead();
+  scheduled = fb; muteAt.clear(); scheduleAhead();
   return true;
 }
 // A glide's next loop, decoded ahead of its bar line.
@@ -134,7 +152,7 @@ function switchLoop(b, t, now, buf, bpm){
 
 // Fade out over 40 ms instead of cutting (an instant stop mid-hit is an audible pop).
 export function grooveStop(){
-  clearInterval(schedTimer); dropClickBus(); clock.live = false; G = S; prep = null; mT.open = [];
+  clearInterval(schedTimer); dropClickBus(); clock.live = false; clock.sync = null; G = S; prep = null; mT.open = [];
   fxPanStop();
   if(!src) return;
   const s = src, o = out, g = out.gain, now = ctx.currentTime; src = null; out = null;
@@ -151,10 +169,22 @@ function scheduleAhead(){
     const tl = clock.tl, now = ctx.currentTime;
     // a glide's next loop decodes a few bars ahead of the line it's needed on
     if(src && tl.routine && !prep) for(let b = scheduled; b < scheduled + 6; b++) if(tl.loopOf(b) !== curLoop){ prepLoop(tl.loopOf(b)); break; }
+    // Sync: measure again, and if this device has drifted from the wall clock's grid (or the Nudge moved), the next
+    // bar to schedule lands where it should; the loop restarts there in place with switchLoop's 12 ms crossfade.
+    let fix = 0;
+    if(clock.sync){
+      syncSample(clock.sync.epoch);
+      const off = syncOffset(); if(off != null){ const err = off + clock.sync.nudge() / 1000 - clock.t0; if(Math.abs(err) > .002) fix = err; }
+    }
     while(scheduled < clock.endBar && clock.t0 + tl.barStart(scheduled) < now + 2 * tl.barSecOf(scheduled)){
-      const b = scheduled, t = clock.t0 + tl.barStart(b);
+      const b = scheduled;
       let switched = false;
-      if(src && b > 0 && tl.loopOf(b) !== curLoop){           // the glide crosses into another loop on this bar line
+      if(fix){
+        clock.t0 += fix; emit('sync', { bar:b, ms: Math.round(fix * 1e4) / 10 }); fix = 0;
+        if(src){ switchLoop(b, clock.t0 + tl.barStart(b), now, src.buffer, curLoop); switched = true; }
+      }
+      const t = clock.t0 + tl.barStart(b);
+      if(src && !switched && b > 0 && tl.loopOf(b) !== curLoop){           // the glide crosses into another loop on this bar line
         const want = tl.loopOf(b);
         if(!prep || prep.bpm !== want) prepLoop(want);
         if(prep.buf){ switchLoop(b, t, now, prep.buf, want); switched = true; }

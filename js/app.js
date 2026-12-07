@@ -19,6 +19,7 @@ import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, n
 import { LOOPS } from './timeline.js';
 import { initSing } from './sing.js';
 import { initUsage, track, noteChange } from './usage.js';
+import { NUDGES } from './sync.js';
 
 // The beat-view lab loads only with ?lab; until it arrives (or without ?lab) these hooks do nothing.
 let lab = null;
@@ -104,10 +105,11 @@ function tick(){
   const pos = heardPos(perf), tl = clock.tl;           // the raw audio clock, unless the lab switches to "what you hear"
   if(tl){
     const w = tl.at(pos), M = tl.meter;                // the timeline turns the position into bar · beat · cell
-    const cb = pos < 0 ? -1 : w.bar; face.drone(droneCue(cb), cueSyl(cb));
+    const p0 = tl.barStart(clock.firstBar), fb = clock.firstBar;   // the first bar played: 0, or a synced grid's
+    const cb = pos < p0 ? fb - 1 : w.bar; face.drone(droneCue(cb), cueSyl(cb));
     if(cb !== chordBar){ chordBar = cb; chordNow(progCode() === 'x' && washWanted() ? (cb < 0 ? 0 : Math.floor(cb / progEvery()) % chordSteps().length) : -1); }   // Setup ▸ Chords marks it
-    if(pos < 0 && !clock.countBars) face.preroll();
-    else if(pos < 0) face.count(w.bar < -1 ? 0 : w.beat);   // the first 0.1 s (before the count-in bar) reads as beat 1
+    if(pos < p0 && (!clock.countBars || (clock.sync && w.bar < fb - 1))) face.preroll();   // (synced: waiting for the grid's bar line)
+    else if(pos < p0) face.count(w.bar < fb - 1 ? 0 : w.beat);   // the first 0.1 s (before the count-in bar) reads as beat 1
     else {
       const key = w.bar * 64 + w.beat, newBeat = key !== lastBeat, newCell = w.bar !== lastBar || w.cell !== lastCell;
       lastBeat = key; lastBar = w.bar; lastCell = w.cell;
@@ -149,8 +151,10 @@ async function start(keepWash, explained){
   if(runMode === 'breathe'){ breathStart(); tick(); return; }
   flatSwell();
   if(runMode === 'tune'){ tuneStart(sid); return; }
-  const rt = grooveRt(keepWash); prefetchLoops(rt);
-  const ok = await grooveStart(() => sid === session && running, S, rt);
+  // Sync: a steady tempo on the wall clock's shared grid (a ramp or a glide would need both devices to start together)
+  const sy = S.sync === '1', rt = sy ? { ramp:'0' } : grooveRt(keepWash); if(!sy) prefetchLoops(rt);
+  if(sy && !keepWash && (S.ramp !== '0' || S.tobpm || S.tokey)) toast('Sync plays a steady tempo: the ramp and Arrive wait until Sync is off.', { ms:5000 });
+  const ok = await grooveStart(() => sid === session && running, S, rt, sy ? { nudge: () => +S.snudge || 0 } : null);
   if(sid !== session) return;                          // stopped or restarted while loading: that session owns the screen now
   if(!ok){ face.offline(); return; }
   tick();
@@ -159,7 +163,7 @@ function stop(keepWash){
   const wasRunning = running;
   if(held) pausedMs += performance.now() - heldAt;
   if(keepWash && running && ctx){                      // a settings restart: the bars or cycles done so far still count
-    if(runMode === 'groove' && clock.live && clock.tl) doneBefore += Math.max(0, clock.tl.at(ctx.currentTime - clock.t0).bar);
+    if(runMode === 'groove' && clock.live && clock.tl) doneBefore += Math.max(0, clock.tl.at(ctx.currentTime - clock.t0).bar - clock.firstBar);
     else if(runMode === 'breathe' && bclock.live) doneBefore += Math.floor(Math.max(0, ctx.currentTime - bclock.t0) / bclock.cycle);
   }
   clearInterval(endTimer); endT = endFade = 0; clock.endBar = Infinity; bclock.endT = 0;
@@ -188,7 +192,7 @@ function unhold(){
 
   // settings changed while paused: restart with them. A routine ending at a time of day restarts too, so the glide
   // fits the time left (the pause moved its arrival, not the clock on the wall).
-  if(pendingRestart || (S.len[0] === '@' && (runMode === 'groove' ? !!(S.tobpm || S.tokey) : runMode === 'noise' && !!noiseTo()))){ pendingRestart = false; stop(true); start(true); return; }
+  if(pendingRestart || (runMode === 'groove' && clock.sync) || (S.len[0] === '@' && (runMode === 'groove' ? !!(S.tobpm || S.tokey) : runMode === 'noise' && !!noiseTo()))){ pendingRestart = false; stop(true); start(true); return; }
   if(ms) ms.playbackState = 'playing'; wake(); quietOn(); lastBeat = -1; tick();
 }
 function resumeHeld(){ unlock(); if(ctx.state === 'running') unhold(); }   // otherwise the context's statechange unholds once it runs
@@ -320,9 +324,9 @@ function checkEnd(){
       endT = now + 30; armEnd(30);
     } else if(runMode === 'groove'){
       const tl = clock.tl; if(!tl || !clock.live) return;
-      const next = Math.max(0, tl.at(now - clock.t0).bar) + 1;
+      const next = Math.max(clock.firstBar, tl.at(now - clock.t0).bar) + 1;   // (bars count from the first one played: 0, or a synced grid's)
       let due;
-      if(spec.loops) due = Math.max(next, spec.loops * clock.loopBars - doneBefore);
+      if(spec.loops) due = Math.max(next, clock.firstBar + spec.loops * clock.loopBars - doneBefore);
       else if(secLeft(spec) <= 0) due = next;
       else return;
       const f = Math.min(1.5, tl.barSecOf(due - 1));
@@ -351,7 +355,7 @@ function sessionLeft(){
   if(spec.min || spec.until) return { sec: Math.max(0, secLeft(spec)) };
   if(runMode === 'groove'){
     if(!clock.tl) return null;
-    const bar = Math.max(0, clock.tl.at(ctx.currentTime - clock.t0).bar) + doneBefore;
+    const bar = Math.max(0, clock.tl.at(ctx.currentTime - clock.t0).bar - clock.firstBar) + doneBefore;
     return { count: Math.max(0, Math.ceil((spec.loops * clock.loopBars - bar) / clock.loopBars)), unit:'loop' };
   }
   const n = Math.floor(Math.max(0, ctx.currentTime - bclock.t0) / bclock.cycle) + doneBefore;
@@ -545,6 +549,15 @@ function quickShow(){
   $('qbpmdn').disabled = S.bpm <= list[0]; $('qbpmup').disabled = S.bpm >= list[list.length - 1];
 }
 $('qkeydn').addEventListener('click', () => stepKey(-1)); $('qkeyup').addEventListener('click', () => stepKey(1));
+// Sync (Setup ▸ Click): this device plays on the wall clock's shared grid (sync.js), so two devices with the same link
+// play one groove; the Nudge (ms, later +) is set by ear per speaker and applies from the next bar while playing.
+NUDGES.forEach(v => $('snudge').append(new Option(v ? `${v > 0 ? '+' : '−'}${Math.abs(v)} ms` : '0 ms', String(v))));
+$('snudge').value = NUDGES.includes(+S.snudge) ? S.snudge : '0';
+$('sync').addEventListener('change', () => {
+  S.sync = $('sync').value; update(); restart();
+  if(S.sync === '1') toast('Sync: open the same link on both devices and press play on each. They join on the same bar line. If the two sound apart, nudge one until they meet.', { ms:8000 });
+});
+$('snudge').addEventListener('change', () => { S.snudge = $('snudge').value; update(); });
 $('kstep').addEventListener('change', () => {
   S.kstep = $('kstep').value; update();
   toast(S.kstep === '5' ? 'Key steps go round the circle: ⏭ and › up a 4th (C → F → B♭), ⏮ and ‹ up a 5th (C → G → D).' : 'Key steps: a half step at a time.', { ms:6000 });
