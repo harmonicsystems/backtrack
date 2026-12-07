@@ -298,7 +298,19 @@ export const TDEFAULTS = {tinst:'C', tlines:'rfo', treg:'auto', tdrone:'wash', t
 // ---- Noise mode (noise.js plays it): a color, a five-band EQ (dB, '.'-joined), waves (period in s, 0 = off) and their
 //      depth (%). The level (nvol) is the phone's own, like the other volumes. ----
 // tosound (a texture or a color), towave, toswell: where a timed session arrives ('' keeps what it started with).
-export const NDEFAULTS = {ncolor:'pink', neq:'0.0.0.0.0', nwave:'0', nswell:'50', tosound:'', towave:'', toswell:''};
+// ndrone: the Wash under the noise ('off', 'on' steady, 'with' the waves, 'gap' between them), in S.key; its level
+// (ndvol) is the phone's own, like nvol.
+export const NDEFAULTS = {ncolor:'pink', neq:'0.0.0.0.0', nwave:'0', nswell:'50', tosound:'', towave:'', toswell:'', ndrone:'off'};
+// The drone's level: its own under the noise, the Drone level elsewhere.
+export const droneVol = () => +(S.mode === 'noise' ? S.ndvol : S.wvol);
+export const NDRONES = [['off','Off','No drone: the noise alone.'], ['on','Steady','The Wash at one level under the noise.'],
+  ['with','With the waves','The drone swells and brightens as each wave rises, and sinks back as it washes out.'],
+  ['gap','Between waves','The drone comes up as each wave washes out and tucks under as the next one rises: the noise and the tone trade places.']];
+const NDCODE = { on:'s', with:'w', gap:'b' };
+// Does the drone follow the waves (and which way)? Only with waves on; otherwise it's steady.
+export const droneFollows = (g = S) => (g.ndrone === 'with' || g.ndrone === 'gap') ? g.ndrone : '';
+// "Wash in E♭ · with the waves" (the guide, the album line), '' without a drone
+export const noiseDroneLine = (g = S) => g.ndrone && g.ndrone !== 'off' ? `Wash in ${keyLabel(g.key)}` + (+g.nwave ? { on:'', with:' · with the waves', gap:' · between waves' }[g.ndrone] : '') + tuningTag() : '';
 export const NCOLORS = [['white','White'],['pink','Pink'],['brown','Brown'],['grey','Grey'],['blue','Blue'],['violet','Violet']];
 export const NNOTES = { white:'Equal energy at every frequency: bright and hissy.', pink:'Equal energy in every octave: softer and fuller than white.',
   brown:'Falls 6 dB an octave: deep and rumbly.', grey:'Pink with the lows and highs lifted, where the ear hears less: closer to even across the range.',
@@ -327,7 +339,7 @@ export const tuneLabel = () => `Tune in ${keyLabel(writtenKey())}` + (S.tinst ==
 export const tuneHome = () => (S.tinst === 'C' ? '' : inst()[1] + ' ') + `Tune in ${keyShort(writtenKey())}`;        // "B♭ Tune in C": fits under an icon
 
 // what the drone plays depends on the mode: the Wash on/off in Groove, the sound choice in Breathe, on/off in Tune
-export const washWanted = () => S.mode === 'noise' ? false : S.mode === 'breathe' ? S.bsound === 'wash' : S.mode === 'tune' ? S.tdrone === 'wash' : S.wash === 'on';
+export const washWanted = () => S.mode === 'noise' ? S.ndrone !== 'off' : S.mode === 'breathe' ? S.bsound === 'wash' : S.mode === 'tune' ? S.tdrone === 'wash' : S.wash === 'on';
 
 // The beat-view lab: read before the first render rewrites the URL, and carried along in it afterwards.
 export const LAB = new URLSearchParams(location.search).has('lab');
@@ -395,7 +407,7 @@ export function synthToken(t){
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', tspeed:'8', tcents:'show', a4:'440', kstep:'1', acc:'key', sync:'0', snudge:'0' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', a4:'440', kstep:'1', acc:'key', sync:'0', snudge:'0' };
 
 // Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
@@ -560,6 +572,7 @@ export function conform(){
   if(!NCOLORS.some(c => c[0] === S.ncolor)) S.ncolor = 'pink';
   if(!/^-?\d{1,2}(\.-?\d{1,2}){4}$/.test(S.neq)) S.neq = NDEFAULTS.neq;
   if(!NWAVES.includes(S.nwave)) S.nwave = '0';
+  if(!NDRONES.some(d => d[0] === S.ndrone)) S.ndrone = 'off';
   if(!(+S.nswell >= 0 && +S.nswell <= 100)) S.nswell = NDEFAULTS.nswell;
   if(!TEXTURES.some(t => t[0] === S.tosound) && !NCOLORS.some(c => c[0] === S.tosound)) S.tosound = '';
   if(!NWAVES.includes(S.towave)) S.towave = '';
@@ -588,6 +601,7 @@ export function presetString(mode = S.mode){
     if(S.nswell !== NDEFAULTS.nswell) t.push('s' + S.nswell);
     if(S.len !== '0') t.push('t' + lenToken(S.len));
     if(S.tosound || S.towave !== '' || S.toswell !== '') t.push('a' + S.tosound + (S.towave !== '' ? '.w' + S.towave : '') + (S.toswell !== '' ? '.s' + S.toswell : ''));
+    if(S.ndrone !== 'off') t.push('d' + NDCODE[S.ndrone] + '.' + S.key);        // the drone and its key: ds.C, dw.Eb, db.A
     return t.join('/');
   }
   if(mode === 'tune'){
@@ -679,6 +693,7 @@ export function applyPreset(str){
       else if((g = /^t(@\d{4})$/.exec(t)) && lenFrom(g[1], 0, 'x')) S.len = lenFrom(g[1], 0, 'x');
       else if((g = /^a(deep|fan|rain|falls|surf|white|pink|brown|grey|blue|violet)?(?:\.w(0|6|8|10|12|16))?(?:\.s(\d{1,3}))?$/.exec(t)) && t !== 'a'){
         S.tosound = g[1] || ''; S.towave = g[2] || ''; S.toswell = g[3] != null && +g[3] <= 100 ? String(+g[3]) : ''; }
+      else if((g = /^d([swb])\.([A-G]b?)$/.exec(t)) && CHROMA.includes(g[2])){ S.ndrone = { s:'on', w:'with', b:'gap' }[g[1]]; S.key = g[2]; }
     }
     conform();
     return true;
@@ -755,7 +770,7 @@ export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol,
-                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4, kstep:S.kstep, acc:S.acc, sync:S.sync, snudge:S.snudge })); }catch(e){}
+                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, a4:S.a4, kstep:S.kstep, acc:S.acc, sync:S.sync, snudge:S.snudge })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
@@ -776,7 +791,7 @@ export function switchMode(mode){
 export function deviceTokens(){
   const t = [];
   if(S.a4 !== '440') t.push('a' + S.a4);
-  for(const [k, c, d] of [['dvol','dv',.9],['wvol','wv',.6],['cvol','cv',1],['nvol','nv',.6]]) if(Math.abs(+S[k] - d) > 1e-6) t.push(c + Math.round(+S[k] * 100));
+  for(const [k, c, d] of [['dvol','dv',.9],['wvol','wv',.6],['cvol','cv',1],['nvol','nv',.6],['ndvol','nd',.3]]) if(Math.abs(+S[k] - d) > 1e-6) t.push(c + Math.round(+S[k] * 100));
   if(S.tspeed !== '8') t.push('ts' + S.tspeed);
   if(S.tcents !== 'show') t.push('th');
   if(S.kstep === '5') t.push('k4');
@@ -788,7 +803,7 @@ function seedDevice(saved){
   for(const t of d.split('/')){
     let m;
     if((m = /^a(440|442|432)$/.exec(t))){ if(saved.a4 == null) S.a4 = m[1]; }
-    else if((m = /^(dv|wv|cv|nv)(\d{1,3})$/.exec(t))){ const k = { dv:'dvol', wv:'wvol', cv:'cvol', nv:'nvol' }[m[1]]; if(saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
+    else if((m = /^(dv|wv|cv|nv|nd)(\d{1,3})$/.exec(t))){ const k = { dv:'dvol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }[m[1]]; if(saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
     else if((m = /^ts(4|8|12)$/.exec(t))){ if(saved.tspeed == null) S.tspeed = m[1]; }
     else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
     else if(t === 'k4'){ if(saved.kstep == null) S.kstep = '5'; }
@@ -798,7 +813,7 @@ function seedDevice(saved){
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','drop','click','tspeed','tcents','a4','kstep','acc','sync','snudge']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','a4','kstep','acc','sync','snudge']) if(saved[k] != null) S[k] = String(saved[k]);
   if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns

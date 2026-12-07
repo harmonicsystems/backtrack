@@ -1,5 +1,5 @@
 // The audio engine: one AudioContext, its buses, file loading, the drone player, clicks and reference tones.
-import { S, FREQ, washWanted, tuning, synthSpec, synthVoicing, droneAt, progMinor } from './state.js';
+import { S, FREQ, washWanted, droneVol, tuning, synthSpec, synthVoicing, droneAt, progMinor } from './state.js';
 import { makeBank } from './synth.js';
 import { makeFx, fxSpec } from './fx.js';
 import { makeOutEq } from './outeq.js';
@@ -57,7 +57,7 @@ export function ensureCtx(){
     fx = makeFx(ctx, bus.session); bus.drums.disconnect(); bus.drums.connect(fx.drums);
     bus.wash.connect(bus.swellLP).connect(bus.swellAmp).connect(fx.drone);
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
-    bus.drums.gain.value = +S.dvol; bus.wash.gain.value = +S.wvol; bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol;
+    bus.drums.gain.value = +S.dvol; bus.wash.gain.value = droneVol(); bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol;
     // Lock screen / media widget / CarPlay Pause and Play go straight to the AudioContext in WebKit
     // (AudioContext::didReceiveRemoteControlCommand: Pause → suspendPlayback, Play → mayResumePlayback),
     // not to navigator.mediaSession handlers; calls and Siri interrupt it the same way. So the context's own
@@ -264,7 +264,7 @@ export const synthTone = () => { if(bank) bank.morph(synthSpec(), bank.at(ctx.cu
 // on the clock (Tune re-learns the room's floor after it).
 export function washStart(fade){
   if(!washWanted()) return Promise.resolve();
-  if(S.dsrc === 'synth'){ washGen++; synthStart(fade); return Promise.resolve(); }
+  if(S.dsrc === 'synth' && S.mode !== 'noise'){ washGen++; synthStart(fade); return Promise.resolve(); }   // (under the noise it's always the Wash)
   const gen = washGen, d = hooks.drone() || firstStep();
   return washQ = washQ.then(async () => {
     let buf; try{ buf = await getBuf('wash-' + d.key); }catch(e){ return; }
