@@ -1235,7 +1235,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <p class="vnote" id="vsticknote"></p>
       </div>
       <div class="fields vstickf" id="vfretf" hidden>
-        <div class="field"><label for="vharm">Picture</label>
+        <div class="field"><div class="flab"><label for="vharm">Picture</label><span class="accsel" id="vcapof" hidden><span class="accshow" id="vcaposhow" aria-hidden="true">no capo</span><select id="vcapo" aria-label="Capo"><option value="0">No capo</option><option value="a">Capo: Auto, the easiest shapes</option><option value="1">Capo 1</option><option value="2">Capo 2</option><option value="3">Capo 3</option><option value="4">Capo 4</option><option value="5">Capo 5</option><option value="6">Capo 6</option><option value="7">Capo 7</option></select></span></div>
           <select id="vharm"><option value="staff">Staff</option><option value="fret">Frets</option><option value="power">Power</option></select></div>
         <p class="vnote" id="vstaffnote" hidden>The drone’s notes on a grand staff, in the key’s signature. Before a chord change, the next chord waits on the right.</p>
         <div class="field" id="vstrf" hidden><div class="flab"><label for="vstrtext">Strings</label><span class="accsel"><span class="accshow" id="vstrshow" aria-hidden="true">your own</span><select id="vstrings" aria-label="Tunings"></select></span></div><input type="text" id="vstrtext" class="strtext" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="D♭ A♭ D♭ G♭ A♭ D♭" title="Any tuning, 3 to 8 strings: chord shapes are worked out from them"></div>
