@@ -585,6 +585,9 @@ body[data-border="on"][data-mode="groove"]:not(.lab) .barborder{display:block}
 .vstickf{grid-template-columns:minmax(0, 7.6em) minmax(0, 1fr); align-items:center; min-height:68px}
 .vnote{margin:0; font-size:12px; line-height:1.35; color:var(--text-muted); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden}
 .vnote[hidden]{display:none}
+.strtext{width:100%; min-height:40px; font:inherit; font-size:16px; padding:6px 8px; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface); color:var(--text)}
+.field[hidden]{display:none}
+.strtext.bad{border-color:var(--text-muted); border-style:dashed}
 @media (max-width: 350px){ .vnote{font-size:11px; line-height:1.2; -webkit-line-clamp:5} }
 .vpick{display:inline-flex; align-items:center; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface)}
 .vpick button{height:44px; min-width:44px; border:0; background:none; color:var(--text); font-size:20px; cursor:pointer}
@@ -1226,7 +1229,12 @@ body:not([data-mode="groove"]) .lstack{display:none}
           <select id="vstick"><option value="kit">Kit</option><option value="sticks">Letters</option><option value="body">Body</option><option value="quad">Quadrants</option></select></div>
         <p class="vnote" id="vsticknote"></p>
       </div>
-      <p class="vnote" id="vstaffnote" hidden>The drone’s notes on a grand staff, in the key’s signature. Before a chord change, the next chord waits on the right.</p>
+      <div class="fields vstickf" id="vfretf" hidden>
+        <div class="field"><label for="vharm">Picture</label>
+          <select id="vharm"><option value="staff">Staff</option><option value="fret">Frets</option><option value="power">Power</option></select></div>
+        <p class="vnote" id="vstaffnote" hidden>The drone’s notes on a grand staff, in the key’s signature. Before a chord change, the next chord waits on the right.</p>
+        <div class="field" id="vstrf" hidden><div class="flab"><label for="vstrtext">Strings</label><span class="accsel"><span class="accshow" id="vstrshow" aria-hidden="true">your own</span><select id="vstrings" aria-label="Tunings"></select></span></div><input type="text" id="vstrtext" class="strtext" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="D♭ A♭ D♭ G♭ A♭ D♭" title="Any tuning, 3 to 8 strings: chord shapes are worked out from them"></div>
+      </div>
       <label class="vcheck"><input type="checkbox" id="vfull"> Full screen upright too, not only turned · swipe it or tap ‹ › to change</label>
       <label class="vcheck" id="vborderrow"><input type="checkbox" id="vborder"> Bar border: a line round the edge, one side per bar</label>
     </section>
