@@ -10,7 +10,7 @@ import { frameAt, drawViz, drawBreath, observe, SWAYS, BSTYLES, howText } from '
 import { stickingOf, beatOf } from './machine.js';
 import { grid } from './grid.js';
 import { staffInfo } from './staff.js';
-import { fretInfo, TUNES, strings, setStrings, stringsToken, tuneOf, parseStrings, stringsText } from './fret.js';
+import { fretInfo, TUNES, strings, setStrings, stringsToken, tuneOf, parseStrings, stringsText, capo, setCapo } from './fret.js';
 import { $, sheetOpen, turned, glanceView, setViewTokens, writeUrl } from './ui.js';
 
 // The Sway pictures (side to side, full width) share one chip; ‹ › and swipes step through each of them.
@@ -90,22 +90,24 @@ function sync(){
   }
   document.querySelectorAll('#vchips [data-v]').forEach(b => b.setAttribute('aria-pressed', br ? b.dataset.v === V.bstyle : b.dataset.v === V.style || (sw && b.dataset.v === 'sway') || (st && b.dataset.v === 'sticks') || (!br && isHarm(V.style) && b.dataset.v === 'staff')));
   for(const k of ['sub', 'span', 'dir']){ $('v' + k).value = V[k]; $('v' + k).disabled = V.style === 'grid'; }   // Grid is the beats view as it is
-  $('vgridf').hidden = br || sw || st || isHarm(V.style); $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style === 'staff'; showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
+  $('vgridf').hidden = br || sw || st || isHarm(V.style); $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style === 'staff'; $('vcapof').hidden = V.style === 'staff'; showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
   $('vstickf').hidden = !st; $('vstaffnote').hidden = br || V.style !== 'staff'; $('vstick').value = V.stick; stickNote();    // Sticking's row: which picture, and what the beat's sticking does
   for(const k of ['sway', 'pace', 'ease']) $('v' + k).value = V[k];
   $('vfull').checked = V.full === 'always';
   $('vborder').checked = V.border === 'on'; $('vborderrow').hidden = br;   // Groove's bars only
   $('vname').textContent = br ? BSTYLES[V.bstyle] : VIEWS[V.style];
   const subs = { click:"the click's", 1:'beats', 2:'8ths', 3:'triplets', 4:'16ths' };   // the Setup list's View row
-  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
+  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) + (capo() ? ` · ${capoWord(capo())}` : '') : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`);
   sh = null; kick();
 }
 export function setView(p){ Object.assign(V, p); sync(); }
 // Frets' strings (the phone's own, js/fret.js): a menu of tunings and, beside it, the strings as text to change
+const capoWord = c => c === 'a' ? 'capo auto' : c ? `capo ${c}` : 'no capo';
 function showStrings(){
   const a = strings(), k = tuneOf(a);
   $('vstrings').value = k || 'own'; $('vstrshow').textContent = k ? TUNES[k][0] : 'your own';
   if(document.activeElement !== $('vstrtext')) $('vstrtext').value = stringsText(a);
+  const c = capo(); $('vcapo').value = String(c); $('vcaposhow').textContent = capoWord(c);
 }
 function newStrings(a){ setStrings(a); stf = null; showStrings(); writeUrl(); sync(); }
 // Setup ▸ View's line beside Sticking's picture: how the beat showing is played (as programmed, moved, simplified) and its note
@@ -223,6 +225,7 @@ export function initViewer(){
   $('vstick').addEventListener('change', () => setView({ style: $('vstick').value }));
   const opt = ([k, [t, a]]) => `<option value="${k}">${t}: ${stringsText(a)}</option>`, T = Object.entries(TUNES);
   $('vstrings').innerHTML = `<optgroup label="Guitar">${T.slice(0, 5).map(opt).join('')}</optgroup><optgroup label="Others">${T.slice(5).map(opt).join('')}</optgroup><option value="own">Your own: type them in</option>`;
+  $('vcapo').addEventListener('change', () => { const v = $('vcapo').value; setCapo(v === 'a' ? 'a' : +v); stf = null; showStrings(); writeUrl(); sync(); });
   $('vstrings').addEventListener('change', () => { const k = $('vstrings').value;
     if(TUNES[k]) newStrings(TUNES[k][1]); else { showStrings(); $('vstrtext').focus(); $('vstrtext').select(); } });
   // typed strings take effect when they read as 3–8 strings; Return or leaving the field tidies the text

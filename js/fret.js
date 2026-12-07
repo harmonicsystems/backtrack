@@ -50,9 +50,18 @@ if(!saved){                                                          // a new ho
   for(const tok of d.split('/')){ const m = /^fs-([\d.]+)$/.exec(tok); if(!m) continue;
     const a = m[1].split('.').map(Number); if(okList(a)) ST = a; }
 }
+// the capo: 0 (none), 1–7, or 'a' (Auto: the lowest capo that gives the easiest shapes for the chords coming); the
+// phone's own, `backtrack-capo`, and `fc-a` / `fc-3` in &d=
+let CAPO = 0;
+const okCapo = v => v === 'a' || (Number.isInteger(v) && v >= 0 && v <= 7);
+try{ const c = JSON.parse(localStorage.getItem('backtrack-capo') || 'null'); if(okCapo(c)) CAPO = c;
+  else { const m = /(?:^|\/)fc-(a|\d)(?:\/|$)/.exec(new URLSearchParams(location.search).get('d') || ''); if(m) CAPO = m[1] === 'a' ? 'a' : Math.min(7, +m[1]); } }catch(e){}
+export const capo = () => CAPO;
+export function setCapo(v){ CAPO = v; try{ localStorage.setItem('backtrack-capo', JSON.stringify(v)); }catch(e){} }
+export const capoToken = () => CAPO === 0 ? [] : [`fc-${CAPO}`];
 export const strings = () => ST;
 export function setStrings(a){ ST = a.slice(); try{ localStorage.setItem('backtrack-strings', JSON.stringify(ST)); }catch(e){} cache.clear(); }
-export const stringsToken = () => ST.join('.') === DEF.join('.') ? [] : [`fs-${ST.join('.')}`];
+export const stringsToken = () => [...(ST.join('.') === DEF.join('.') ? [] : [`fs-${ST.join('.')}`]), ...capoToken()];
 export const tuneOf = a => Object.keys(TUNES).find(k => TUNES[k][1].join('.') === a.join('.')) || '';
 
 // ---- shapes ----
@@ -68,8 +77,10 @@ const STDSHAPES = [
   ['x35543', 'x46654', 'xx0231', 'x68876', '022000', '133111', '244222', '355333', '466444', 'x02210', 'x13321', 'x24432'],
 ];
 const cache = new Map();
-export function shapes(tun, root, minor, power = false){
-  const key = `${tun.join('.')}/${root}/${minor}/${power}`; if(cache.has(key)) return cache.get(key);
+export function shapes(base, root, minor, power = false, cp = 0){
+  // with a capo the capo is the nut: shapes on the strings cp frets up, frets counted from it
+  const key = `${base.join('.')}/${root}/${minor}/${power}/${cp}`; if(cache.has(key)) return cache.get(key);
+  const tun = base.map(t => t + cp);
   const reentrant = tun.some((t, i) => i && t < tun[i - 1]);
   const n = tun.length, third = (root + (minor ? 3 : 4)) % 12, fifth = (root + 7) % 12;
   // a power chord: the root and the 5th only, on as few as two strings (the top ones muted)
@@ -118,7 +129,7 @@ export function shapes(tun, root, minor, power = false){
   }
   all.sort((x, y) => x.cost - y.cost);
   // standard tuning: the shape every teacher teaches comes first (open where the key has one, else the E- or A-form barre)
-  const conv = !power && tun.join('.') === STD && STDSHAPES[minor ? 1 : 0][root];
+  const conv = !power && base.join('.') === STD && STDSHAPES[minor ? 1 : 0][(root - cp + 12) % 12];
   if(conv){ const fr = conv.split('').map(c => c === 'x' ? -1 : +c), i = all.findIndex(x => x.fr.join() === fr.join());
     const it = i >= 0 ? all.splice(i, 1)[0] : (() => { const f = fr.filter(v => v > 0), lo = f.length ? Math.min(...f) : 0;
       const at = fr.map((v, j) => v === lo ? j : -1).filter(j => j >= 0);
@@ -134,29 +145,51 @@ function chordIn(bar, R){
   const d = droneAt(bar, S, R), minor = !!progMinor(bar, S), root = ((midiOf(FREQ[d.key] * d.rate) % 12) + 12) % 12;
   return { id: `${root}/${minor}`, root, minor };
 }
-function box(bar, R, C, K, power){
-  const I = staffInfo(bar, R), sh = shapes(ST, C.root, C.minor, power)[0] || null;
+// the chord as the hand holds it: its shape's own name under a capo (D♭ with a capo on 1 is a C shape)
+const shapeOf = (root, minor, power, cp) => cp ? pcName((root - cp + 12) % 12) + (power ? '5' : minor ? 'm' : '') : '';
+function holding(root, minor, power, cp, K){
+  const sh = shapes(ST, root, minor, power, cp)[0] || null, third = (root + (minor ? 3 : 4)) % 12;
+  const notes = sh ? sh.fr.map((f, i) => f < 0 ? null : { name: spell(ST[i] + cp + f, K).name, deg: (ST[i] + cp + f) % 12 === root ? 'r' : (ST[i] + cp + f) % 12 === third ? '3' : '5' }) : [];
+  return { sh, notes, shape: shapeOf(root, minor, power, cp) };
+}
+function box(bar, R, C, K, power, cp){
+  const I = staffInfo(bar, R);
   // a power chord is named by its root and 5 (F5): it has no 3rd, so Fm and F are the same shape
   const nm = I.cur ? I.cur.name : pcName(C.root) + (C.minor ? 'm' : ''), name = power ? nm.replace(/m$/, '') + '5' : nm, num = I.cur ? I.cur.num : '';
-  const third = (C.root + (C.minor ? 3 : 4)) % 12;
-  const notes = sh ? sh.fr.map((f, i) => f < 0 ? null : { name: spell(ST[i] + f, K).name, deg: (ST[i] + f) % 12 === C.root ? 'r' : (ST[i] + f) % 12 === third ? '3' : '5' }) : [];
-  return { name, num, sh, notes, minor: C.minor };
+  return { name, num, minor: C.minor, ...holding(C.root, C.minor, power, cp, K) };
+}
+// Auto: the capo (0–7) whose best shapes cost least over the chords given, a little more for a capo at all and for each fret up, so the
+// capo goes on only where it really helps (D♭ in standard: capo 1 and C shapes)
+const autoMemo = new Map();
+function autoCapo(chords, power){
+  const key = `${ST.join('.')}/${power}/${chords.map(c => c.id).join(',')}`; if(autoMemo.has(key)) return autoMemo.get(key);
+  let best = 0, bestCost = Infinity;
+  for(let cp = 0; cp <= 7; cp++){
+    let cost = cp ? 2 + cp * 2 : 0;
+    for(const c of chords){ const sh = shapes(ST, c.root, c.minor, power, cp)[0]; cost += sh ? sh.cost : 99; }
+    if(cost < bestCost - 1e-9){ bestCost = cost; best = cp; }
+  }
+  if(autoMemo.size > 200) autoMemo.clear();
+  autoMemo.set(key, best); return best;
 }
 // Worked out once per bar (viewer.js caches it), never per frame.
 export function fretInfo(bar, R = null, power = false){
-  const I = staffInfo(bar, R), on = S.wash === 'on', ladder = progCode(S) === 'ld';
-  const out = { power, tune: stringsText(ST), keyLine: I.keyLine, count: bar < 0, on, ladder, cur: null, next: null, inBars: 0 };
-  if(!on || ladder){                                                  // no chords moving: the key's own chord, as a reference
-    const home = CHROMA.indexOf(S.key);
-    const sh = shapes(ST, home, false, power)[0] || null, third = (home + 4) % 12;
-    out.cur = { name: spell(60 + home, I.K).name + (power ? '5' : ''), num: 'I', sh, notes: sh ? sh.fr.map((f, i) => f < 0 ? null : { name: spell(ST[i] + f, I.K).name, deg: (ST[i] + f) % 12 === home ? 'r' : (ST[i] + f) % 12 === third ? '3' : '5' }) : [] };
+  const I = staffInfo(bar, R), on = S.wash === 'on', ladder = progCode(S) === 'ld', moving = on && !ladder;
+  const home = CHROMA.indexOf(S.key);
+  // the chords this progression plays (one round), for Auto
+  let chords = [{ id: `${home}/false`, root: home, minor: false }];
+  if(moving){ const seen = new Map(); for(let b = 0; b < 48; b++){ const c = chordIn(b, R); if(!seen.has(c.id)) seen.set(c.id, c); } chords = [...seen.values()]; }
+  const cp = CAPO === 'a' ? autoCapo(chords, power) : CAPO;
+  const out = { power, capo: cp, auto: CAPO === 'a', tune: stringsText(ST) + (cp ? ` · capo ${cp}` : CAPO === 'a' ? ' · no capo' : '') + (CAPO === 'a' ? ' (auto)' : ''), keyLine: I.keyLine, count: bar < 0, on, ladder, cur: null, next: null, inBars: 0 };
+  if(!moving){                                                        // no chords moving: the key's own chord, as a reference
+    out.cur = { name: spell(60 + home, I.K).name + (power ? '5' : ''), num: 'I', minor: false, ...holding(home, false, power, cp, I.K) };
     return out;
   }
   const C = chordIn(bar, R);
-  out.cur = box(bar, R, C, I.K, power);
+  out.cur = box(bar, R, C, I.K, power, cp);
   for(let b = Math.max(bar, 0) + 1; b <= Math.max(bar, 0) + 64; b++){
     const N = chordIn(b, R);
-    if(power ? N.root !== C.root : N.id !== C.id){ out.next = box(b, R, N, staffInfo(b, R).K, power); out.inBars = b - bar; break; }
+    if(power ? N.root !== C.root : N.id !== C.id){ out.next = box(b, R, N, staffInfo(b, R).K, power, cp); out.inBars = b - bar; break; }
   }
   return out;
 }
@@ -237,8 +270,9 @@ export function drawFrets(g, W, H, I = NOFRET, P){
   let Rc = C, Rn = null;
   if(two && tall){ Rc = { ...C, h: C.h * .6 }; Rn = { ...C, y: C.y + C.h * .6, h: C.h * .4 }; }
   else if(two){ Rc = { ...C, w: C.w * .6 }; Rn = { ...C, x: C.x + C.w * .6, w: C.w * .4 }; }
-  chordIn_(g, Rc, I.cur, P, I.count ? .55 : 1, fs, small, '', I.count ? 'Count in' : I.cur.num, 1);
-  if(Rn) chordIn_(g, Rn, I.next, P, soon ? .75 : .4, fs, small, soon ? 'next' : `in ${I.inBars} bars`, I.next.num, .75);
+  const numOf = B => [B.num, B.shape && `${B.shape} shape`].filter(Boolean).join(' · ');
+  chordIn_(g, Rc, I.cur, P, I.count ? .55 : 1, fs, small, '', I.count ? 'Count in' : numOf(I.cur), 1);
+  if(Rn) chordIn_(g, Rn, I.next, P, soon ? .75 : .4, fs, small, soon ? 'next' : `in ${I.inBars} bars`, numOf(I.next), .75);
   if(small){ g.globalAlpha = 1; return; }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = .8; g.fillStyle = P.muted; g.font = font(500, fs * .85);
   g.fillText(I.tune, W / 2, fs * .9, W - 16);
