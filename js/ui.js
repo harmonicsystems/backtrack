@@ -2,7 +2,7 @@
 import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, LAYERS, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
          LINES, inst, writtenKey, tuneLabel, tuneHome, isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
-         NCOLORS, NNOTES, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
+         NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
          programming, partAt, presetLabel } from './state.js';
 import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, harmonicInfo } from './synth.js';
 import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
@@ -35,6 +35,7 @@ export function swap(el, text, dir){
 export function initControls(){
   $('pchips').innerHTML = BREATHS.map(([p, label]) => `<button class="btn" data-p="${p}">${label}</button>`).join('');
   $('ncolors').innerHTML = NCOLORS.map(([c, label]) => `<button class="btn" data-ncolor="${c}">${label}</button>`).join('');
+  $('ndrone').innerHTML = NDRONES.map(([d, label]) => `<button class="btn" data-nd="${d}">${label}</button>`).join('');
   $('ntex').innerHTML = TEXTURES.map(([t, label]) => `<button class="btn" data-tex="${t}">${label}</button>`).join('');
   $('lchips').innerHTML = LINES.map(([l, label]) => `<button class="btn" data-l="${l}">${label}</button>`).join('');
   $('tkey').innerHTML = KEYS.map(([k]) => `<option value="${k}"></option>`).join('');          // texts follow the instrument (render)
@@ -130,7 +131,7 @@ export function render(){
   if(go.dataset.running !== 'true') go.setAttribute('aria-label', tune ? 'Start listening' : 'Start');
   // controls follow the state (links and restores change it without touching them)
   if(gi >= 0) tempo.value = gi; $('bpmfree').value = S.bpm;
-  for(const id of ['bars','countin','fine','dvol','key','wvol','drop','bcue','swell','cvol','count','prog','pbars','nvol','nwave','nswell','kstep','sync','snudge']) $(id).value = S[id];
+  for(const id of ['bars','countin','fine','dvol','key','wvol','drop','bcue','swell','cvol','count','prog','pbars','nvol','ndvol','nwave','nswell','kstep','sync','snudge']) $(id).value = S[id];
   fillProg(); $('prog').value = S.prog === 'x' && S.pname && keptFind(S.pname) ? '~' + keptFind(S.pname).n : S.prog;   // (after the menu is rebuilt) one of yours shows by its name
   const synth = S.dsrc === 'synth';                                // each mode's Drone menu: Wash · Synth · Off (Hum in Breathe)
   $('wash').value = S.wash === 'off' ? 'off' : S.dsrc; $('bsound').value = S.bsound === 'wash' ? S.dsrc : S.bsound; $('tdrone').value = S.tdrone === 'wash' ? S.dsrc : 'off';
@@ -142,6 +143,11 @@ export function render(){
   eqOf().forEach((db, i) => { $('neq' + i).value = db; $('neq' + i + 'out').textContent = (db > 0 ? '+' : '') + db; });
   $('nvolout').textContent = Math.round(S.nvol * 100); $('nswellout').textContent = S.nswell; $('nswell').disabled = S.nwave === '0';
   $('nnote').textContent = NNOTES[S.ncolor];
+  // the drone under the noise: its feel, key and level; the note says what it does (and that it waits for waves)
+  document.querySelectorAll('#ndrone [data-nd]').forEach(b => b.setAttribute('aria-pressed', b.dataset.nd === S.ndrone));
+  $('nkey').value = S.key; $('ndvolout').textContent = Math.round(S.ndvol * 100);
+  $('nkey').disabled = $('ndvol').disabled = S.ndrone === 'off';
+  $('ndnote').textContent = (NDRONES.find(d => d[0] === S.ndrone) || NDRONES[0])[2] + (droneFollows() && S.nwave === '0' ? ' Waves are off, so for now it stays steady.' : '');
   // the session length: minutes, loops or cycles, or a time of day (the time field shows beside the menu)
   const at = S.len[0] === '@';
   for(const [sel, f, inp, row] of [['len', 'lenatf', 'lenat', 'lenrow'], ['blen', 'blenatf', 'blenat', null], ['nlen', 'nlenatf', 'nlenat', null]]){
@@ -234,7 +240,7 @@ export function render(){
   document.querySelectorAll('#ticks span').forEach(t => t.classList.toggle('on', +t.dataset.bpm === S.bpm));
   if(noise){
     swap($('ptitle'), noiseName(), 'fade');
-    swap($('partist'), (S.nwave !== '0' ? `Waves every ${S.nwave} s` : 'Steady') + (S.len !== '0' ? (at ? ` · ${lenLabel()}` : ` · ${S.len} min timer`) : '') + (nto && S.len !== '0' ? ` · to ${nto.line}` : ''), 'fade');
+    swap($('partist'), (S.nwave !== '0' ? `Waves every ${S.nwave} s` : 'Steady') + (S.len !== '0' ? (at ? ` · ${lenLabel()}` : ` · ${S.len} min timer`) : '') + (nto && S.len !== '0' ? ` · to ${nto.line}` : '') + (S.ndrone !== 'off' ? ' · ' + noiseDroneLine().replace(' · with', ' with').replace(' · between', ' between') : ''), 'fade');
     setMeta(noiseName());
   } else if(tune){
     const lines = { rfo:'root, fifth, octave', ro:'root and octave', maj:'major scale', min:'minor scale' }[S.tlines];
@@ -313,6 +319,7 @@ function renderGlance(){
       + gcell(gbar(+S.nvol), `level ${pct(+S.nvol)}`));
     const marks = eq.map((db, i) => [db, BANDS[i][2]]).filter(([db]) => db).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])).slice(0, 2)
       .map(([db, l]) => `${l === 'Low' ? 'lows' : l === 'High' ? 'highs' : l} ${db > 0 ? '+' : '−'}${Math.abs(db)}`);
+    gput('gv-ndrone', S.ndrone === 'off' ? gcell(gword('Off'), 'noise alone') : gcell(gbadge(k), (NDRONES.find(d => d[0] === S.ndrone) || NDRONES[0])[1].toLowerCase() + (S.a4 === '440' ? '' : ` · A ${S.a4}`)) + gcell(gbar(+S.ndvol), `wash ${pct(+S.ndvol)}`));
     gput('gv-neq', gcell(gword(marks.length ? 'Shaped' : 'Flat'), marks.length ? marks.join(' · ') : 'no EQ'));
     gput('gv-nwave', S.nwave === '0' ? gcell(gword('Off'), 'steady') : gcell(gnum(S.nwave) + gword('s'), `waves · depth ${S.nswell}`));
     const nto = noiseTo(), at = S.len[0] === '@';
@@ -455,8 +462,8 @@ let accShown = '';
 function accNames(){
   if(accShown === S.acc) return; accShown = S.acc;
   const short = { key:'by key', sharp:'♯', flat:'♭', both:'♯/♭' }[S.acc], word = (ACCS.find(a => a[0] === S.acc) || ACCS[0])[1];
-  for(const id of ['gacc', 'bacc', 'tacc']){ const sel = $(id); sel.value = S.acc; sel.previousElementSibling.textContent = short; sel.setAttribute('aria-label', `Note names: ${word}`); }
-  for(const id of ['key', 'bkey']) for(const o of $(id).options) o.textContent = keyLabel(o.value);
+  for(const id of ['gacc', 'bacc', 'tacc', 'nacc']){ const sel = $(id); sel.value = S.acc; sel.previousElementSibling.textContent = short; sel.setAttribute('aria-label', `Note names: ${word}`); }
+  for(const id of ['key', 'bkey', 'nkey']) for(const o of $(id).options) o.textContent = keyLabel(o.value);
   for(const o of $('tokey').options) if(o.value) o.textContent = keyLabel(o.value);
 }
 function homeScreen(preset){
@@ -481,7 +488,7 @@ async function shareSetup(){
 //      iOS opens only straight from a tap. A file made for other settings is dropped, and so is one once it's shared. ----
 let aud = null, audMod = null;            // aud = { key, file, pct } while being made or ready
 const AUDLEN = 'backtrack-audlen';
-const audKey = () => [presetString(), S.a4, S.dvol, S.wvol, S.cvol, $('audlen').value].join('|');
+const audKey = () => [presetString(), S.a4, S.dvol, S.wvol, S.cvol, S.nvol, S.ndvol, $('audlen').value].join('|');
 const mbOf = bytes => `${Math.max(1, Math.round(bytes / 1048576))} MB`;
 function audible(){                                                // a silent setup makes no file
   if(S.mode === 'noise') return true;

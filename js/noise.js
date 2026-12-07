@@ -1,7 +1,7 @@
 // Noise mode: colored noise from a looped buffer, a five-band EQ, and waves (a slow swell in level and brightness),
 // scheduled ahead on the audio clock like the breath, so anything that moves stays on the one clock (later: waves that
 // follow the breath, changes on a bar line). The buffers, the EQ table and the wave maths are pure; the voice is live.
-import { S, NCOLORS } from './state.js';
+import { S, NCOLORS, droneFollows } from './state.js';
 import { ctx, bus, settle, fadeTo, watch } from './audio.js';
 
 const COLORS = NCOLORS;
@@ -64,9 +64,18 @@ export const waveLow = depth => ({ gain: 1 - .65 * depth, freq: 12000 * Math.pow
 const ease = f => .5 - .5 * Math.cos(Math.PI * f);
 export const waveH = f => f < .4 ? ease(f / .4) : 1 - ease((f - .4) / .6);
 const level = (h, low) => ({ gain: low.gain + (1 - low.gain) * h, freq: low.freq * Math.pow(12000 / low.freq, h) });
+// The drone under the noise (Setup ▸ Drone) can ride the same waves, on its own swell (audio.js swellLP → swellAmp,
+// Breathe's): 'with' rises with each wave, 'gap' is the wave upside down (up as the noise washes out). Its swing is
+// deeper than the noise's (−14 dB and down to 600 Hz at depth 100), because a steady tone hides a small one; at full
+// height it's flat (no filter, full level), as Steady is.
+export const droneLow = depth => ({ gain: 1 - .8 * depth, freq: 20000 * Math.pow(600 / 20000, depth) });
+const dlevel = (h, low) => ({ gain: low.gain + (1 - low.gain) * h, freq: low.freq * Math.pow(20000 / low.freq, h) });
+// The drone's resting level between waves (h = 0): low riding with them, full between them.
+export const droneRest = (follow, depth) => follow === 'gap' ? { gain: 1, freq: 20000 } : droneLow(depth);
 // Put waves on a clock between times a and b. T = { lp, amp (AudioParams) }; spec = { t0, period, depth }; returns the
 // waves placed ([{ start, len }]) so the screen can follow them. Curves end 2 ms early: curves must never touch.
 // spec.period and spec.depth may be functions of a wave's start time (a routine's waves slowing down or deepening).
+// With T.dlp / T.damp (the drone's swell) and spec.follow ('with' | 'gap'), the drone gets its own curves from the same waves.
 const atT = (v, t) => typeof v === 'function' ? v(t) : v;
 export function scheduleWaves(T, spec, a, b, from = { i: 0, start: spec.t0 }){
   const placed = [];
@@ -77,6 +86,11 @@ export function scheduleWaves(T, spec, a, b, from = { i: 0, start: spec.t0 }){
       const s = Math.max(a, start), n = 64, dur = end - s - .002, g = new Float32Array(n), fr = new Float32Array(n);
       for(let k = 0; k < n; k++){ const L = level(waveH((s - start + k / (n - 1) * dur) / len), low); g[k] = L.gain; fr[k] = L.freq; }
       if(dur > .01){ try{ T.amp.setValueCurveAtTime(g, s, dur); T.lp.setValueCurveAtTime(fr, s, dur); }catch(e){} }
+      if(dur > .01 && T.damp && spec.follow){
+        const dl = droneLow(atT(spec.depth, start)), dg = new Float32Array(n), df = new Float32Array(n);
+        for(let k = 0; k < n; k++){ const h = waveH((s - start + k / (n - 1) * dur) / len), L = dlevel(spec.follow === 'gap' ? 1 - h : h, dl); dg[k] = L.gain; df[k] = L.freq; }
+        try{ T.damp.setValueCurveAtTime(dg, s, dur); T.dlp.setValueCurveAtTime(df, s, dur); }catch(e){}
+      }
     }
     placed.push({ start, len }); i++; start = end;
   }
@@ -90,7 +104,9 @@ export function scheduleWaves(T, spec, a, b, from = { i: 0, start: spec.t0 }){
 // With a destination `to` ({ color, neq, nwave, nswell }: a routine), the file moves there across its length: the EQ on
 // straight lines, the color crossfaded equal-power, the waves' period and depth read at each wave's start (the live
 // voice does the same), and no longer seamless.
-export async function renderNoise(g, min, sr, tick, to = null){
+// drone(oc, total, out): puts the drone (Setup ▸ Drone) on `out`, which rides the waves as the live one does; the file
+// then no longer loops seamlessly (the Wash has its own length).
+export async function renderNoise(g, min, sr, tick, to = null, drone = null){
   const pre = Math.round(sr / 2), n = Math.max(1, Math.round(min * 60 * sr / LEN)) * LEN, P = pre / sr, L = n / sr;
   const oc = new OfflineAudioContext(2, pre + n, sr), src = oc.createBufferSource(), db = eqLive(g);
   src.buffer = noiseBuffer(g.ncolor, sr); src.loop = true;
@@ -100,6 +116,10 @@ export async function renderNoise(g, min, sr, tick, to = null){
   const sg = oc.createGain(); src.connect(sg).connect(eq[0]); for(let i = 0; i < 4; i++) eq[i].connect(eq[i + 1]);
   eq[4].connect(lp).connect(amp).connect(oc.destination);
   const pAt = t => Math.max(0, Math.min(1, (t - P) / L)), lerp = (a, b, p) => a + (b - a) * p;
+  const follow = droneFollows(g), D = drone ? { lp: oc.createBiquadFilter(), amp: oc.createGain() } : null;
+  if(D){ D.lp.type = 'lowpass'; D.lp.Q.value = .5; D.lp.frequency.value = 20000; D.lp.connect(D.amp).connect(oc.destination); await drone(oc, P + L, D.lp); }
+  const Tw = { lp: lp.frequency, amp: amp.gain, ...(D && follow ? { dlp: D.lp.frequency, damp: D.amp.gain } : {}) };
+  const rest = depth => { if(Tw.damp){ const r = droneRest(follow, depth); D.amp.gain.setValueAtTime(r.gain, 0); D.lp.frequency.setValueAtTime(r.freq, 0); } };
   if(to){
     const db1 = eqLive({ ...g, ncolor: to.color, neq: to.neq });
     eq.forEach((b, i) => { b.gain.setValueAtTime(db[i], P); b.gain.linearRampToValueAtTime(db1[i], P + L); });
@@ -113,13 +133,13 @@ export async function renderNoise(g, min, sr, tick, to = null){
   const p0 = +g.nwave, p1 = to ? +to.nwave : p0, d0 = +g.nswell / 100, d1 = to ? +to.nswell / 100 : d0;
   if(to && (p0 || p1)){
     const period = t => p0 && p1 ? lerp(p0, p1, pAt(t)) : p0 || p1, depth = t => lerp(p0 ? d0 : 0, p1 ? d1 : 0, pAt(t)), low = waveLow(depth(P));
-    lp.frequency.setValueAtTime(low.freq, 0); amp.gain.setValueAtTime(low.gain, 0);
-    scheduleWaves({ lp: lp.frequency, amp: amp.gain }, { t0: P, period, depth }, P, P + L);
+    lp.frequency.setValueAtTime(low.freq, 0); amp.gain.setValueAtTime(low.gain, 0); rest(depth(P));
+    scheduleWaves(Tw, { t0: P, period, depth, follow }, P, P + L);
   } else if(p0){
     const low = waveLow(d0), K = Math.max(1, Math.round(L / p0));
     let sum = 0; for(let i = 0; i < K; i++) sum += waveLen(i, 1);
-    lp.frequency.setValueAtTime(low.freq, 0); amp.gain.setValueAtTime(low.gain, 0);
-    scheduleWaves({ lp: lp.frequency, amp: amp.gain }, { t0: P, period: L / sum, depth: d0 }, P, P + L);
+    lp.frequency.setValueAtTime(low.freq, 0); amp.gain.setValueAtTime(low.gain, 0); rest(d0);
+    scheduleWaves(Tw, { t0: P, period: L / sum, depth: d0, follow }, P, P + L);
   }
   src.start(0);
   if(tick) tick(oc, P + L);
@@ -212,13 +232,15 @@ export function wavesRestart(){
   const now = ctx.currentTime;
   const w0 = R ? R.from.nwave : +S.nwave, w1 = R ? R.to.nwave : w0, s0 = R ? R.from.nswell : +S.nswell / 100, s1 = R ? R.to.nswell : s0;
   const period = R && (w0 || w1) ? t => (w0 && w1 ? lerp(w0, w1, pAt(t)) : w0 || w1) : w0, depth = R && (w0 || w1) ? t => lerp(w0 ? s0 : 0, w1 ? s1 : 0, pAt(t)) : s0;
+  const follow = period ? droneFollows() : '';
+  if(!follow){ settle(bus.swellLP.frequency, 20000, .3); settle(bus.swellAmp.gain, 1, .3); }   // the drone steady (or none)
   if(!period){ settle(V.lp.frequency, 20000, .3); settle(V.amp.gain, 1, .3); return; }
-  const low = waveLow(atT(depth, now)), t0 = now + .6;
-  for(const [p, v] of [[V.lp.frequency, low.freq], [V.amp.gain, low.gain]]){
+  const low = waveLow(atT(depth, now)), t0 = now + .6, dr = droneRest(follow, atT(depth, now));
+  for(const [p, v] of [[V.lp.frequency, low.freq], [V.amp.gain, low.gain], ...(follow ? [[bus.swellLP.frequency, dr.freq], [bus.swellAmp.gain, dr.gain]] : [])]){
     if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); }
     p.linearRampToValueAtTime(v, t0 - .002);
   }
-  const spec = { t0, period, depth }, T = { lp: V.lp.frequency, amp: V.amp.gain };
+  const spec = { t0, period, depth, follow }, T = { lp: V.lp.frequency, amp: V.amp.gain, ...(follow ? { dlp: bus.swellLP.frequency, damp: bus.swellAmp.gain } : {}) };
   let through = t0;
   const step = () => {                                             // keep two waves (at least 16 s) on the clock
     if(!V) return;

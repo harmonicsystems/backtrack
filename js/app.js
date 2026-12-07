@@ -1,6 +1,6 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, LAYERS, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine } from './state.js';
+         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
@@ -58,7 +58,7 @@ function mediaMeta(){
   const b = S.mode === 'breathe', t = S.mode === 'tune', n = S.mode === 'noise', k = keyLabel();
   ms.metadata = new MediaMetadata({
     title: n ? noiseName() : b ? `${breathLabel()} · breathe` : t ? tuneLabel() : `${S.bpm} bpm · ${describe().long}`, artist:'BackTrack',
-    album: (pgPart != null ? partName(pgPart) + ' · ' : '') + (n ? 'Noise' + (S.nwave !== '0' ? ` · waves ${S.nwave} s` : '') + (S.len !== '0' ? ` · ${lenLabel()}` : '') : b ? (S.bsound === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : S.bsound === 'hum' ? `Hum in ${k}` + tuningTag() : 'Silent') : t ? (S.tdrone === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : 'No drone') : layersLine(S, k)),
+    album: (pgPart != null ? partName(pgPart) + ' · ' : '') + (n ? 'Noise' + (S.nwave !== '0' ? ` · waves ${S.nwave} s` : '') + (noiseDroneLine() ? ' · ' + noiseDroneLine() : '') + (S.len !== '0' ? ` · ${lenLabel()}` : '') : b ? (S.bsound === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : S.bsound === 'hum' ? `Hum in ${k}` + tuningTag() : 'Silent') : t ? (S.tdrone === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : 'No drone') : layersLine(S, k)),
     artwork:[{ src:new URL(n ? `icons/n/${S.ncolor}.png` : b ? `icons/b/${(breath() || [0, 0, 0, 'custom'])[3]}.png` : t ? `icons/t/${S.key}${S.tinst === 'C' ? '' : '-' + S.tinst}.png`
       : isClick() ? `icons/c/${S.bpm}.png` : `icons/p/${S.bpm}-${S.key}.png`, document.baseURI).href, sizes:'180x180', type:'image/png' }] });
 }
@@ -135,6 +135,7 @@ async function start(keepWash, explained){
   if(S.mode === 'tune' && !tuneCap && !explained && !micGranted()){ micSheet(); return; }   // first time: say what Tune does with the mic
   unlock();
   settle(bus.session.gain, 1, .03);                    // back from a session length's fade-out
+  if(!keepWash) settle(bus.wash.gain, droneVol(), .03);   // the drone's level: its own under the noise, the Drone level elsewhere
   clearTimeout(tempoTimer); tapReset();                // a tap or nudge still pending would only restart what is starting now
   const sid = ++session; held = false; pendingRestart = false;
   running = true; if(ms) ms.playbackState = 'playing'; wake(); quietOn();
@@ -378,7 +379,7 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
   if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); }
-  if(S.mode === 'noise') o.noise = noiseName();
+  if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; }
   return o; };
 function trackStop(){
   const sec = Math.round((performance.now() - logStart - pausedMs) / 1000);
@@ -733,6 +734,21 @@ $('neqflat').addEventListener('click', () => { S.neq = '0.0.0.0.0'; update(); no
 $('nwave').addEventListener('change', () => { S.nwave = $('nwave').value; update(); wavesRestart(); noiseSync(); });
 $('nswell').addEventListener('input', () => { S.nswell = $('nswell').value; update(); });
 $('nswell').addEventListener('change', () => { wavesRestart(); noiseSync(); });
+// The drone under the noise (Setup ▸ Drone): on or off fades it (2 s); steady ↔ with ↔ between re-lays the swell from
+// where it is; a new key crossfades the recordings, as a key change does elsewhere.
+$('ndrone').addEventListener('click', e => {
+  const b = e.target.closest('[data-nd]'); if(!b || b.dataset.nd === S.ndrone) return;
+  const was = S.ndrone; S.ndrone = b.dataset.nd; update(); prefetchDrones();
+  if(!running || runMode !== 'noise') return;
+  if(S.ndrone === 'off') washStop(2);
+  else if(was === 'off'){ settle(bus.wash.gain, droneVol(), .03); wavesRestart(); washStart(2); return; }
+  wavesRestart();
+});
+$('nkey').addEventListener('change', () => {
+  S.key = $('nkey').value; update(); prefetchDrones();
+  if(running && runMode === 'noise' && washWanted()){ washStop(2.5); washStart(2.5); }
+});
+bind('ndvol', 'input', () => { if(ctx && S.mode === 'noise') fadeTo(bus.wash.gain, +S.ndvol, .05); });
 // where the Noise timer arrives: the sound, the waves, their depth
 for(const id of ['tosound', 'towave', 'toswell']) $(id).addEventListener('change', () => { S[id] = $(id).value; conform(); update(); noiseSync(); });
 $('ramps').addEventListener('click', e => {
@@ -831,7 +847,7 @@ function setTuning(v){
 for(const id of ['a4', 'ga4', 'ba4']) $(id).addEventListener('change', () => setTuning($(id).value));
 // Note names (the phone's own, every mode; a small menu beside each Key): only what's shown changes. The cue and the staff
 // are worked out per bar, so they follow from the next bar.
-for(const id of ['gacc', 'bacc', 'tacc']) $(id).addEventListener('change', () => { S.acc = $(id).value; update(); });
+for(const id of ['gacc', 'bacc', 'tacc', 'nacc']) $(id).addEventListener('change', () => { S.acc = $(id).value; update(); });
 for(const id of ['tcents','treg','tspeed']) $(id).addEventListener('change', () => { S[id] = $(id).value; update(); });
 $('lchips').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if(!c) return; S.tlines = c.dataset.l; update(); });
 $('tdrone').addEventListener('change', () => {

@@ -21,7 +21,7 @@ export function serial(fn){ const p = renderQ.then(fn); renderQ = p.catch(() => 
 // The drone offline. With a progression (map = the take's timeline and its T0), one segment per step, crossfaded on
 // the bar lines like the live player; segments are scheduled a few seconds ahead of the render (suspend/resume), so
 // only a few Wash recordings are decoded at a time (each is ~13 MB).
-async function washVoices(oc, take, total, out, map){
+export async function washVoices(oc, take, total, out, map){
   if(take.dsrc === 'synth') return synthVoices(take, oc, total, out, map);
   const walks = map && map.tl.routine && map.tl.routine.to !== map.tl.routine.from;   // a routine's key walk moves the drone too
   if(map && (progCode(take) !== 'off' || walks)) return washSteps(oc, take, total, out, map);

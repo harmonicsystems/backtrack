@@ -7,7 +7,7 @@
 import { S, durs, tuning, walkOf, noiseTo, progCode, progEvery, ladderOffs } from './state.js';
 import { renderRate } from './audio.js';
 import { setupOf, makeTimeline } from './timeline.js';
-import { backing, mixWav, serial } from './render.js';
+import { backing, mixWav, serial, washVoices } from './render.js';
 import { renderNoise } from './noise.js';
 export { shareFile } from './render.js';
 
@@ -72,7 +72,11 @@ export function renderSetup(min, name, progress){
   };
   return serial(async () => {
     if(noise){
-      const { buf, from } = await renderNoise(noise, min, sr, tick, noiseTo(noise));
+      // the drone under the noise at its balance with it (the noise renders at the app's level before its own slider)
+      const drone = noise.ndrone !== 'off' && +noise.ndvol > 0 ? async (oc, total, out) => {
+        const g = oc.createGain(); g.gain.value = +noise.ndvol / Math.max(.05, +noise.nvol); g.connect(out);
+        await washVoices(oc, { ...noise, dsrc:'wash', washRate: tuning() }, total, g); } : null;
+      const { buf, from } = await renderNoise(noise, min, sr, tick, noiseTo(noise), drone);
       return mixWav(buf, name, from, Math.min(1, TOP / peakOf(buf, from)));   // the app's level, only kept from clipping
     }
     const { end, fade } = ending(take, min), total = end + .05, oc = new OfflineAudioContext(2, Math.ceil(total * sr), sr);
