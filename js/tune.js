@@ -6,6 +6,7 @@ import { levelsOf } from './synth.js';
 import { $, put, reduced, toast } from './ui.js';
 import { listMics, findMics, micPick, setMicPick, micOpen, builtinMic, findBuiltin, currentInput } from './mic.js';
 import { createPitchModel, createTraceView } from './trace.js';
+import { createSpectro } from './spectro.js';
 
 // Note names follow the written key signature: sharp keys spell with ♯, the rest with ♭ (C mixes, as players read it).
 // Minor lines, and a minor or modal ladder, read from the parent major's signature (D minor: B♭, not A♯).
@@ -47,7 +48,14 @@ export const droneHz = () => {
 };
 
 const model = createPitchModel({ seconds:16 });
-const strip = createTraceView($('tlinec'), model), big = createTraceView($('tunebigc'), model, { big:true });
+// Lines ▸ Behind the line ▸ Spectrogram: what the mic hears, on the same axes as your line (time across, pitch up), in
+// the muted ink so the line and the guide lines stay on top. Fed by app.js (tuneSpec().push) from the mic's own analyser.
+const spec = createSpectro({ lo:24, hi:112, rps:4, seconds:16 });
+export const tuneSpec = () => spec;
+const under = (g, w, h, now, lo, hi, seconds) => { if(S.tspec !== 'on' || !spec.live) return false; spec.draw(g, 0, 0, w, h, now, lo, hi, seconds, .8); return true; };
+const strip = createTraceView($('tlinec'), model, { under }), big = createTraceView($('tunebigc'), model, { big:true, under });
+const specColor = () => spec.color(getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim());
+specColor();
 const go = $('go'), word = $('word'), barno = $('barno'), cents = $('cents'), bword = $('bword'), bno = $('bno'), beats = $('beats'),
       tline = $('tline'), say = $('tunesay'), pulse = go.querySelector('.pulse');
 
@@ -57,12 +65,12 @@ export function tuneGuides(){
   model.setGuides({ root:r, follow: S.treg === 'auto',
     degrees: DEG[S.tlines].map(([semi, kind]) => ({ semi, kind, label: noteName(r + semi, true) })) });
 }
-export function tuneTheme(){ strip.theme(); big.theme(); strip.resize(); big.resize(); if(document.body.dataset.running !== 'true') tuneIdle(); }
+export function tuneTheme(){ specColor(); strip.theme(); big.theme(); strip.resize(); big.resize(); if(document.body.dataset.running !== 'true') tuneIdle(); }
 addEventListener('resize', () => { strip.resize(); big.resize(); if(document.body.dataset.running !== 'true') tuneIdle(); });
 // Not listening: the strip shows just the key's lines, with the invitation over them.
 export function tuneIdle(){
   if(S.mode !== 'tune') return;
-  bigShown = null; tline.dataset.idle = 'true'; model.clear();
+  bigShown = null; tline.dataset.idle = 'true'; model.clear(); spec.clear();
   requestAnimationFrame(() => { strip.resize(); strip.draw(performance.now() / 1000, { seconds: +S.tspeed }); });
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tuneTheme);
@@ -72,7 +80,7 @@ let lastVoice = -1e9, lastWord = '', lastName = '', shownQ = null, textC = null,
 const phrase = { note:null, since:0, steady:false, word:'', name:'', cents:0, onLine:false };   // the note holding now; announced once it ends
 let lastSaid = -1e9;
 export function tuneReset(){
-  model.clear(); tuneGuides();
+  model.clear(); spec.clear(); tuneGuides();
   lastVoice = -1e9; lastWord = lastName = ''; shownQ = textC = textNote = null; textAt = 0; level = 0; prevNow = 0; phrase.note = null; phrase.steady = false;
   tline.dataset.idle = 'true'; go.classList.remove('faded'); pulse.style.transform = '';
 }

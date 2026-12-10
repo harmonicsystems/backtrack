@@ -1046,8 +1046,10 @@ body:not([data-mode="groove"]) .lstack{display:none}
           <select id="treg"><option value="auto">Follow my voice</option><option value="1">Low</option><option value="2">Middle</option><option value="3">High</option></select></div>
         <div class="field"><label for="tspeed">Speed</label>
           <select id="tspeed"><option value="12">Slow</option><option value="8">Medium</option><option value="4">Fast</option></select></div>
+        <div class="field"><label for="tspec">Behind the line</label>
+          <select id="tspec"><option value="off">Nothing</option><option value="on">Spectrogram</option></select></div>
       </div>
-      <div class="schint">Follow my voice moves the lines up or down an octave to where you're singing. Turn your phone sideways for a bigger line.</div>
+      <div class="schint">Follow my voice moves the lines up or down an octave to where you're singing. Spectrogram puts what the mic hears behind your line, brighter where it's louder; your note's overtones show an octave and more above it. Turn your phone sideways for a bigger line.</div>
     </section>
 
     <section class="panel" id="panel-tladder" role="tabpanel" hidden>
@@ -1264,6 +1266,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <p class="vnote" id="vstaffnote" hidden>The drone’s notes on a grand staff, in the key’s signature. Before a chord change, the next chord waits on the right.</p>
         <div class="field" id="vstrf" hidden><div class="flab"><label for="vstrtext">Strings</label><span class="accsel"><span class="accshow" id="vstrshow" aria-hidden="true">your own</span><select id="vstrings" aria-label="Tunings"></select></span></div><input type="text" id="vstrtext" class="strtext" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="D♭ A♭ D♭ G♭ A♭ D♭" title="Any tuning, 3 to 8 strings: chord shapes are worked out from them"></div>
       </div>
+      <p class="vnote" id="vspecnote" hidden>Everything the app plays, low at the bottom and high at the top, brighter where it’s louder: the kick low, the drone’s notes and overtones as bands, the click high. The last four bars scroll in from the right.</p>
       <label class="vcheck"><input type="checkbox" id="vfull"> Full screen upright too, not only turned · swipe it or tap ‹ › to change</label>
       <label class="vcheck" id="vborderrow"><input type="checkbox" id="vborder"> Bar border: a line round the edge, one side per bar</label>
     </section>

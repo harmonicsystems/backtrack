@@ -178,7 +178,7 @@ export function render(){
   $('swellrow').hidden = S.bsound !== 'wash';
   // Tune: the key menu names keys as the player reads them ("C · sounds B♭" on a B♭ instrument)
   for(const o of $('tkey').options) o.textContent = S.tinst === 'C' ? keyLabel(o.value) : `${keyLabel(writtenKey(o.value))} · sounds ${keyLabel(o.value)}`;
-  for(const id of ['tinst','a4','tcents','treg','tspeed','tdrums']) $(id).value = S[id];
+  for(const id of ['tinst','a4','tcents','treg','tspeed','tspec','tdrums']) $(id).value = S[id];
   accNames();
   $('ga4').value = $('ba4').value = S.a4;                           // the tuning: one setting, a menu in each mode
   $('tkey').value = S.key; $('twvol').value = S.wvol; $('tdvol').value = S.dvol; $('tdvolrow').hidden = S.tdrums === '0';
