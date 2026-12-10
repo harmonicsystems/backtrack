@@ -9,7 +9,7 @@ import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, drone
 import { loadKit, kitOf } from './machine.js';
 import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow } from './ui.js';
 import { TAPE_KNOBS } from './fx.js';
-import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow, initMicPicker, refreshMics } from './tune.js';
+import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow, initMicPicker, refreshMics, tuneSpec } from './tune.js';
 import { createTracker } from './pitch.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
 import { openMic, releaseMic, micSource, micActive, micGranted, setMicHooks } from './mic.js';
@@ -82,6 +82,7 @@ function tick(){
     if(tuneGraph){
       tuneGraph.an.getFloatTimeDomainData(tuneGraph.buf);
       tracker.push(tuneGraph.buf, ctx.sampleRate, ctx.currentTime, { a4:+S.a4, droneHz:droneHz() });
+      if(S.tspec === 'on') tuneSpec().push(specAn(), now, +S.a4);
       tuneFrame(tracker.read(now), now);
     }
     face.elapsed(Math.floor((performance.now() - sessionStart) / 1000));
@@ -289,8 +290,15 @@ async function tuneStart(sid){
   // a ladder without drums: a silent timeline whose bar lasts one step, so the same scheduler moves the drone
   else if(progCode() === 'ld' && washWanted()) grooveStart(() => sid === session && running, { ...TUNE_DRUMS, sound:'click', meter:'4', group:'', bpm: 240 / +S.tlsec });
 }
+// Lines ▸ Behind the line ▸ Spectrogram: a second analyser on the same lowpassed mic, made only when it's first shown.
+// Its own size (8192: a sixth of a semitone at A2, where the pitch tracker's 2048 would smear a third of an octave) and
+// lighter smoothing; the browser's FFT runs only when it's read, at most 30 times a second (spectro.js).
+function specAn(){
+  if(!tuneGraph.spec){ const a = ctx.createAnalyser(); a.fftSize = 8192; a.smoothingTimeConstant = .3; tuneGraph.lp.connect(a); a.connect(tuneGraph.sink); tuneGraph.spec = a; }
+  return tuneGraph.spec;
+}
 function tuneStop(){
-  if(tuneGraph){ try{ micSource(tuneCap).disconnect(tuneGraph.lp); tuneGraph.lp.disconnect(); tuneGraph.an.disconnect(); tuneGraph.sink.disconnect(); }catch(e){} tuneGraph = null; }
+  if(tuneGraph){ try{ micSource(tuneCap).disconnect(tuneGraph.lp); tuneGraph.lp.disconnect(); tuneGraph.an.disconnect(); if(tuneGraph.spec) tuneGraph.spec.disconnect(); tuneGraph.sink.disconnect(); }catch(e){} tuneGraph = null; }
   if(tuneCap){ releaseMic(tuneCap); tuneCap = null; }
 }
 setMicHooks({
@@ -848,7 +856,7 @@ for(const id of ['a4', 'ga4', 'ba4']) $(id).addEventListener('change', () => set
 // Note names (the phone's own, every mode; a small menu beside each Key): only what's shown changes. The cue and the staff
 // are worked out per bar, so they follow from the next bar.
 for(const id of ['gacc', 'bacc', 'tacc', 'nacc']) $(id).addEventListener('change', () => { S.acc = $(id).value; update(); });
-for(const id of ['tcents','treg','tspeed']) $(id).addEventListener('change', () => { S[id] = $(id).value; update(); });
+for(const id of ['tcents','treg','tspeed','tspec']) $(id).addEventListener('change', () => { S[id] = $(id).value; update(); });
 $('lchips').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if(!c) return; S.tlines = c.dataset.l; update(); });
 $('tdrone').addEventListener('change', () => {
   const v = $('tdrone').value; S.tdrone = v === 'off' ? 'off' : 'wash'; if(v !== 'off') S.dsrc = v; update();

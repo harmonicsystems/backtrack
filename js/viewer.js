@@ -12,9 +12,11 @@ import { grid } from './grid.js';
 import { staffInfo } from './staff.js';
 import { fretInfo, TUNES, strings, setStrings, stringsToken, tuneOf, parseStrings, stringsText, capo, setCapo } from './fret.js';
 import { $, sheetOpen, turned, glanceView, setViewTokens, writeUrl } from './ui.js';
+import { outAnalyser } from './audio.js';
+import { createSpectro } from './spectro.js';
 
 // The Sway pictures (side to side, full width) share one chip; ‹ › and swipes step through each of them.
-export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', body:'Body', quad:'Quadrants', staff:'Staff', fret:'Frets', power:'Power chords', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
+export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', body:'Body', quad:'Quadrants', staff:'Staff', fret:'Frets', power:'Power chords', spectro:'Spectrogram', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
 const VKEYS = Object.keys(VIEWS), BKEYS = Object.keys(BSTYLES), SPANS = ['1', '2', '4'], SUBS = ['click', '1', '2', '3', '4'], DIRS = ['loop', 'swing', 'snake', 'snakeb'];
 // Sticking has four pictures under one chip too, for a Machine beat: Kit (the kit from above), Letters (the bar's
 // steps), Body (the meter in the trunk, the strokes as weights thrown and landing) and Quadrants (each limb's bar in
@@ -84,20 +86,22 @@ function sync(){
   if(chipMode !== S.mode){                                             // each mode lists its own pictures
     chipMode = S.mode;
     const chip = k => `<button class="btn" data-v="${k}">${br ? BSTYLES[k] : k === 'sway' ? 'Sway' : k === 'sticks' ? 'Sticking' : k === 'staff' ? 'Chords' : VIEWS[k]}</button>`;
-    // Groove's twelve fit two rows of their own widths (six and six); Breathe's seven keep the even grid
+    // Breathe's seven keep the even grid
     $('vchips').classList.toggle('rows', !br);
-    $('vchips').innerHTML = br ? BKEYS.map(chip).join('') : [CHIPS.slice(0, 6), CHIPS.slice(6)].map(r => `<div class="vrow">${r.map(chip).join('')}</div>`).join('');
+    // Groove's thirteen: three rows of their own widths, the pictures of the music first (Grid, Sticking, Chords,
+    // Spectrogram), then the moving ones five and four
+    $('vchips').innerHTML = br ? BKEYS.map(chip).join('') : [CHIPS.slice(0, 4), CHIPS.slice(4, 9), CHIPS.slice(9)].map(r => `<div class="vrow">${r.map(chip).join('')}</div>`).join('');
   }
   document.querySelectorAll('#vchips [data-v]').forEach(b => b.setAttribute('aria-pressed', br ? b.dataset.v === V.bstyle : b.dataset.v === V.style || (sw && b.dataset.v === 'sway') || (st && b.dataset.v === 'sticks') || (!br && isHarm(V.style) && b.dataset.v === 'staff')));
   for(const k of ['sub', 'span', 'dir']){ $('v' + k).value = V[k]; $('v' + k).disabled = V.style === 'grid'; }   // Grid is the beats view as it is
-  $('vgridf').hidden = br || sw || st || isHarm(V.style); $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style === 'staff'; $('vcapof').hidden = V.style === 'staff'; showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
+  $('vgridf').hidden = br || sw || st || isHarm(V.style) || V.style === 'spectro'; $('vspecnote').hidden = br || V.style !== 'spectro'; $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style === 'staff'; $('vcapof').hidden = V.style === 'staff'; showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
   $('vstickf').hidden = !st; $('vstaffnote').hidden = br || V.style !== 'staff'; $('vstick').value = V.stick; stickNote();    // Sticking's row: which picture, and what the beat's sticking does
   for(const k of ['sway', 'pace', 'ease']) $('v' + k).value = V[k];
   $('vfull').checked = V.full === 'always';
   $('vborder').checked = V.border === 'on'; $('vborderrow').hidden = br;   // Groove's bars only
   $('vname').textContent = br ? BSTYLES[V.bstyle] : VIEWS[V.style];
   const subs = { click:"the click's", 1:'beats', 2:'8ths', 3:'triplets', 4:'16ths' };   // the Setup list's View row
-  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) + (capo() ? ` · ${capoWord(capo())}` : '') : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`,
+  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'spectro' ? 'the sound, low to high' : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) + (capo() ? ` · ${capoWord(capo())}` : '') : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`,
     [V.full === 'always' && 'full screen upright', !br && V.border === 'on' && 'bar border'].filter(Boolean));
   sh = null; kick();
 }
@@ -164,6 +168,15 @@ function drawBorder(B, bar, lb, rest){
 const bigB = makeBorder($('bborder')), prevB = makeBorder($('pborder'));
 function borderAt(B, tl, pos, lb, rest){ const bar = tl.at(pos).bar; drawBorder(B, bar, lb, rest(bar)); }
 
+// ---- the Spectrogram's history: the output EQ's analyser (already there, after everything the app plays), read at most
+//      30 times a second and only while the Spectrogram shows. Its smoothing is lighter for this read (the EQ panel's
+//      spectrum keeps its own), so a drum hit stays a short stripe. Kept across views, a long gap clears it (spectro.js). ----
+const outSpec = createSpectro({ lo:22, hi:132, rps:2, seconds:16 }), SF = { s:outSpec, now:0 };
+function specFrame(){
+  const an = outAnalyser(); SF.now = performance.now() / 1000;
+  if(an && an.context.state === 'running'){ const k = an.smoothingTimeConstant; an.smoothingTimeConstant = .4; outSpec.push(an, SF.now); an.smoothingTimeConstant = k; }
+  return SF;
+}
 // ---- per frame while a groove plays (called from app.js's tick with the same position the circle uses) ----
 let live = null;
 export function viewFrame(pos){
@@ -177,6 +190,7 @@ export function viewFrame(pos){
   if(!big && !prev && !th) return;                                   // Grid on its own: the beats view draws itself
   const o = shape(); o.lb = clock.loopBars;
   const F = withStaff(frameAt(clock.tl, pos, o), clock.tl, pos);
+  F.spec = V.style === 'spectro' ? specFrame() : null;
   if(big && beats.clientWidth) drawViz(bigCv, V.style, F);
   if(prev) drawViz(prevCv, big ? V.style : 'dots', F);
   if(th) drawViz(thumbCv, big ? V.style : 'dots', F);
@@ -216,6 +230,7 @@ function previewLoop(perf){
     if(k !== prevKey){ prevKey = k; prevTl = makeTimeline(setup); prevStart = perf; }
     const o = shape(), pos = (perf - prevStart) / 1000, rest = b => restIn(S.drop, b);
     const F = withStaff(frameAt(prevTl, pos, { ...o, rest, lb:+S.bars }), prevTl, pos);
+    F.spec = null;
     if(prev) drawViz(prevCv, V.style === 'grid' ? 'dots' : V.style, F);
     if(th) drawViz(thumbCv, V.style === 'grid' ? 'dots' : V.style, F);
     if(prev && V.border === 'on') borderAt(prevB, prevTl, pos, +S.bars, rest);

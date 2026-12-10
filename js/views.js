@@ -479,6 +479,46 @@ function drawKit(g, x0, y0, u, F, N){
 }
 // Staff: the drone on a grand staff (js/staff.js); viewer.js puts this bar's chords on the frame as F.staff
 const NOSTAFF = { sig:0, keyLine:'', on:false, count:false, cur:null, next:null };
+// ---- Spectrogram (View ▸ Spectrogram): the app's own output, low to high up the screen on an octave scale (30 Hz to
+//      16 kHz), the last four bars scrolling right to left into the right edge (now), brighter where it's louder. The
+//      kick sits at the bottom, the drone's notes and their harmonics as level bands, the hats and the click high up.
+//      Bar lines and faint beats come from the timeline, so the drums line up on them. F.spec = { s, now } from viewer.js
+//      (a spectro.js store fed from the output EQ's analyser); without it (stopped, the preview) it says when it shows. ----
+const SP_LO = 22.4, SP_HI = 131.2, SP_HZ = [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']];
+const midiOf = f => 69 + 12*Math.log2(f/440);
+let spColor = '';
+DRAW.spectro = function(g, W, H, F){
+  const small = W < 200 || H < 90, gut = small ? 0 : 34, w = W - gut, ky = H/(SP_HI - SP_LO), Y = m => (SP_HI - m)*ky;
+  const S = F.spec && F.spec.s, live = S && S.live;
+  if(S && P.primary !== spColor){ spColor = P.primary; S.color(P.primary); }
+  // the octave grid: faint lines at 100 Hz, 1 kHz and 10 kHz, the rest labelled in the gutter
+  g.lineWidth = 1; g.strokeStyle = P.line; g.globalAlpha = .9;
+  for(const f of [100, 1000, 10000]){ const y = Math.round(Y(midiOf(f))) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  if(!small){
+    g.globalAlpha = .8; g.fillStyle = P.muted; g.font = '11px "IBM Plex Mono", monospace'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for(const [f, t] of SP_HZ){ const y = Y(midiOf(f)); if(y > 7 && y < H - 7) g.fillText(t, W - 4, y); }
+  }
+  if(!live){
+    if(H >= 60){ g.globalAlpha = .8; g.fillStyle = P.muted; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = (small ? 11 : 14) + 'px Inter, system-ui, sans-serif'; g.fillText(small ? 'Shows while playing' : 'The sound shows here while the groove plays', w/2, H/2); }
+    return;
+  }
+  const barSec = F.beatSec*F.beats, sec = Math.min(12, Math.max(4, barSec*4)), pps = w/sec;
+  S.draw(g, 0, 0, w, H, F.spec.now, SP_LO, SP_HI, sec, 1);
+  // the bars over it, from the timeline (the right edge is the moment playing)
+  const tl = F.tl, t = F.pos;
+  if(tl && t != null){
+    for(let b = tl.at(Math.max(-barSec, t - sec)).bar, bR = tl.at(t).bar; b <= bR; b++){
+      const bs = tl.barStart(b), bsec = tl.barSecOf(b), rest = b >= 0 && F.rest(b);
+      for(let i = 0; i < F.beats; i++){
+        const x = w - (t - (bs + i*bsec/F.beats))*pps; if(x < 0 || x > w) continue;
+        g.globalAlpha = i ? .18 : .5; g.strokeStyle = i ? P.muted : P.text; g.lineWidth = i ? 1 : 1.5; g.setLineDash(rest ? [3, 4] : []);
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+      }
+    }
+    g.setLineDash([]);
+  }
+};
 DRAW.staff = (g, W, H, F) => drawStaff(g, W, H, F.staff || NOSTAFF, P);
 // Frets: the drone's chord as a chord box for any strings (js/fret.js); viewer.js puts this bar's chords on the frame as F.fret
 DRAW.fret = (g, W, H, F) => drawFrets(g, W, H, F.fret, P);

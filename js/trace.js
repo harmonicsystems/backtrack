@@ -80,7 +80,10 @@ export function createPitchModel({ seconds = 16 } = {}){
 }
 
 // A canvas view of a model. big = the full-screen trace (wider gutter, larger type and pen).
-export function createTraceView(canvas, model, { big = false } = {}){
+// under(g, w, h, now, lo, hi, seconds): drawn first, behind the lines, over the line's own span (0 … the pen's x), with
+// midi lo … hi up the canvas; it returns true when it drew, and then the line scrolls even under Reduce Motion (the
+// picture behind it moves, so a still phrase over it would read wrong).
+export function createTraceView(canvas, model, { big = false, under = null } = {}){
   const g = canvas.getContext('2d'), md = model, nr = { kind:'', label:'', cents:0, midi:0 };
   const gut = big ? 48 : 32, fs = big ? 14 : 11, lw = big ? 3.5 : 2.5, pr = big ? 7 : 5, hr = big ? 14 : 10, ch = big ? 13 : 10;
   const C = { primary:'#326AB2', border:'#E2E3E4', muted:'#62676E' };
@@ -126,6 +129,7 @@ export function createTraceView(canvas, model, { big = false } = {}){
     const pa = live ? 1 : pv === pv ? Math.max(0, 1 - (now - md.lastV) / FADE) : 0;   // the pen: solid while voiced, then hollow and fading
     const top = at.top = md.baseAt(now) + HI, sc = at.sc = h / SPAN, lo = Math.ceil(top - SPAN), hi = Math.floor(top);
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const behind = !!(under && under(g, px, h, now, top - SPAN, top, seconds));
     // 1. the guide lines, labelled in the gutter (scale tones only where a semitone is taller than the type). The line
     //    nearest the pen brightens as you approach it: closeness shows as brightness, never as a colour.
     const near = pa > 0 ? md.nearest(pv, nr) : null, nl = near ? near.midi : NaN, f = near ? Math.max(0, 1 - Math.abs(near.cents) / 50) * pa : 0;
@@ -140,7 +144,7 @@ export function createTraceView(canvas, model, { big = false } = {}){
     }
     // 2. your line, scrolling left from the pen; off-window stretches just run off the canvas (clipped)
     g.globalAlpha = 1; g.lineWidth = lw; g.lineJoin = g.lineCap = 'round'; g.beginPath();
-    if(!RM.matches){
+    if(!RM.matches || behind){
       const pps = px / seconds, tl = now - seconds; let up = true;
       if(live){ g.moveTo(px, yOf(cur)); up = false; }
       for(let k = 0; k < n; k++){
