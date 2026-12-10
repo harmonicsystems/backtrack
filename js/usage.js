@@ -17,7 +17,7 @@
 //   touch   one finger (or mouse) gesture: where, on what, how long and far, a slider's or dial's corrections (reach.js)
 // A change also carries taps: { n, path }, the touches since the change before (how many taps it took).
 // No DOM besides the Usage panel and a few listeners; app.js supplies snap() and calls track().
-import { S } from './state.js';
+import { S, LAYERS, LAYERS_ON } from './state.js';
 import { $, toast } from './ui.js';
 import { initReach, tapMark, takeTaps, touchStats, touchLines, layoutNow } from './reach.js';
 
@@ -245,7 +245,7 @@ export function initUsage(h){
     .catch(fromCaches).then(v => { version = v || ''; }).catch(() => {}).finally(() => {
       const q = new URLSearchParams(location.search);
       track('open', { version, device: deviceName(), id: d.id, home: standalone(), shortcut: standalone() ? h.home() : undefined, link: q.get('p') || undefined,
-        s: snap(), screen: `${screen.width}x${screen.height}`, L: layoutNow(), night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
+        s: snap(), screen: `${screen.width}x${screen.height}`, L: layoutNow(), layers: LAYERS || undefined, night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
     });
   prune();
   initReach(track);
@@ -270,4 +270,13 @@ export function initUsage(h){
   $('ucopylog').addEventListener('click', () => { const ev = (cache || []).filter(x => x.t >= Date.now() - 7 * 864e5); copy(logJson(ev), `Copied ${ev.length} events from the last 7 days`); });
   $('uexport').addEventListener('click', exportAll);
   $('umapbtn').addEventListener('click', () => setMap(!showMap));
+  // Layers on this phone (a home-screen shortcut's address can't take ?layers): reload into it or out of it
+  const lb = $('ulayers'); lb.textContent = LAYERS ? 'Layers on' : 'Layers off'; lb.setAttribute('aria-pressed', LAYERS);
+  lb.setAttribute('aria-label', LAYERS ? 'Layers screen is on. Turn it off' : 'Layers screen is off. Turn it on');
+  lb.addEventListener('click', () => {
+    try{ LAYERS ? localStorage.removeItem(LAYERS_ON) : localStorage.setItem(LAYERS_ON, '1'); }catch(e){ toast('This browser keeps no settings'); return; }
+    track('tap', { what: LAYERS ? 'layers-off' : 'layers-on' });
+    const u = new URL(location.href); u.searchParams.delete('layers'); if(!LAYERS) u.searchParams.set('layers', '');
+    setTimeout(() => location.replace(u.toString().replace('layers=', 'layers')), 150);   // the tap is logged first
+  });
 }
