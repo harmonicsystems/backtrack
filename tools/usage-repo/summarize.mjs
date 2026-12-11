@@ -1,12 +1,13 @@
 // Reads logs/<device>/*.json (the files BackTrack's Upload makes), joins them per device without repeats, and writes
 // summary/README.md and summary/events.jsonl. No packages: `node summarize.mjs` works on any Node 18+.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LOGS = 'logs', OUT = 'summary', DAYS = Number(process.env.DAYS || 7);
 const devices = new Map();   // id → { name, ua, version, events: Map(run:k → event) }
 if(existsSync(LOGS)) for(const id of readdirSync(LOGS)){
   const dir = join(LOGS, id);
+  if(!statSync(dir).isDirectory()) continue;   // logs/.gitkeep
   for(const f of readdirSync(dir).filter(f => f.endsWith('.json'))){
     let j; try{ j = JSON.parse(readFileSync(join(dir, f), 'utf8')); }catch(e){ console.warn('skipped', f, e.message); continue; }
     const d = devices.get(id) || { id, name: j.device, ua: j.userAgent, version: j.appVersion, tz: j.tz, events: new Map() };
