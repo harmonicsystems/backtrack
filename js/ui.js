@@ -767,7 +767,7 @@ const toneText = m => m == null ? (TONE_NOTE[(tonePreset(S.stone) || [])[0]] || 
 //      The Name field keeps the progression on this phone: Moves lists the named ones under "Yours" (fillProg).
 //      The hint sits in the steps' third line while that line is free (up to seven chords).
 let chordSel = 0, chordAt = -1, chordHooks = { edit(){}, name(){} }, progSig = null;
-const MINOR_NOTE = 'Minor, 7th and 9th chords need a third to sound: the Synth’s Major or Seventh notes.';
+const MINOR_NOTE = 'Minor chords need the Synth’s Major or Seventh notes; 7ths and 9ths need the Synth.';
 // The Moves menu: the built-in progressions, then yours by name, then Custom (rebuilt when the list changes)
 function fillProg(){
   const names = keptList().map(k => k.n), sig = names.join('\n'); if(sig === progSig) return;
