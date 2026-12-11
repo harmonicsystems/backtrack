@@ -12,7 +12,8 @@ if(existsSync(LOGS)) for(const id of readdirSync(LOGS)){
     let j; try{ j = JSON.parse(readFileSync(join(dir, f), 'utf8')); }catch(e){ console.warn('skipped', f, e.message); continue; }
     const d = devices.get(id) || { id, name: j.device, ua: j.userAgent, version: j.appVersion, tz: j.tz, events: new Map() };
     d.name = j.device || d.name; d.version = j.appVersion || d.version; d.tz = j.tz || d.tz;
-    for(const e of j.events || []) d.events.set(`${j.run}:${e.k}`, e);
+    if(typeof j.through !== 'number') continue;   // v85's files: keys lost (see upload.js)
+    for(const e of j.events || []) d.events.set(`${j.run}:${e.seq}`, e);
     devices.set(id, d);
   }
 }
