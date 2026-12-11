@@ -20,14 +20,41 @@ export const PROGS = [['off','Off',[0]],['4','Root ↔ 4th',[0,5]],['5','Root �
   ['ch','Chromatic up',[0,1,2,3,4,5,6,7,8,9,10,11]],['ub','Up and back',[0,1,2,3,4,5,4,3,2,1]],['ld','Ladder',[0]],['c4','Circle of 4ths',[0,5,10,3,8,1,6,11,4,9,2,7]],['x','Custom',[0]]];
 // The named progressions' chords in numerals (the menu says only the name; the note spells it out)
 const NUMERALS = { mn:'I – IV – iii – IV', mi:'I – vi – IV – I' };
+// ---- chord qualities (2026-12-11, David: "more types of chords (7th, major and minor 7th, 9th, etc)"): a code letter
+//      (none for major; never a, b or a digit, which are roots), the chart suffix, the chord's tones in half steps
+//      above the root (root, 3rd or its stand-in, 5th, then a 6th/7th and a 9th), the spoken name, and its menu group.
+//      Fourteen: the triads (with sus), the four sevenths a lead sheet is mostly made of plus m7♭5 and dim7, the 6th,
+//      and three ninths. A chord's tones are what every picture lights; the Synth plays them as harmonics (synth.js). ----
+export const CHORDS = [
+  ['',  '',     [0,4,7],       'major',            'Triads'], ['m', 'm',    [0,3,7],       'minor',            'Triads'],
+  ['o', 'dim',  [0,3,6],       'diminished',       'Triads'], ['w', 'sus2', [0,2,7],       'sus 2',            'Triads'],
+  ['s', 'sus4', [0,5,7],       'sus 4',            'Triads'],
+  ['d', '7',    [0,4,7,10],    'seventh',          'Sevenths'], ['j', 'maj7', [0,4,7,11],  'major seventh',    'Sevenths'],
+  ['n', 'm7',   [0,3,7,10],    'minor seventh',    'Sevenths'], ['h', 'm7♭5', [0,3,6,10],  'half-diminished',  'Sevenths'],
+  ['v', 'dim7', [0,3,6,9],     'diminished seventh','Sevenths'], ['x', '6',    [0,4,7,9],   'sixth',            'Sevenths'],
+  ['k', '9',    [0,4,7,10,14], 'ninth',            'Ninths'],  ['l', 'maj9', [0,4,7,11,14], 'major ninth',     'Ninths'],
+  ['p', 'm9',   [0,3,7,10,14], 'minor ninth',      'Ninths']];
+export const chordOf = q => CHORDS.find(c => c[0] === (q === true ? 'm' : q || '')) || CHORDS[0];
+export const qualOf = q => chordOf(q)[0];                                // true (an old "minor") → 'm', false → ''
+export const chordSuffix = q => chordOf(q)[1];
+export const minorThird = q => chordOf(q)[2][1] === 3;
+// The pitch classes of a chord on root pc (root first)
+export const chordPcs = (root, q) => chordOf(q)[2].map(i => (root + i) % 12);
+// Each tone's degree as a chart writes it (1 ♭3 5 ♭7 9 …) and its kind for the pictures: r root, 3 (or sus), 5, 7 (6th/7th), 9
+const DEGS = { 0:'1', 2:'2', 3:'♭3', 4:'3', 5:'4', 6:'♭5', 7:'5', 9:'6', 10:'♭7', 11:'7', 14:'9' };
+export const chordDegs = q => { const iv = chordOf(q)[2]; return iv.map((i, k) => ({ lab: chordOf(q)[0] === 'v' && k === 3 ? '♭♭7' : DEGS[i], kind: ['r','3','5','7','9'][k] })); };
+const QCODES = CHORDS.map(c => c[0]).join('');
+const STEP_RE = new RegExp(`[0-9ab][${QCODES}]?`, 'g');
+export const stepsOf = str => (String(str || '').match(STEP_RE) || []);
 // ---- a progression of your own (S.pcust, the 'x' row above): one chord a step, written as the root in half steps
-//      above the key (0–9, a, b) with "m" after it for a minor chord: "09m50" is I – vi – IV – I. Up to 12 steps (a
-//      12-bar blues fits); a chord repeated simply lasts longer. The first step is where the count-in sits. ----
+//      above the key (0–9, a, b) with its quality's letter after it (CHORDS: m minor, d 7, j maj7, n m7 …): "2n7d0j" is
+//      ii7 – V7 – Imaj7, "09m50" I – vi – IV – I. Up to 12 steps (a 12-bar blues fits); a chord repeated simply lasts
+//      longer. The first step is where the count-in sits. → [[offset, quality code], …] ----
 export const PMAX = 12;
-export const chordSteps = (g = S) => (String(g.pcust || '').match(/[0-9ab]m?/g) || ['0']).slice(0, PMAX).map(s => [parseInt(s[0], 12), s.length > 1]);
-export const stepsString = steps => steps.map(([o, m]) => o.toString(12) + (m ? 'm' : '')).join('');
+export const chordSteps = (g = S) => (stepsOf(g.pcust).length ? stepsOf(g.pcust) : ['0']).slice(0, PMAX).map(s => [parseInt(s[0], 12), s.slice(1)]);
+export const stepsString = steps => steps.map(([o, q]) => o.toString(12) + qualOf(q)).join('');
 // Custom starts from the progression that was showing, as Click's Custom grid starts from its pattern
-export const seedChords = code => { const p = progOf(code); return ['off','ld','x'].includes(p[0]) || p[2].length > PMAX ? '0' : stepsString(p[2].map((o, i) => [o, !!(p[4] && p[4][i])])); };
+export const seedChords = code => { const p = progOf(code); return ['off','ld','x'].includes(p[0]) || p[2].length > PMAX ? '0' : stepsString(p[2].map((o, i) => [o, p[4] && p[4][i] ? 'm' : ''])); };
 // ---- a name of your own (S.pname) keeps the progression on this phone: the list below is every named one, shown in
 //      the Moves menu under "Yours". The name travels in the link (px09m50~Blue_Moon), so a shortcut or a shared link
 //      brings its progression along; the chords are steps above the key, so a kept one plays in any key.
@@ -40,7 +67,7 @@ export function keptList(){
   if(kept) return kept;
   kept = [];
   try{ for(const e of JSON.parse(localStorage.getItem(KEPT) || '[]') || []){
-    const n = cleanName(e && e.n), c = (String(e && e.c || '').match(/[0-9ab]m?/g) || []).slice(0, PMAX).join('');
+    const n = cleanName(e && e.n), c = stepsOf(e && e.c).slice(0, PMAX).join('');
     if(n && c && !kept.some(k => sameName(k.n, n)) && kept.length < KMAX) kept.push({ n, c, b: PBARS.includes(String(e.b)) ? String(e.b) : '4' });
   } }catch(e){}
   return kept;
@@ -62,7 +89,9 @@ export function forgetKept(name){
 }
 export function restoreKept({ entry, i }){ if(keptFind(entry.n) || keptList().length >= KMAX) return false; kept.splice(Math.min(i, kept.length), 0, entry); keptWrite(); return true; }
 const ROMAN = ['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
-export const numeral = (off, minor = false) => minor ? ROMAN[off].toLowerCase() : ROMAN[off];
+// The numeral as a chart writes it: lower case for a minor 3rd, then the quality (V7, Imaj7, ii7, viiø7, vii°7, Isus4)
+const NUMSUF = { o:'°', h:'ø7', v:'°7', n:'7', p:'9' };
+export const numeral = (off, q = '') => { const c = chordOf(q); return (minorThird(c[0]) ? ROMAN[off].toLowerCase() : ROMAN[off]) + (NUMSUF[c[0]] ?? (c[0] === 'm' ? '' : c[1])); };
 export const PBARS = ['1','2','4','8'];
 // The tuning: the phone's own setting (like the volumes), for every mode. A = 440, 442 or 432: the Wash plays at a4/440
 // (432 is 1.818 % slower, −31.8 cents) and every synthesized tone (cues, hum, reference tones) is scaled the same way.
@@ -111,7 +140,7 @@ export const ladderDown = (bar, g = S) => { if(progCode(g) !== 'ld' || bar < 0) 
 export const progCode = (g = S) => g.mode === 'tune' ? (g.tlad === 'on' ? 'ld' : 'off') : g.mode === 'breathe' || g.mode === 'noise' ? 'off' : g.prog || 'off';
 export const progOf = (code = progCode(S)) => PROGS.find(p => p[0] === code) || PROGS[0];
 export const progOffs = (g = S) => progCode(g) === 'ld' ? ladderOffs(g) : progCode(g) === 'x' ? chordSteps(g).map(s => s[0]) : progOf(progCode(g))[2];
-const progQual = g => progCode(g) === 'x' ? chordSteps(g).map(s => s[1]) : progOf(progCode(g))[4];   // which steps are minor
+const progQual = g => progCode(g) === 'x' ? chordSteps(g).map(s => s[1]) : (progOf(progCode(g))[4] || []).map(m => m ? 'm' : '');   // each step's quality
 // bars per step (Tune: bars of its drums, or one bar of its silent timeline, which lasts the step's seconds)
 export const progEvery = (g = S) => progOf(progCode(g))[3] || (g.mode === 'tune' ? (+g.tdrums ? +g.tlbars || 2 : 1) : +g.pbars || 4);
 // The drone in bar `bar` (any context: S or a take): the step's pitch class in the octave nearest home, within B1 … D3
@@ -122,9 +151,29 @@ export const progEvery = (g = S) => progOf(progCode(g))[3] || (g.mode === 'tune'
 // → { key (the recording), rate (its pitch shift), note (the pitch class, a KEYS id) }
 const LO = -2, HI = 13;
 // Is the chord on this bar minor? (the count-in is the first step)
-export const progMinor = (bar, g = S) => { const q = progQual(g); return !!q && !!q[bar < 0 ? 0 : Math.floor(bar / progEvery(g)) % q.length]; };
+export const progChord = (bar, g = S) => { const q = progQual(g); return q && q.length ? q[bar < 0 ? 0 : Math.floor(bar / progEvery(g)) % q.length] || '' : ''; };
+export const progMinor = (bar, g = S) => minorThird(progChord(bar, g));
+// Does your progression spell any chord beyond a triad (a 6th, 7th or 9th)? Then the Synth plays what each step says: a
+// voice for the 7th that doubles the root on a triad, and one for the 9th that doubles the 5th (synthChord).
+export const spellsExt = (g = S) => progCode(g) === 'x' && chordSteps(g).some(s => chordOf(s[1])[2].length > 3);
+// The chord in bar `bar` as the Synth tunes its harmonics (synth.js ratioOf): half steps for the 3rd, 5th, 7th and 9th
+// roles; null leaves that harmonic as the series has it (the Seventh notes' harmonic 7 on a plain triad, as always).
+export function synthChord(bar, g = S){
+  const q = progChord(bar, g), iv = chordOf(q)[2], ext = spellsExt(g);
+  return { t: iv[1], f: iv[2], s: iv.length > 3 ? iv[3] : ext ? 0 : null, n: iv.length > 4 ? iv[4] - 12 : ext ? iv[2] : null };
+}
 // Does the drone sound a third? Only the Synth with harmonic 5 or 10 (Major, Seventh); the Wash and the Shruti box are root and fifth.
 export const hasThird = (g = S) => g.dsrc === 'synth' && [4, 9].some(i => levelsOf(g.snotes)[i] > 0);
+// The harmonics the Synth plays (S or a take): its Notes, plus a voice for a 7th (harmonic 7) and one for a 9th
+// (harmonic 9) when your chords have them and the Notes don't. Only where the Notes play chords (a third); a little
+// under the third's level, so the colour sits inside the chord.
+export function playedNotes(g = S){
+  const w = levelsOf(g.snotes); if(!spellsExt(g) || !(w[4] || w[9])) return g.snotes;
+  const st = chordSteps(g), lv = Math.max(w[4], w[9]);
+  if(st.some(s => chordOf(s[1])[2].length > 3) && !w[6] && !w[13]) w[6] = lv * .8;
+  if(st.some(s => chordOf(s[1])[2].length > 4) && !w[8]) w[8] = lv * .7;
+  return hexOf(w);
+}
 const walksDown = g => progCode(g) === 'ub' && WASH_UP.indexOf(g.key) + 5 > HI;
 // A ladder climbs straight up from home (no folding into the octave nearest home). The Wash can play it when its top
 // fits under D3; the Synth plays any (its pitch is a frequency, with no range).
@@ -218,11 +267,11 @@ export const degName = (off, g = S) => {
   return Math.abs(acc) > 1 || ['C♭','F♭','E♯','B♯'].includes(nm) ? plain(CHROMA[pc]) : nm;
 };
 // A chord's name in the major-key progressions (I – IV – V, Moon, Miles, your own): spelled for the key (Moon in A: C♯m, not D♭m)
-export const chordLabel = (id, g = S, minor = false) =>
-  (['iv','mn','mi','x'].includes(progCode(g)) || minor ? degName(CHROMA.indexOf(id) - CHROMA.indexOf(g.key), g) : keyLabel(id)) + (minor ? 'm' : '');
+export const chordLabel = (id, g = S, q = '') =>
+  (['iv','mn','mi','x'].includes(progCode(g)) || qualOf(q) ? degName(CHROMA.indexOf(id) - CHROMA.indexOf(g.key), g) : keyLabel(id)) + chordSuffix(q);
 // Your own progression, as names ("C", "Am") and numerals ("I", "vi"); short: its own name, else the numerals up to four chords, then a count
-export const chordNames = (g = S) => chordSteps(g).map(([o, m]) => degName(o, g) + (m ? 'm' : ''));
-export const chordNumerals = (g = S) => chordSteps(g).map(([o, m]) => numeral(o, m));
+export const chordNames = (g = S) => chordSteps(g).map(([o, q]) => degName(o, g) + chordSuffix(q));
+export const chordNumerals = (g = S) => chordSteps(g).map(([o, q]) => numeral(o, q));
 const ownShort = g => { if(g.pname) return g.pname; const n = chordNumerals(g); return n.length <= 4 ? n.join('–') : `${n.length} chords`; };   // its name, once it has one
 // What the drone does, in words: the album and guide line ("Wash C ↔ F"), the glance row's caption ("↔ F · every 4"),
 // and Setup's note under the menus ("C → F → C → F, a move every 4 bars").
@@ -370,24 +419,24 @@ export const droneWord = (g = S) => g.dsrc !== 'synth' ? 'Wash' : `${tonePreset(
 // The synth's fundamental (harmonic 1) for a drone step d = droneAt(bar): the Wash's root for that step, its pitch shift,
 // the tuning, and the octave (middle = the Wash's own register).
 export const synthF = (d, g = S, tune = tuning()) => FREQ[d.key] * d.rate * tune * Math.pow(2, (+g.soct || 2) - 2);
-export const synthSpec = (g = S) => ({ notes: g.snotes, tone: g.stone, temp: g.stemp });
+export const synthSpec = (g = S) => ({ notes: playedNotes(g), tone: g.stone, temp: g.stemp });
 // The synth's voicing in bar `bar` (S or a take; R a routine's walk): home until the drone first moves, then each move
 // voice-led from the one before (leadVoicing: the bass takes the root, the rest move to the nearest chord notes). A pure
 // function of the bar, worked out from home in order and cached, so a take or a file voices every move as heard.
 const voicings = new Map();
 export function synthVoicing(bar, g = S, R = null, tune = tuning()){
   const ld = progCode(g) === 'ld', key = [g.key, progCode(g), progEvery(g), ld ? g.lscale + g.lspan : progCode(g) === 'x' ? g.pcust : '', g.snotes, g.stemp, g.soct, tune, R ? JSON.stringify(R) : ''].join('|');
-  let c = voicings.get(key);
+  let c = voicings.get(key); const hx = playedNotes(g);
   if(!c){
     if(voicings.size > 12) voicings.clear();
-    const d = droneAt(-1, g, R), m = progMinor(-1, g), home = homeVoicing(g.snotes, g.stemp, synthF(d, g, tune), m);
-    voicings.set(key, c = { bars:[-1], v:[home], home, last:-1, d, m });
+    const d = droneAt(-1, g, R), m = synthChord(-1, g), home = homeVoicing(hx, g.stemp, synthF(d, g, tune), m);
+    voicings.set(key, c = { bars:[-1], v:[home], home, last:-1, d, q: progChord(-1, g) });
   }
   for(; c.last < bar; c.last++){
-    const b = c.last + 1, d = droneAt(b, g, R), m = progMinor(b, g);
-    if(d.key === c.d.key && Math.abs(d.rate - c.d.rate) < 1e-9 && m === !!c.m) continue;
+    const b = c.last + 1, d = droneAt(b, g, R), q = progChord(b, g);
+    if(d.key === c.d.key && Math.abs(d.rate - c.d.rate) < 1e-9 && q === c.q) continue;
     // a ladder moves the whole stack in parallel (the anchor keeps one shape); other progressions are voice-led
-    c.bars.push(b); c.v.push(ld ? homeVoicing(g.snotes, g.stemp, synthF(d, g, tune)) : leadVoicing(c.v[c.v.length - 1], g.snotes, g.stemp, synthF(d, g, tune), c.home, m)); c.d = d; c.m = m;
+    c.bars.push(b); c.v.push(ld ? homeVoicing(hx, g.stemp, synthF(d, g, tune)) : leadVoicing(c.v[c.v.length - 1], hx, g.stemp, synthF(d, g, tune), c.home, synthChord(b, g))); c.d = d; c.q = q;
   }
   let i = c.bars.length - 1; while(i > 0 && c.bars[i] > bar) i--;
   return c.v[i];
@@ -567,7 +616,7 @@ export function conform(){
   if(S.tobpm || S.tokey) S.ramp = '0';                 // a glide and a step ramp can't both move the tempo
   if(!PROGS.some(p => p[0] === S.prog)) S.prog = 'off';
   if(!PBARS.includes(S.pbars)) S.pbars = '4';
-  S.pcust = (String(S.pcust || '').match(/[0-9ab]m?/g) || []).slice(0, PMAX).join(''); if(S.prog === 'x' && !S.pcust) S.pcust = '0';
+  S.pcust = stepsOf(S.pcust).slice(0, PMAX).join(''); if(S.prog === 'x' && !S.pcust) S.pcust = '0';
   S.pname = S.prog === 'x' ? cleanName(S.pname) : '';
   if(!LSCALES.some(x => x[0] === S.lscale)) S.lscale = 'c';
   if(!ladderTop(S)) S.lspan = ladderSpans(S).some(x => x[0] === '5') ? '5' : '8';   // the scale has no such note: its 5th, or the octave
@@ -755,7 +804,7 @@ export function applyPreset(str){
       if(g){ if(g[1] === '0') S.click = 'off'; else if(g[2]){ S.click = 'c'; S.csub = g[2]; S.cells = g[3]; } else S.click = g[1]; } }
     else if(t==='w0') S.wash = 'off';
     else if(t[0]==='p'){ const g = /^(4|5|6|iv|mn|mi|bl|ch|ub|c4)(?:\.([1248]))?$/.exec(v), l = /^ld(c|maj|min|pen|wt|lyd|mix|dor|phr)([3458])(?:\.([1248]))?$/.exec(v);
-      const x = /^x((?:[0-9ab]m?){1,12})(?:\.([1248]))?(?:~(.+))?$/.exec(v);                         // px09m50: your own chords, ~Blue_Moon their name
+      const x = new RegExp(`^x((?:[0-9ab][${QCODES}]?){1,12})(?:\\.([1248]))?(?:~(.+))?$`).exec(v);   // px09m50, px2n7d0j: your own chords, ~Blue_Moon their name
       if(g){ S.prog = g[1]; S.pbars = g[2] || '4'; } else if(l){ S.prog = 'ld'; S.lscale = l[1]; S.lspan = l[2]; S.pbars = l[3] || '4'; }   // (ub: up and back)
       else if(x){ S.prog = 'x'; S.pcust = x[1]; S.pbars = x[2] || '4'; S.pname = cleanName((x[3] || '').replace(/_/g, ' ')); } }
     else if(t[0]==='f' && !click && v !== '' && !isNaN(+v) && Math.abs(+v) <= 8) S.fine = String(Math.round(+v));

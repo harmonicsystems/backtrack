@@ -5,7 +5,7 @@
 // ladder's solfège syllable, a chord's root's syllable after its numeral), over it the key and its signature. A minor or
 // modal ladder shows its own signature (G minor: two flats, its relative major's; D Dorian: none), and a routine walking to another key changes signature as it walks.
 // staffInfo() reads the settings (S) and the drone's pure functions; drawStaff() only draws.
-import { S, droneAt, synthVoicing, progMinor, progCode, numeral, stepSyl, modeShift, modeWord, ladderOff, ladderDown, outOfKey, keyLabel, keyWritten, sigLabel, FREQ, tuning, walkOff, CHROMA } from './state.js';
+import { S, droneAt, synthVoicing, progChord, chordSuffix, chordOf, progCode, numeral, stepSyl, modeShift, modeWord, ladderOff, ladderDown, outOfKey, keyLabel, keyWritten, sigLabel, FREQ, tuning, walkOff, CHROMA } from './state.js';
 
 const LET = 'CDEFGAB', LPC = [0, 2, 4, 5, 7, 9, 11], DEG = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
 const midiOf = hz => Math.round(69 + 12 * Math.log2(hz / 440));
@@ -21,6 +21,18 @@ export function spell(midi, K){
   const oct = Math.floor((midi - acc) / 12) - 1;
   return { midi, li, acc, pos: oct * 7 + li, name: LET[li] + (acc > 0 ? '♯' : acc < 0 ? '♭' : '') };
 }
+// A chord tone spelled from its chord's root (2026-12-11): the letter its degree gives (A9's 3rd is C♯ in any key,
+// Fm7♭5's ♭5 is C♭, G7's ♭7 is F), so a chord reads as a chart spells it. Not a chord tone, a spelling that would need
+// a double accidental (dim7's 𝄫7), or note names set to Sharps or Flats: the key's own spelling (spell).
+const STEP = { 0:0, 2:1, 3:2, 4:2, 5:3, 6:4, 7:4, 9:5, 10:6, 11:6, 14:1 };
+export function spellChord(midi, K, root, rootName, q){
+  const iv = chordOf(q)[2], i = iv.findIndex(x => (root + x) % 12 === pcOf(midi));
+  if(i <= 0 || S.acc === 'sharp' || S.acc === 'flat' || !rootName || (q === 'v' && i === 3)) return spell(midi, K);
+  const li = (LET.indexOf(rootName[0]) + STEP[iv[i]]) % 7, acc = ((pcOf(midi) - LPC[li] + 18) % 12) - 6;
+  if(Math.abs(acc) > 1) return spell(midi, K);
+  const oct = Math.floor((midi - acc) / 12) - 1;
+  return { midi, li, acc, pos: oct * 7 + li, name: LET[li] + (acc > 0 ? '♯' : acc < 0 ? '♭' : '') };
+}
 // a pitch by its plain name: sharp (C♯) or flat (D♭)
 const SHARPS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 function plain(midi, sharp){
@@ -32,15 +44,16 @@ const altOf = (li, n) => n > 0 && 'FCGDAEB'.slice(0, n).includes(LET[li]) ? 1 : 
 
 // The chord in bar `bar` (R: a routine's walk, from the timeline): its notes spelled, its name and numeral.
 function chordAt(bar, R, K, home){
-  const d = droneAt(bar, S, R), minor = progMinor(bar, S), root = midiOf(FREQ[d.key] * d.rate);
+  const d = droneAt(bar, S, R), q = progChord(bar, S), root = midiOf(FREQ[d.key] * d.rate);
   const mids = S.dsrc === 'synth' ? synthVoicing(bar, S, R).map(v => midiOf(v.hz / tuning())) : [root];
   // half steps and whole steps: a note outside the key as it's sung, sharp going up (Di: C♯), flat coming down (Ra: D♭)
   const chrom = progCode(S) === 'ld' && ['c','wt'].includes(S.lscale) && S.acc !== 'sharp' && S.acc !== 'flat', down = ladderDown(bar, S);
   const sp = m => chrom && outOfKey(pcOf(m) - CHROMA.indexOf(S.key) - walkOff(bar, R), S) ? plain(m, !down) : spell(m, K);
-  const notes = [...new Set(mids)].sort((a, b) => a - b).map(sp);
-  const r = sp(root), off = (pcOf(root) - home + 12) % 12, ld = progCode(S) === 'ld';
-  return { key: `${d.key}/${d.rate.toFixed(4)}/${minor}`, notes, name: r.name + (minor ? 'm' : ''),
-    num: ld ? stepSyl(bar, S) : `${numeral(off, minor)} · ${stepSyl(bar, S)}` };   // a ladder: its syllable; a chord: numeral and root's syllable
+  const r = sp(root), ld0 = progCode(S) === 'ld';
+  const notes = [...new Set(mids)].sort((a, b) => a - b).map(m => ld0 ? sp(m) : spellChord(m, K, pcOf(root), r.name, q));
+  const off = (pcOf(root) - home + 12) % 12, ld = progCode(S) === 'ld';
+  return { key: `${d.key}/${d.rate.toFixed(4)}/${q}`, notes, name: r.name + chordSuffix(q), root: r.name, q,
+    num: ld ? stepSyl(bar, S) : `${numeral(off, q)} · ${stepSyl(bar, S)}` };   // a ladder: its syllable; a chord: numeral and root's syllable
 }
 
 // Everything the view needs for one bar: worked out once per bar (viewer.js caches it), never per frame.

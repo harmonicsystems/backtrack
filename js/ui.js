@@ -1,7 +1,7 @@
 // Everything on screen: readouts, the circle and the four-beat view, the Setup sheet, night mode, the shortcut card.
 import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, LAYERS, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
          LINES, inst, writtenKey, tuneLabel, tuneHome, isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
-         describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
+         describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, CHORDS, chordOf, chordSuffix, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
          programming, partAt, presetLabel } from './state.js';
 import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, harmonicInfo } from './synth.js';
@@ -767,7 +767,7 @@ const toneText = m => m == null ? (TONE_NOTE[(tonePreset(S.stone) || [])[0]] || 
 //      The Name field keeps the progression on this phone: Moves lists the named ones under "Yours" (fillProg).
 //      The hint sits in the steps' third line while that line is free (up to seven chords).
 let chordSel = 0, chordAt = -1, chordHooks = { edit(){}, name(){} }, progSig = null;
-const MINOR_NOTE = 'Minor chords need a third to sound minor: the Synth’s Major or Seventh notes.';
+const MINOR_NOTE = 'Minor, 7th and 9th chords need a third to sound: the Synth’s Major or Seventh notes.';
 // The Moves menu: the built-in progressions, then yours by name, then Custom (rebuilt when the list changes)
 function fillProg(){
   const names = keptList().map(k => k.n), sig = names.join('\n'); if(sig === progSig) return;
@@ -778,12 +778,14 @@ function fillProg(){
   sel.add(new Option('Custom', 'x'));
 }
 export const setChordHooks = h => { chordHooks = h; };
-const PALETTE = [[0,0],[2,1],[4,1],[5,0],[7,0],[9,1],[1,0],[3,0],[6,0],[8,0],[10,0],[11,0]];
-const sayChord = (nm, minor) => nm.replace('♯', ' sharp').replace('♭', ' flat') + (minor ? ' minor' : ' major');
+const PALETTE = [[0,''],[2,'m'],[4,'m'],[5,''],[7,''],[9,'m'],[1,''],[3,''],[6,''],[8,''],[10,''],[11,'']];
+const sayChord = (nm, q) => nm.replace('♯', ' sharp').replace('♭', ' flat') + ' ' + chordOf(q)[3];
+// A step is "not major" for the hint when it needs a third (or more) the drone can't play
+const needsThird = st => st.some(s => s[1] !== '');
 function initChords(){
   const edit = st => {
-    const had = chordSteps().some(s => s[1]); chordHooks.edit(stepsString(st));
-    if(!had && st.some(s => s[1]) && st.length > 7 && S.wash === 'on' && !hasThird()) toast(MINOR_NOTE, { ms:6000 });   // (no room left for the hint)
+    const had = needsThird(chordSteps()); chordHooks.edit(stepsString(st));
+    if(!had && needsThird(st) && st.length > 7 && S.wash === 'on' && !hasThird()) toast(MINOR_NOTE, { ms:6000 });   // (no room left for the hint)
   };
   const nm = $('cname');
   nm.addEventListener('change', () => { chordHooks.name(nm.value); nm.value = S.pname; });   // (shown as kept: tidied, or put back if refused)
@@ -794,13 +796,13 @@ function initChords(){
   $('csteps').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if(b){ chordSel = +b.dataset.i; renderChords(); } });
   $('cpal').addEventListener('click', e => {
     const b = e.target.closest('[data-off]'); if(!b) return;
-    const st = chordSteps(), c = [+b.dataset.off, b.dataset.min === '1'];
+    const st = chordSteps(), c = [+b.dataset.off, b.dataset.q];
     if(chordSel >= st.length){ st.push(c); chordSel = st.length < PMAX ? st.length : PMAX - 1; } else st[chordSel] = c;   // adding moves on to the next free step
     edit(st);
   });
-  $('cqual').addEventListener('click', e => {
-    const b = e.target.closest('[data-q]'), st = chordSteps(); if(!b || chordSel >= st.length || st[chordSel][1] === (b.dataset.q === '1')) return;
-    st[chordSel][1] = b.dataset.q === '1'; edit(st);
+  $('cqual').addEventListener('change', e => {
+    const st = chordSteps(), q = e.target.value; if(chordSel >= st.length || st[chordSel][1] === q) return;
+    st[chordSel][1] = q; edit(st);
   });
   $('cdel').addEventListener('click', () => {
     const st = chordSteps(); if(chordSel >= st.length || st.length < 2) return;
@@ -810,17 +812,17 @@ function initChords(){
 function renderChords(){
   const own = S.prog === 'x', st = chordSteps(), names = chordNames(), nums = chordNumerals();
   const label = `<span>${names.join(' → ')}</span><span aria-hidden="true">›</span>`, gb = $('gchords');
-  if(gb.dataset.label !== label){ gb.dataset.label = label; gb.innerHTML = label; gb.setAttribute('aria-label', `Chords: ${st.map(([o, m], i) => sayChord(degName(o), m)).join(', ')}`); }
+  if(gb.dataset.label !== label){ gb.dataset.label = label; gb.innerHTML = label; gb.setAttribute('aria-label', `Chords: ${st.map(([o, q], i) => sayChord(degName(o), q)).join(', ')}`); }
   gb.hidden = !own;
   chordSel = Math.max(0, Math.min(chordSel, st.length < PMAX ? st.length : st.length - 1));
   const slots = st.length + (st.length < PMAX ? 1 : 0), room = slots <= 8, n = progEvery({ ...S, mode:'groove' }), each = n === 1 ? '1 bar' : `${n} bars`;
-  const hint = st.some(s => s[1]) && S.wash === 'on' && !hasThird() ? MINOR_NOTE
+  const hint = needsThird(st) && S.wash === 'on' && !hasThird() ? MINOR_NOTE
     : chordSel < st.length ? `Tap a chord to change this one. Each lasts ${each}.` : `Tap a chord to add it. Each lasts ${each}; repeat one to hold it.`;
-  const steps = st.map(([o, m], i) => `<button class="cstep${i === chordAt ? ' now' : ''}" data-i="${i}" aria-pressed="${i === chordSel}" aria-label="${i + 1}: ${sayChord(degName(o), m)}"><b>${names[i]}</b><i>${nums[i]}</i></button>`).join('')
+  const steps = st.map(([o, q], i) => `<button class="cstep${i === chordAt ? ' now' : ''}" data-i="${i}" aria-pressed="${i === chordSel}" aria-label="${i + 1}: ${sayChord(degName(o), q)}"><b>${names[i]}</b><i>${nums[i]}</i></button>`).join('')
     + (st.length < PMAX ? `<button class="cstep add" data-i="${st.length}" aria-pressed="${chordSel === st.length}" aria-label="Add a chord"><b>+</b></button>` : '')
     + '<span class="cstep ghost" aria-hidden="true"></span>'.repeat(Math.max(0, (room ? 8 : PMAX) - slots))   // the room left, drawn faintly
     + (room ? `<p class="chint">${hint}</p>` : '');
-  const pal = PALETTE.map(([o, m]) => `<button class="cchip" data-off="${o}" data-min="${m}" aria-label="${sayChord(degName(o), !!m)}"><b>${degName(o)}${m ? 'm' : ''}</b><i>${numeral(o, !!m)}</i></button>`).join('');
+  const pal = PALETTE.map(([o, q]) => `<button class="cchip" data-off="${o}" data-q="${q}" aria-label="${sayChord(degName(o), q)}"><b>${degName(o)}${chordSuffix(q)}</b><i>${numeral(o, q)}</i></button>`).join('');
   const key = S.key + '|' + S.pcust + '|' + chordSel + '|' + chordAt + '|' + hint;
   if($('csteps').dataset.k !== key){                                   // rebuilt only when something changed; focus stays on the same step
     const f = document.activeElement, fi = f && f.closest ? f.closest('#csteps [data-i]') : null, at = fi ? fi.dataset.i : null;
@@ -829,7 +831,12 @@ function renderChords(){
   }
   if($('cpal').dataset.k !== S.key){ $('cpal').dataset.k = S.key; $('cpal').innerHTML = pal; }
   const cur = st[chordSel];                                            // undefined on the dashed step
-  document.querySelectorAll('#cqual [data-q]').forEach(b => { b.disabled = !cur; b.setAttribute('aria-pressed', !!cur && cur[1] === (b.dataset.q === '1')); });
+  const qs = $('cqual'), qk = cur ? `${S.key}|${S.acc}|${cur[0]}` : '';
+  if(qs.dataset.k !== qk){ qs.dataset.k = qk; qs.textContent = '';     // the chosen step's root in every quality, by group
+    if(!cur) qs.add(new Option('Chord', ''));
+    else for(const grp of [...new Set(CHORDS.map(c => c[4]))]){ const og = document.createElement('optgroup'); og.label = grp;
+      for(const c of CHORDS.filter(c => c[4] === grp)) og.append(new Option(`${degName(cur[0])}${c[1]} · ${c[3]}`, c[0])); qs.append(og); } }
+  qs.disabled = !cur; if(cur) qs.value = cur[1];
   $('cdel').disabled = !cur || st.length < 2;
   const nm = $('cname'); if(document.activeElement !== nm && nm.value !== S.pname) nm.value = S.pname;   // (never under the typing)
 }
