@@ -302,6 +302,15 @@ export function initUsage(h){
 }
 
 // ---- Setup ▸ Save ▸ Usage log ▸ Upload: Off | On, the repository, the token, Send now and what happened last ----
+const REPO_MINE = 'harmonicsystems/backtrack-usage';   // David's own: filled in when the field is empty, never a grey hint that reads as filled
+// why Send now can't send, or '' when it can
+function upWhy(c = upCfg()){
+  return !c.on ? 'Upload is off' : !repoOk(c.repo) ? 'Type the repository as owner/name' : !c.token ? 'Paste the token first' : '';
+}
+function fillRepo(){
+  if($('urepo').value.trim() || repoOk(upCfg().repo)) return;
+  $('urepo').value = REPO_MINE; upSet({ repo: REPO_MINE, through: 0, run: '', err: '' });
+}
 function upShow(c = upCfg()){
   for(const b of document.querySelectorAll('#upon button')) b.setAttribute('aria-pressed', String((b.dataset.on === '1') === c.on));
   $('utokforget').hidden = !c.token;
@@ -320,10 +329,10 @@ function upShow(c = upCfg()){
 function initUploadPanel(){
   const c = upCfg();
   $('urepo').value = c.repo;
+  if(c.on) fillRepo();
   for(const b of document.querySelectorAll('#upon button')) b.addEventListener('click', () => {
     const on = b.dataset.on === '1';
-    if(on && !repoOk($('urepo').value.trim())) $('urepo').focus();
-    upSet({ on }); track('tap', { what: on ? 'upload-on' : 'upload-off' }); upShow();
+    upSet({ on }); if(on) fillRepo(); track('tap', { what: on ? 'upload-on' : 'upload-off' }); upShow();
   });
   $('urepo').addEventListener('change', () => {
     const v = $('urepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '');
@@ -334,10 +343,12 @@ function initUploadPanel(){
   for(const id of ['urepo', 'utoken']) $(id).addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur(); });
   $('utokforget').addEventListener('click', () => { upSet({ token: '', on: false }); toast('Token forgotten. Upload is off'); upShow(); });
   $('usend').addEventListener('click', async () => {
+    fillRepo();
+    const why = upWhy(); if(why){ toast(why); upShow(); return; }
     const p = upload('now'); upShow(); const r = await p; upShow();
-    toast(r.err && r.err !== 'off' ? r.err : r.sent ? `Sent ${r.sent} events` : 'Nothing new to send');
+    toast(r.err === 'off' ? (upWhy() || 'Not sent') : r.err ? r.err : r.sent ? `Sent ${r.sent} events` : 'Nothing new to send: everything is already there');
   });
-  document.querySelectorAll('[data-opens="upload"]').forEach(b => b.addEventListener('click', () => upShow()));
+  document.querySelectorAll('[data-opens="upload"]').forEach(b => b.addEventListener('click', () => { if(upCfg().on) fillRepo(); upShow(); }));
   initUpload({ after, newest, deviceId: () => device().id, deviceName }, (ev, extra) => logJson(ev, extra), c2 => upShow(c2));
   upShow();
 }
