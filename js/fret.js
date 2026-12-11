@@ -141,7 +141,7 @@ export function shapes(base, root, minor, power = false, cp = 0){
 
 // ---- what the view shows in bar `bar` (R: a routine's walk) ----
 const midiOf = hz => Math.round(69 + 12 * Math.log2(hz / 440));
-function chordIn(bar, R){
+export function chordIn(bar, R){
   const d = droneAt(bar, S, R), minor = !!progMinor(bar, S), root = ((midiOf(FREQ[d.key] * d.rate) % 12) + 12) % 12;
   return { id: `${root}/${minor}`, root, minor };
 }

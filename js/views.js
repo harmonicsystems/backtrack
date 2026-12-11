@@ -10,6 +10,7 @@ import { isInt, mod, grid, place } from './grid.js';
 import { stickingOf, stepAt, beatOf, STROKES } from './machine.js';
 import { drawStaff } from './staff.js';
 import { drawFrets } from './fret.js';
+import { drawKeys } from './keys.js';
 
 export const STYLES = {dots:'Dots', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane'};
 // Sway: side to side on the beat across the whole width (the lab doesn't list them: they don't use its grid)
@@ -522,7 +523,9 @@ DRAW.spectro = function(g, W, H, F){
 DRAW.staff = (g, W, H, F) => drawStaff(g, W, H, F.staff || NOSTAFF, P);
 // Frets: the drone's chord as a chord box for any strings (js/fret.js); viewer.js puts this bar's chords on the frame as F.fret
 DRAW.fret = (g, W, H, F) => drawFrets(g, W, H, F.fret, P);
-DRAW.power = DRAW.fret;   // the same boxes; fretInfo was asked for power chords
+DRAW.power = DRAW.fret;
+// Keys: the drone's chord on a piano keyboard, voiced as the View's Voicing says (js/keys.js); F.keys from viewer.js
+DRAW.keys = (g, W, H, F) => drawKeys(g, W, H, F.keys, P);   // the same boxes; fretInfo was asked for power chords
 
 DRAW.kit = function(g, W, H, F){
   const N = stickNow(F); if(!N) return noBeat(g, W, H);
