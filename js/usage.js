@@ -47,7 +47,7 @@ async function after(key, n){
     const d = await db();
     return await new Promise((res, rej) => {
       const out = [], r = d.transaction('events').objectStore('events').openCursor(IDBKeyRange.lowerBound(key, true));
-      r.onsuccess = () => { const c = r.result; if(c && out.length < n){ out.push({ k: c.key, ...c.value }); c.continue(); } else res(out); };
+      r.onsuccess = () => { const c = r.result; if(c && out.length < n){ out.push({ ...c.value, seq: c.key }); c.continue(); } else res(out); };
       r.onerror = () => rej(r.error);
     });
   }catch(e){ return []; }
