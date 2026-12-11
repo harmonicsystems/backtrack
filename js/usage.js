@@ -1,6 +1,7 @@
 // The usage log: what this device does with BackTrack, kept only here, in this browser (IndexedDB 'backtrack-usage'),
 // so David can read back how he really uses it (2026-12-04, David: "track my usage of the app with local logs on each
-// device/browser … find insights into how I use it"). Nothing is sent anywhere: Setup ▸ Save ▸ Usage log shows a
+// device/browser … find insights into how I use it"). Nothing is sent unless Upload is on (upload.js: to David's own
+// private GitHub repository, 2026-12-11). Setup ▸ Save ▸ Usage log shows a
 // summary, copies it, what's new since the last copy, or the last 7 days, and exports the whole log as a JSON file.
 // Each browser keeps its own log, and so does each iOS home-screen shortcut (each has its own storage): `device`
 // names where a log came from.
@@ -20,6 +21,7 @@
 import { S, LAYERS, LAYERS_ON } from './state.js';
 import { $, toast } from './ui.js';
 import { initReach, tapMark, takeTaps, touchStats, touchLines, layoutNow } from './reach.js';
+import { initUpload, upload, cfg as upCfg, setCfg as upSet, repoOk, uploading } from './upload.js';
 
 const DB = 'backtrack-usage', KEEP_DAYS = 400, DEV = 'backtrack-usage-device', COPIED = 'backtrack-usage-copied';
 let dbp = null, snap = () => ({}), viewToks = () => [], cache = null, errors = 0, version = '';
@@ -35,7 +37,24 @@ const done = t => new Promise((res, rej) => { t.oncomplete = () => res(); t.oner
 export function track(e, data = {}){
   const ev = { t: Date.now(), e, ...data };
   if(cache) cache.push(ev);
-  db().then(d => { const t = d.transaction('events', 'readwrite'); t.objectStore('events').add(ev); return done(t); }).catch(() => {});
+  const put = db().then(d => { const t = d.transaction('events', 'readwrite'); t.objectStore('events').add(ev); return done(t); }).catch(() => {});
+  if(e === 'stop') put.then(() => upload('stop'));   // Upload (upload.js), when it's on: a session's end is a good moment
+  else if(e === 'hide') put.then(() => upload('hide'));
+}
+// for Upload: the events after a key (each with its key as k), oldest first, and the newest key
+async function after(key, n){
+  try{
+    const d = await db();
+    return await new Promise((res, rej) => {
+      const out = [], r = d.transaction('events').objectStore('events').openCursor(IDBKeyRange.lowerBound(key, true));
+      r.onsuccess = () => { const c = r.result; if(c && out.length < n){ out.push({ k: c.key, ...c.value }); c.continue(); } else res(out); };
+      r.onerror = () => rej(r.error);
+    });
+  }catch(e){ return []; }
+}
+async function newest(){
+  try{ const d = await db(); return await new Promise(res => { const r = d.transaction('events').objectStore('events').openCursor(null, 'prev'); r.onsuccess = () => res(r.result ? r.result.key : 0); r.onerror = () => res(0); }); }
+  catch(e){ return 0; }
 }
 async function readAll(){
   try{ const d = await db(); return await new Promise((res, rej) => { const r = d.transaction('events').objectStore('events').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -270,6 +289,7 @@ export function initUsage(h){
   $('ucopylog').addEventListener('click', () => { const ev = (cache || []).filter(x => x.t >= Date.now() - 7 * 864e5); copy(logJson(ev), `Copied ${ev.length} events from the last 7 days`); });
   $('uexport').addEventListener('click', exportAll);
   $('umapbtn').addEventListener('click', () => setMap(!showMap));
+  initUploadPanel();
   // Layers on this phone (a home-screen shortcut's address can't take ?layers): reload into it or out of it
   const lb = $('ulayers'); lb.textContent = LAYERS ? 'Layers on' : 'Layers off'; lb.setAttribute('aria-pressed', LAYERS);
   lb.setAttribute('aria-label', LAYERS ? 'Layers screen is on. Turn it off' : 'Layers screen is off. Turn it on');
@@ -279,4 +299,45 @@ export function initUsage(h){
     const u = new URL(location.href); u.searchParams.delete('layers'); if(!LAYERS) u.searchParams.set('layers', '');
     setTimeout(() => location.replace(u.toString().replace('layers=', 'layers')), 150);   // the tap is logged first
   });
+}
+
+// ---- Setup ▸ Save ▸ Usage log ▸ Upload: Off | On, the repository, the token, Send now and what happened last ----
+function upShow(c = upCfg()){
+  for(const b of document.querySelectorAll('#upon button')) b.setAttribute('aria-pressed', String((b.dataset.on === '1') === c.on));
+  $('utokforget').hidden = !c.token;
+  $('utoken').placeholder = c.token ? 'Saved on this phone (paste to replace)' : 'github_pat_…';
+  const b = $('usend'); b.disabled = !c.on || uploading(); b.textContent = uploading() ? 'Sending…' : 'Send now';
+  const st = !c.on ? 'Off: nothing is sent.'
+    : !repoOk(c.repo) ? 'Type the repository as owner/name.'
+    : !c.token ? 'Paste the token to start.'
+    : uploading() ? 'Sending…'
+    : c.err ? `Last try ${when(c.at)}: ${c.err}.`
+    : c.sent ? `Sent ${when(c.sent)}. New events go after each session.`
+    : 'Ready: new events go after each session.';
+  $('ustat').textContent = st;
+  const l = $('uplink'); if(l) l.textContent = c.on ? 'Upload: on ›' : 'Upload ›';
+}
+function initUploadPanel(){
+  const c = upCfg();
+  $('urepo').value = c.repo;
+  for(const b of document.querySelectorAll('#upon button')) b.addEventListener('click', () => {
+    const on = b.dataset.on === '1';
+    if(on && !repoOk($('urepo').value.trim())) $('urepo').focus();
+    upSet({ on }); track('tap', { what: on ? 'upload-on' : 'upload-off' }); upShow();
+  });
+  $('urepo').addEventListener('change', () => {
+    const v = $('urepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '');
+    $('urepo').value = v; upSet({ repo: v, through: v === upCfg().repo ? upCfg().through : 0, run: v === upCfg().repo ? upCfg().run : '', err: '' }); upShow();
+  });
+  // the token is never shown again, never logged, never put in a link: it's read from the field and the field cleared
+  $('utoken').addEventListener('change', () => { const v = $('utoken').value.trim(); $('utoken').value = ''; if(v){ upSet({ token: v, err: '' }); upShow(); } });
+  for(const id of ['urepo', 'utoken']) $(id).addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur(); });
+  $('utokforget').addEventListener('click', () => { upSet({ token: '', on: false }); toast('Token forgotten. Upload is off'); upShow(); });
+  $('usend').addEventListener('click', async () => {
+    const p = upload('now'); upShow(); const r = await p; upShow();
+    toast(r.err && r.err !== 'off' ? r.err : r.sent ? `Sent ${r.sent} events` : 'Nothing new to send');
+  });
+  document.querySelectorAll('[data-opens="upload"]').forEach(b => b.addEventListener('click', () => upShow()));
+  initUpload({ after, newest, deviceId: () => device().id, deviceName }, (ev, extra) => logJson(ev, extra), c2 => upShow(c2));
+  upShow();
 }

@@ -292,6 +292,8 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .urow{display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; gap:var(--sp-2)}
 .urow .btn{white-space:normal; padding:8px 4px}
 .urow .btn.primary{padding:8px 4px; font-size:inherit; white-space:nowrap}
+.uprow{display:grid; grid-template-columns:auto 1fr; gap:var(--sp-2); align-items:center}
+#panel-upload .seg{width:min(240px, 100%)}
 .sharerow{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
 .sharerow:has(#copylink[hidden]){grid-template-columns:1fr}
 .sharerow .btn[hidden]{display:none}
@@ -858,6 +860,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <button class="grow sub" data-tab="tape" data-modes="groove" aria-controls="panel-tape"><span class="gk">Tape</span></button>
         <button class="grow sub" data-tab="oeq" data-modes="groove breathe tune noise" aria-controls="panel-oeq"><span class="gk">Output EQ</span></button>
         <button class="grow sub" data-tab="usage" data-modes="groove breathe tune noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
+        <button class="grow sub" data-tab="upload" data-modes="groove breathe tune noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="ndrone" data-modes="noise" aria-controls="panel-ndrone"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-4 6-4 9 0s6 4 9 0"/><path d="M3 18h18"/></svg><span class="gk">Drone</span><span class="gv" id="gv-ndrone"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="neq" data-modes="noise" aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -1229,7 +1232,14 @@ body:not([data-mode="groove"]) .lstack{display:none}
       <div class="field"><div class="flab"><label class="flabel" for="udev">This device</label><span class="alinks"><button class="linkbtn" id="ulayers" aria-pressed="false">Layers</button><button class="linkbtn" id="umapbtn" aria-pressed="false">Thumb map</button></span></div><input id="udev" class="utext" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
       <div class="ubox"><pre class="usum" id="usum" tabindex="0" aria-label="Summary of the last 30 days"></pre><canvas class="umap" id="umap" role="img" aria-label="Where your fingers land, upright and sideways" hidden></canvas></div>
       <div class="urow"><button class="btn primary" id="ucopynew">Copy new</button><button class="btn" id="ucopysum" aria-label="Copy the summary">Summary</button><button class="btn" id="ucopylog" aria-label="Copy the last 7 days">7 days</button><button class="btn" id="uexport" aria-label="Export all as a file">Export</button></div>
-      <div class="schint"><span id="ucount"></span> <span id="unew"></span> Kept only in this browser, touches too; each home-screen shortcut keeps its own. Nothing is sent.</div>
+      <div class="schint"><span id="ucount"></span> <span id="unew"></span> Kept in this browser, touches too; each home-screen shortcut keeps its own. Nothing is sent unless Upload is on. <button class="linkbtn" id="uplink" data-opens="upload">Upload ›</button></div>
+    </section>
+    <section class="panel" id="panel-upload" role="tabpanel" hidden>
+      <div class="field"><div class="seg" id="upon" role="group" aria-label="Upload the usage log"><button data-on="0" aria-pressed="true">Off</button><button data-on="1" aria-pressed="false">On</button></div></div>
+      <div class="field"><label class="flabel" for="urepo">Your private repository</label><input id="urepo" class="utext" type="text" placeholder="harmonicsystems/backtrack-usage" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><div class="flab"><label class="flabel" for="utoken">Access token</label><button class="linkbtn" id="utokforget" hidden>Forget it</button></div><input id="utoken" class="utext" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="uprow"><button class="btn primary" id="usend">Send now</button><div class="schint" id="ustat" aria-live="polite"></div></div>
+      <div class="schint">With Upload on, this log's new events go to that repository after each session, and nowhere else. The token stays on this phone; make it for that one repository with Contents: Read and write only. Each home-screen shortcut needs it once.</div>
     </section>
     <section class="panel" id="panel-mic" data-mode="mic" aria-labelledby="sheettitle" hidden>
       <ul class="points">

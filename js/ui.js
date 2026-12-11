@@ -732,7 +732,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['synth', 'chords', 'fx', 'dmo', 'tape', 'oeq', 'usage'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save)
+const SUBS = ['synth', 'chords', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save; Upload from the Usage log)
 // the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
 let subBack = [], sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
