@@ -1,12 +1,14 @@
 // Sing the key (Setup ▸ Drone ▸ Sing): hum a note, then say what it is in the key (root, 5th, 4th or major 3rd) and
 // the drone's key is set so your note is that degree. The mic listens only while the panel shows "Hum a note"; it reads
 // Tune's tracker (pitch.js) through the same lowpass and analyser, and nothing is recorded or kept.
-// The note snaps to the nearest one at the phone's tuning (A = 440/442/432); how far off you were is shown, not used.
+// The note snaps to the nearest one at the phone's tuning (A = 440/442/432); how far off you were is shown, and
+// **Tune A to it** (2026-12-11, David: match the drone to an instrument, e.g. a cedar flute) moves the tuning by exactly
+// that much, so the drone sits where the instrument is: A = 446.3 (state.js a4Of, kept as S.a4mine).
 // A key has no octave, so whatever octave you hum in (or the detector reads) gives the same key.
 import { ctx } from './audio.js';
 import { openMic, releaseMic, micSource } from './mic.js';
 import { createTracker } from './pitch.js';
-import { S, keyLabel } from './state.js';
+import { S, keyLabel, a4Of } from './state.js';
 import { $, sheetOpen, toast } from './ui.js';
 
 const PC = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];        // pitch class (midi % 12) → a key id
@@ -24,7 +26,7 @@ export function steadyNote(run){
 }
 export const centsText = c => Math.abs(c) < 3 ? 'right on it' : `${Math.abs(c)}¢ ${c > 0 ? 'above' : 'below'}`;
 
-let hooks = { setKey(){}, droneHz: () => 0 };
+let hooks = { setKey(){}, setTuning(){}, droneHz: () => 0 };
 let L = null;                                                           // the listening: { cap, graph, tracker, run, raf, t0, sid }
 let sid = 0;
 const box = () => $('sing');
@@ -32,7 +34,8 @@ const box = () => $('sing');
 function show(state){
   box().hidden = false; box().dataset.state = state;
   $('singpick').hidden = state !== 'done'; $('singagain').hidden = state === 'listen';
-  $('singtitle').textContent = state === 'listen' ? 'Hum a note and hold it' : state === 'done' ? 'Your note is the key’s…' : 'Didn’t catch a steady note';
+  if(state !== 'done') $('singtune').hidden = true;
+  $('singtitle').textContent = state === 'listen' ? 'Hum or play a note and hold it' : state === 'done' ? 'Your note is the key’s…' : 'Didn’t catch a steady note';
 }
 function close(){ stop(); box().hidden = true; $('gsing').focus({ preventScroll:true }); }
 function stop(){
@@ -81,13 +84,13 @@ function frame(){
     const m = steadyNote(run);
     if(m != null){ done(m); return; }
   } else L.run.length = 0;
-  if(now - L.t0 > GIVE_UP){ stop(); show('miss'); $('singnote').textContent = '·'; $('singcents').textContent = 'Hum a little louder, and hold one note for a second.'; $('singagain').focus({ preventScroll:true }); return; }
+  if(now - L.t0 > GIVE_UP){ stop(); show('miss'); $('singnote').textContent = '·'; $('singcents').textContent = 'A little louder, and hold one note for a second.'; $('singagain').focus({ preventScroll:true }); return; }
   L.raf = requestAnimationFrame(frame);
 }
 function done(m){
   stop();
   const n = Math.round(m), c = Math.round(100 * (m - n)), pc = ((n % 12) + 12) % 12, name = keyLabel(pcKey(pc));
-  $('singnote').textContent = name; $('singcents').textContent = `You sang ${name}, ${centsText(c)}`;
+  $('singnote').textContent = name; $('singcents').textContent = `Your ${name} is ${centsText(c)}`;
   const pick = $('singpick'); pick.innerHTML = '';
   for(const [word, deg] of DEGREES){
     const k = keyFor(pc, deg), b = document.createElement('button');
@@ -100,6 +103,16 @@ function done(m){
     });
     pick.append(b);
   }
+  // Tune A to it: the A that puts this note exactly on its line (a tenth of a hertz is about 0.4 cents)
+  const a4 = a4Of(+S.a4 * Math.pow(2, (m - n) / 12)), tb = $('singtune');
+  tb.hidden = a4 === S.a4; tb.innerHTML = `<b>Tune A to it</b><span>A = ${a4}</span>`;
+  tb.setAttribute('aria-label', `Tune the drone to your note: A = ${a4}`);
+  tb.onclick = () => {
+    hooks.setTuning(a4); tb.hidden = true;
+    $('singcents').textContent = `${name} is right on it at A = ${a4}`;
+    toast(`Tuning: A = ${a4} · your ${name} is right on it`);
+    pick.firstChild.focus({ preventScroll:true });
+  };
   show('done'); pick.firstChild.focus({ preventScroll:true });
 }
 
