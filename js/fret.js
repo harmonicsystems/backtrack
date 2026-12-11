@@ -5,8 +5,8 @@
 // follow the key (staff.js spell) and the Note names setting.
 // The strings are the phone's own, like the View: `backtrack-strings`, and `fs-40.45.50.55.59.64` in &d= when they
 // aren't a guitar's standard tuning.
-import { S, droneAt, progMinor, progCode, FREQ, CHROMA, pcName } from './state.js';
-import { staffInfo, spell } from './staff.js';
+import { S, droneAt, progChord, progCode, FREQ, CHROMA, pcName, chordOf, chordPcs, chordDegs, minorThird, qualOf } from './state.js';
+import { staffInfo, spell, spellChord } from './staff.js';
 
 // ---- the strings ----
 // low → high as they're drawn (left → right), MIDI notes; the first five are a guitar's
@@ -65,10 +65,12 @@ export const stringsToken = () => [...(ST.join('.') === DEF.join('.') ? [] : [`f
 export const tuneOf = a => Object.keys(TUNES).find(k => TUNES[k][1].join('.') === a.join('.')) || '';
 
 // ---- shapes ----
-// Every playable way to hold a major or minor triad (root pc, minor) on these strings in the first 15 frets, best first.
-// Playable: four fingers at most (a barre on the lowest fret counts as one where every string under it is fretted at or
-// above it), a reach of four frets, muted strings only at the edges, only the chord's notes, root and third always,
-// the fifth when there are five strings or more, and the root in the bass where it can be. Scored for a low position, few fingers, a
+// Every playable way to hold a chord (root pc, quality q: CHORDS in state.js; true/false = minor/major, as before) on
+// these strings in the first 15 frets, best first. Playable: four fingers at most (a barre on the lowest fret counts as
+// one where every string under it is fretted at or above it), a reach of four frets, muted strings only at the edges,
+// only the chord's notes, the root and the 3rd (or the sus note) always, a 7th or 6th and a 9th always, the 5th when
+// it's altered (dim, m7♭5, dim7) or in a triad on five strings or more (a 7th or 9th chord may leave it out, as
+// players do), and the root in the bass where it can be. Scored for a low position, few fingers, a
 // small reach, few muted strings (a muted top string costs more than a muted bass string) and open strings ringing.
 const STD = '40.45.50.55.59.64';
 // by root, C first: majors, then minors (x = muted, low string first)
@@ -76,15 +78,43 @@ const STDSHAPES = [
   ['x32010', 'x46664', 'xx0232', 'x68886', '022100', '133211', '244322', '320003', '466544', 'x02220', 'x13331', 'x24442'],
   ['x35543', 'x46654', 'xx0231', 'x68876', '022000', '133111', '244222', '355333', '466444', 'x02210', 'x13321', 'x24432'],
 ];
+// Standard tuning's other chords as taught: the open shapes where the key has one (root pc → shape), else the E-form
+// or A-form barre (offsets from the root's fret, low string first, null muted), whichever sits lower on the neck.
+const OPENS = {
+  d: { 0:'x32310', 2:'xx0212', 4:'020100', 7:'320001', 9:'x02020', 11:'x21202' },
+  n: { 2:'xx0211', 4:'020000', 9:'x02010' },
+  j: { 0:'x32000', 2:'xx0222', 4:'021100', 5:'xx3210', 7:'320002', 9:'x02120' },
+  x: { 0:'x32210', 2:'xx0202', 4:'022120', 7:'320000', 9:'x02222' },
+  s: { 2:'xx0233', 4:'022200', 9:'x02230' }, w: { 2:'xx0230', 9:'x02200' },
+};
+const _ = null, FORMS = {
+  o: [[0,1,2,0,_,_], [_,0,1,2,1,_]],          s: [[0,2,2,2,0,0], [_,0,2,2,3,0]],   w: [_, [_,0,2,2,0,0]],
+  d: [[0,2,0,1,0,0], [_,0,2,0,2,0]],        j: [[0,_,1,1,0,_], [_,0,2,1,2,0]],   n: [[0,2,0,0,0,0], [_,0,2,0,1,0]],
+  h: [[0,_,0,0,-1,_], [_,0,1,0,1,_]],       v: [[0,_,-1,0,-1,_], [_,0,1,-1,1,_]], x: [[0,_,-1,1,0,_], [_,0,2,2,2,2]],
+  k: [[0,_,0,1,0,2], [_,0,-1,0,0,0]],         l: [_, [_,0,-1,1,0,_]],              p: [[0,_,0,0,0,2], [_,0,-2,0,0,_]],
+};
+function taught(root, q){                                            // root: relative to the capo
+  if(q === '' || q === 'm') return STDSHAPES[q === 'm' ? 1 : 0][root];
+  if(OPENS[q] && OPENS[q][root]) return OPENS[q][root];
+  let best = null;
+  (FORMS[q] || []).forEach((f, k) => {
+    if(!f) return; let r = (root - (k ? 9 : 4) + 12) % 12; if(f.some(o => o !== null && r + o < 0)) r += 12;
+    if(!best || r < best.r) best = { r, s: f.map(o => o === null ? 'x' : (r + o).toString(36)).join('') };
+  });
+  return best ? best.s : '';
+}
 const cache = new Map();
-export function shapes(base, root, minor, power = false, cp = 0){
+export function shapes(base, root, q, power = false, cp = 0){
+  q = qualOf(q);
   // with a capo the capo is the nut: shapes on the strings cp frets up, frets counted from it
-  const key = `${base.join('.')}/${root}/${minor}/${power}/${cp}`; if(cache.has(key)) return cache.get(key);
+  const key = `${base.join('.')}/${root}/${q}/${power}/${cp}`; if(cache.has(key)) return cache.get(key);
   const tun = base.map(t => t + cp);
   const reentrant = tun.some((t, i) => i && t < tun[i - 1]);
-  const n = tun.length, third = (root + (minor ? 3 : 4)) % 12, fifth = (root + 7) % 12;
+  const n = tun.length, pcs = chordPcs(root, q), iv = chordOf(q)[2], fifth = power ? (root + 7) % 12 : pcs[2];
+  // what the shape must hold besides the root: the 3rd (or sus), a 7th or 6th, a 9th; the 5th when altered or in a triad
+  const need = power ? [fifth] : [pcs[1], ...pcs.slice(3), ...(iv[2] !== 7 || (iv.length === 3 && n >= 5) ? [fifth] : [])];
   // a power chord: the root and the 5th only, on as few as two strings (the top ones muted)
-  const ok = pc => pc === root || pc === fifth || (!power && pc === third);
+  const ok = pc => pc === root || pc === fifth || (!power && pcs.includes(pc));
   const minSound = power ? Math.min(n, 2) : n <= 4 ? (Math.min(...tun) < 36 ? 3 : 4) : n - 2, seen = new Set(), all = [];
   for(let p = 1; p <= 12; p++){
     const opts = tun.map(t => { const o = [-1]; for(let f = 0; f <= p + 3; f++) if((f === 0 || f >= p) && ok((t + f) % 12)) o.push(f); return o; });
@@ -100,11 +130,10 @@ export function shapes(base, root, minor, power = false, cp = 0){
       let b = n - 1; while(b >= 0 && fr[b] < 0) b--;
       if(b - a + 1 < minSound) return;
       for(let i = a; i <= b; i++) if(fr[i] < 0) return;
-      let lowM = 999, lowPc = -1, has3 = false, has5 = false, hasR = false;
-      const fretted = [];
+      let lowM = 999, lowPc = -1; const got = new Set(), fretted = [];
       for(let i = a; i <= b; i++){ const m = tun[i] + fr[i], pc = m % 12; if(m < lowM){ lowM = m; lowPc = pc; }
-        hasR ||= pc === root; has3 ||= pc === third; has5 ||= pc === fifth; if(fr[i] > 0) fretted.push(i); }
-      if(!hasR || (power ? !has5 : !has3 || (n >= 5 && !has5))) return;
+        got.add(pc); if(fr[i] > 0) fretted.push(i); }
+      if(!got.has(root) || need.some(pc => !got.has(pc))) return;
       const inv = lowPc === root ? 0 : reentrant ? 1.5 : 8;          // the root in the bass (re-entrant strings, like a ukulele's, rarely can)
       let fingers = fretted.length, barre = 0;
       if(fretted.length){
@@ -129,8 +158,8 @@ export function shapes(base, root, minor, power = false, cp = 0){
   }
   all.sort((x, y) => x.cost - y.cost);
   // standard tuning: the shape every teacher teaches comes first (open where the key has one, else the E- or A-form barre)
-  const conv = !power && base.join('.') === STD && STDSHAPES[minor ? 1 : 0][(root - cp + 12) % 12];
-  if(conv){ const fr = conv.split('').map(c => c === 'x' ? -1 : +c), i = all.findIndex(x => x.fr.join() === fr.join());
+  const conv = !power && base.join('.') === STD && taught((root - cp + 12) % 12, q);
+  if(conv){ const fr = conv.split('').map(c => c === 'x' ? -1 : parseInt(c, 36)), i = all.findIndex(x => x.fr.join() === fr.join());
     const it = i >= 0 ? all.splice(i, 1)[0] : (() => { const f = fr.filter(v => v > 0), lo = f.length ? Math.min(...f) : 0;
       const at = fr.map((v, j) => v === lo ? j : -1).filter(j => j >= 0);
       const barre = at.length > 1 && fr.slice(at[0], at[at.length - 1] + 1).every(v => v >= lo) ? lo : 0;
@@ -142,21 +171,27 @@ export function shapes(base, root, minor, power = false, cp = 0){
 // ---- what the view shows in bar `bar` (R: a routine's walk) ----
 const midiOf = hz => Math.round(69 + 12 * Math.log2(hz / 440));
 export function chordIn(bar, R){
-  const d = droneAt(bar, S, R), minor = !!progMinor(bar, S), root = ((midiOf(FREQ[d.key] * d.rate) % 12) + 12) % 12;
-  return { id: `${root}/${minor}`, root, minor };
+  const d = droneAt(bar, S, R), q = progChord(bar, S), root = ((midiOf(FREQ[d.key] * d.rate) % 12) + 12) % 12;
+  return { id: `${root}/${q}`, root, q, minor: minorThird(q) };
 }
 // the chord as the hand holds it: its shape's own name under a capo (D♭ with a capo on 1 is a C shape)
-const shapeOf = (root, minor, power, cp) => cp ? pcName((root - cp + 12) % 12) + (power ? '5' : minor ? 'm' : '') : '';
-function holding(root, minor, power, cp, K){
-  const sh = shapes(ST, root, minor, power, cp)[0] || null, third = (root + (minor ? 3 : 4)) % 12;
-  const notes = sh ? sh.fr.map((f, i) => f < 0 ? null : { name: spell(ST[i] + cp + f, K).name, deg: (ST[i] + cp + f) % 12 === root ? 'r' : (ST[i] + cp + f) % 12 === third ? '3' : '5' }) : [];
-  return { sh, notes, shape: shapeOf(root, minor, power, cp) };
+const shapeOf = (root, q, power, cp) => cp ? pcName((root - cp + 12) % 12) + (power ? '5' : chordOf(q)[1]) : '';
+// each sounding note's degree: kind (r 3 5 7 9) for its look, lab (1 ♭3 5 ♭7 9 …) for the dot
+export function degOf(root, q, pc, power = false){
+  if(power) return pc === root ? { kind:'r', lab:'1' } : { kind:'5', lab:'5' };
+  const i = chordPcs(root, q).indexOf(pc); return i < 0 ? { kind:'x', lab:'' } : chordDegs(q)[i];
+}
+function holding(root, q, power, cp, K){
+  const sh = shapes(ST, root, q, power, cp)[0] || null, rn = spell(60 + root, K).name;
+  const notes = sh ? sh.fr.map((f, i) => { if(f < 0) return null; const m = ST[i] + cp + f, d = degOf(root, q, m % 12, power);
+    return { name: (power ? spell(m, K) : spellChord(m, K, root, rn, q)).name, deg: d.kind, lab: d.lab }; }) : [];
+  return { sh, notes, shape: shapeOf(root, q, power, cp) };
 }
 function box(bar, R, C, K, power, cp){
   const I = staffInfo(bar, R);
   // a power chord is named by its root and 5 (F5): it has no 3rd, so Fm and F are the same shape
-  const nm = I.cur ? I.cur.name : pcName(C.root) + (C.minor ? 'm' : ''), name = power ? nm.replace(/m$/, '') + '5' : nm, num = I.cur ? I.cur.num : '';
-  return { name, num, minor: C.minor, ...holding(C.root, C.minor, power, cp, K) };
+  const nm = I.cur ? I.cur.name : pcName(C.root) + chordOf(C.q)[1], name = power ? (I.cur ? I.cur.root : pcName(C.root)) + '5' : nm, num = I.cur ? I.cur.num : '';
+  return { name, num, minor: C.minor, ...holding(C.root, C.q, power, cp, K) };
 }
 // Auto: the capo (0–7) whose best shapes cost least over the chords given, a little more for a capo at all and for each fret up, so the
 // capo goes on only where it really helps (D♭ in standard: capo 1 and C shapes)
@@ -166,7 +201,7 @@ function autoCapo(chords, power){
   let best = 0, bestCost = Infinity;
   for(let cp = 0; cp <= 7; cp++){
     let cost = cp ? 2 + cp * 2 : 0;
-    for(const c of chords){ const sh = shapes(ST, c.root, c.minor, power, cp)[0]; cost += sh ? sh.cost : 99; }
+    for(const c of chords){ const sh = shapes(ST, c.root, c.q, power, cp)[0]; cost += sh ? sh.cost : 99; }
     if(cost < bestCost - 1e-9){ bestCost = cost; best = cp; }
   }
   if(autoMemo.size > 200) autoMemo.clear();
@@ -177,12 +212,12 @@ export function fretInfo(bar, R = null, power = false){
   const I = staffInfo(bar, R), on = S.wash === 'on', ladder = progCode(S) === 'ld', moving = on && !ladder;
   const home = CHROMA.indexOf(S.key);
   // the chords this progression plays (one round), for Auto
-  let chords = [{ id: `${home}/false`, root: home, minor: false }];
+  let chords = [{ id: `${home}/`, root: home, q: '', minor: false }];
   if(moving){ const seen = new Map(); for(let b = 0; b < 48; b++){ const c = chordIn(b, R); if(!seen.has(c.id)) seen.set(c.id, c); } chords = [...seen.values()]; }
   const cp = CAPO === 'a' ? autoCapo(chords, power) : CAPO;
   const out = { power, capo: cp, auto: CAPO === 'a', tune: stringsText(ST) + (cp ? ` · capo ${cp}` : CAPO === 'a' ? ' · no capo' : '') + (CAPO === 'a' ? ' (auto)' : ''), keyLine: I.keyLine, count: bar < 0, on, ladder, cur: null, next: null, inBars: 0 };
   if(!moving){                                                        // no chords moving: the key's own chord, as a reference
-    out.cur = { name: spell(60 + home, I.K).name + (power ? '5' : ''), num: 'I', minor: false, ...holding(home, false, power, cp, I.K) };
+    out.cur = { name: spell(60 + home, I.K).name + (power ? '5' : ''), num: 'I', minor: false, ...holding(home, '', power, cp, I.K) };
     return out;
   }
   const C = chordIn(bar, R);
@@ -225,14 +260,16 @@ function drawBox(g, B, x, y, cw, rows, P, a, labels){
     const cy = f === 0 ? y - r * 1.25 : y + (f - base + .5) * rh, rr = f === 0 ? r * .62 : r;
     g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2);
     // root: filled in the accent; third: filled in ink; fifth: a ring
-    if(nt.deg === '5'){ g.fillStyle = P.bg; g.fill(); g.strokeStyle = P.primary; g.lineWidth = Math.max(1.5, r * .22); g.stroke(); }
+    // root: filled in the accent; 3rd and 7th: filled in ink; 5th and 9th: a ring
+    const ring = nt.deg === '5' || nt.deg === '9';
+    if(ring){ g.fillStyle = P.bg; g.fill(); g.strokeStyle = P.primary; g.lineWidth = Math.max(1.5, r * .22); g.stroke(); }
     else { g.fillStyle = nt.deg === 'r' ? P.primary : ink; g.fill(); }
-    if(f > 0 && r >= 7){                                              // the degree in the dot: 1, 3 (♭3 in a minor chord), 5
-      g.fillStyle = nt.deg === '5' ? P.primary : P.bg; g.font = font(700, r * (B.minor && nt.deg === '3' ? .85 : 1.05)); g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(nt.deg === 'r' ? '1' : nt.deg === '3' ? (B.minor ? '♭3' : '3') : '5', cx, cy + r * .06);
+    if(f > 0 && r >= 7){                                              // the degree in the dot: 1, ♭3, 5, ♭7, 9 …
+      g.fillStyle = ring ? P.primary : P.bg; g.font = font(700, r * (nt.lab.length > 2 ? .68 : nt.lab.length > 1 ? .85 : 1.05)); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(nt.lab, cx, cy + r * .06);
     }
     if(labels){
-      g.fillStyle = nt.deg === 'r' ? P.primary : nt.deg === '3' ? ink : P.muted;
+      g.fillStyle = nt.deg === 'r' ? P.primary : nt.deg === '3' || nt.deg === '7' ? ink : P.muted;
       g.font = font(600, rows.lf); g.textAlign = 'center'; g.textBaseline = 'top';
       g.fillText(nt.name, cx, y + gh + rows.lf * .4);
     }

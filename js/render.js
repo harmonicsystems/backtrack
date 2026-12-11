@@ -3,7 +3,7 @@
 // Breathe's swell, cues and hum), then written to a 16-bit WAV and shared or downloaded.
 // It reads a setup-shaped object (export.js takeOf(): the fields a take stored when BackTrack recorded), with bar
 // `barIndex` placed at `alignSec` seconds into the render.
-import { durs, droneAt, progCode, progEvery, progMinor, synthVoicing } from './state.js';
+import { durs, droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec } from './state.js';
 import { makeBank } from './synth.js';
 import { scheduleBreath } from './breath.js';
 import { getBuf, getUrlBuf, clickAt, moveFade, moveStart } from './audio.js';
@@ -37,14 +37,14 @@ export async function washVoices(oc, take, total, out, map){
 // The synth drone offline: the live bank itself (synth.js), fading in over a second like the Wash here, and with a
 // progression stepping its pitch on the bar lines of the take's timeline, the same bars washSteps would cross.
 function synthVoices(take, oc, total, out, map){
-  const spec = { notes: take.snotes, tone: take.stone, temp: take.stemp }, tune = take.washRate || 1;
+  const spec = synthSpec(take), tune = take.washRate || 1;
   const walks = map && map.tl.routine && map.tl.routine.to !== map.tl.routine.from;   // a routine's key walk moves it too
   if(!map || (progCode(take) === 'off' && !walks)){ makeBank(oc, out, spec, synthVoicing(-1, take, null, tune), 0, 1); return; }
   const { tl, T0 } = map, R = tl.routine;
-  let b = Math.max(-1, tl.at(-T0).bar), d = droneAt(b, take, R), m = progMinor(b, take);
+  let b = Math.max(-1, tl.at(-T0).bar), d = droneAt(b, take, R), m = progChord(b, take);
   const bank = makeBank(oc, out, spec, synthVoicing(b, take, R, tune), 0, 1);
   for(b++; T0 + tl.barStart(b) < total; b++){
-    const nd = droneAt(b, take, R), nm = progMinor(b, take);            // a move: another root, or the same root turning major or minor
+    const nd = droneAt(b, take, R), nm = progChord(b, take);            // a move: another root, or the same root changing its quality (F → F7)
     if(nd.key !== d.key || Math.abs(nd.rate - d.rate) > 1e-9 || nm !== m){ bank.set(synthVoicing(b, take, R, tune), T0 + tl.barStart(b)); d = nd; m = nm; }
   }
 }

@@ -1,5 +1,5 @@
 // The groove: the drum loop (or the click alone), its clock, and the bar scheduler (drop-outs, rate steps, clicks).
-import { S, droneAt, progCode, progEvery, progMinor, washWanted } from './state.js';
+import { S, droneAt, progCode, progEvery, progChord, washWanted } from './state.js';
 import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop, fxRun } from './audio.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn, rampString } from './timeline.js';
 import { loadKit, scheduleBeat } from './machine.js';
@@ -65,7 +65,7 @@ function droneBar(b){
   if(b <= 0 || droneIssued.has(b) || !moving()) return;
   const d = droneAt(b, S, walk());
   // a move: another root, or (the Synth, which can play it) the same root turning major or minor (Fm → F)
-  if(sameDrone(d, droneAt(b - 1, S, walk())) && (S.dsrc !== 'synth' || progMinor(b) === progMinor(b - 1))) return;
+  if(sameDrone(d, droneAt(b - 1, S, walk())) && (S.dsrc !== 'synth' || progChord(b) === progChord(b - 1))) return;
   droneIssued.add(b);
   washTo(d.key, d.rate, clock.t0 + clock.tl.barStart(b), clock.tl.barSecOf(b) * progEvery(S), b, walk());
 }
@@ -121,7 +121,7 @@ export async function grooveStart(isCurrent, g = S, extra = null, sync = null){
     // a move still scheduled on the old bar lines would land in this count-in and stay for the whole first step
     // (measured: Root ↔ 4th restarted a bar before its move played F where C was due): the drone starts again instead
     if(movePending()){ washStop(.3); washStart(.3); }
-    else if(!sameDrone(now, home) || (S.dsrc === 'synth' && !!now.minor !== progMinor(fb - 1))) washTo(home.key, home.rate, ctx.currentTime + .1, tl.barSecOf(0) * progEvery(S), fb - 1, tl.routine);
+    else if(!sameDrone(now, home) || (S.dsrc === 'synth' && (now.q || '') !== progChord(fb - 1))) washTo(home.key, home.rate, ctx.currentTime + .1, tl.barSecOf(0) * progEvery(S), fb - 1, tl.routine);
   }
   scheduled = fb; muteAt.clear(); scheduleAhead();
   return true;

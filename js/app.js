@@ -1,5 +1,5 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
-import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, LAYERS, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
+import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, LAYERS, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
@@ -203,7 +203,7 @@ const walking = () => { const R = walk(); return !!R && R.to !== R.from; };   //
 const moving = () => (S.mode === 'groove' || S.mode === 'tune') && (progCode() !== 'off' || walking());
 const movesIn = () => runMode === 'groove' || runMode === 'tune';
 setHooks({ running: () => running || tapOn(), held: () => held, busy: () => micActive(), hold: () => tapOn() ? tapc.tapPause() : hold(), unhold,
-  drone: () => { if(!(running && movesIn() && moving() && clock.live && clock.tl)) return null; const b = clock.tl.at(ctx.currentTime - clock.t0).bar; return { ...droneAt(b, S, walk()), minor: progMinor(b) }; },
+  drone: () => { if(!(running && movesIn() && moving() && clock.live && clock.tl)) return null; const b = clock.tl.at(ctx.currentTime - clock.t0).bar; return { ...droneAt(b, S, walk()), q: progChord(b) }; },
   voicing: () => running && movesIn() && moving() && clock.live && clock.tl ? synthVoicing(clock.tl.at(ctx.currentTime - clock.t0).bar, S, walk(), tuning()) : null });
 // Every recording a progression (or a key walk) will use, fetched ahead (~400 KB each; decoding waits for the bar it's needed in).
 function prefetchDrones(){
@@ -230,8 +230,8 @@ const droneCue = bar => {
   if(progCode() === 'ld'){ const nm = (x, b) => S.mode === 'tune' ? noteName(rootLow() + ladderOff(b))   // Tune: as the lines name them
       : walk() ? keyLabel(x.note) : ladNote(S, ladderOff(b), ladderDown(b));                                               // Groove: spelled for the key (A major: C♯)
     return `on ${nm(d, bar)}` + (bar >= 0 && n.note !== d.note ? ` · next: ${cueSyl(bar + 1) || nm(n, bar + 1)}` : ''); }   // a ladder: where you are, always
-  const ch = (x, b) => walk() ? keyLabel(x.note) + (progMinor(b) ? 'm' : '') : chordLabel(x.note, S, progMinor(b));   // Moon's iii: "on Em"
-  return `on ${ch(d, bar)}` + (bar >= 0 && (n.note !== d.note || progMinor(bar + 1) !== progMinor(bar)) ? ` · next: ${ch(n, bar + 1)}` : '');   // (a chord turning major on its own root is a move too: "on Fm", "next: F")
+  const ch = (x, b) => walk() ? keyLabel(x.note) + chordSuffix(progChord(b)) : chordLabel(x.note, S, progChord(b));   // Moon's iii: "on Em"; "on G7"
+  return `on ${ch(d, bar)}` + (bar >= 0 && (n.note !== d.note || progChord(bar + 1) !== progChord(bar)) ? ` · next: ${ch(n, bar + 1)}` : '');   // (a chord turning major on its own root is a move too: "on Fm", "next: F")
 };
 
 // ---- a routine (Arrive): the session moves to a destination over its length. Groove: the glide and the key walk go
