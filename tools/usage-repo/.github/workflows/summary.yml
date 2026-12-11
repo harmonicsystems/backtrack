@@ -1,0 +1,26 @@
+# A weekly summary of BackTrack's usage log: every Monday (and whenever you press Run workflow), it reads every file the
+# app has sent to logs/, and writes summary/README.md (words) and summary/events.jsonl (every event, one per line, for
+# any later pipeline). Free on a private repository: a run takes seconds of the 2,000 free minutes a month.
+name: Weekly summary
+on:
+  schedule:
+    - cron: '0 14 * * 1'   # Mondays 14:00 UTC (6 AM Pacific)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node summarize.mjs
+      - name: Commit the summary
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
+          git add summary
+          git diff --cached --quiet || git commit -m "Weekly summary"
+          git pull --rebase --quiet && git push   # the app may have sent a log meanwhile
