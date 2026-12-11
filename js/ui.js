@@ -120,6 +120,16 @@ function renderTape(){
   if($('tapenote').textContent !== note) $('tapenote').textContent = note;
   tapeGrain($('tapegrain'), S.mode === 'groove' && where ? { where: S.fxt, hiss: +S.fxth / 100, wow: +S.fxtw / 100, flut: +S.fxtf / 100, sat: +S.fxts / 100, age: +S.fxta / 100 } : null);
 }
+// The tuning menus (Drone, Sound, Key; Layers copies Drone's): the three standard A's, plus the one matched to your
+// instrument (Setup ▸ Drone ▸ Sing ▸ Tune A to it) once there is one.
+function tuningMenus(){
+  for(const id of ['a4', 'ga4', 'ba4']){
+    const sel = $(id); let o = sel.querySelector('option[data-mine]');
+    if(!S.a4mine){ if(o) o.remove(); continue; }
+    if(!o){ o = document.createElement('option'); o.dataset.mine = ''; sel.append(o); }
+    if(o.value !== S.a4mine){ o.value = S.a4mine; o.textContent = `A = ${S.a4mine} · matched`; }
+  }
+}
 export function render(){
   renderFx(); renderMotion(); renderTape();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise';
@@ -178,6 +188,7 @@ export function render(){
   $('swellrow').hidden = S.bsound !== 'wash';
   // Tune: the key menu names keys as the player reads them ("C · sounds B♭" on a B♭ instrument)
   for(const o of $('tkey').options) o.textContent = S.tinst === 'C' ? keyLabel(o.value) : `${keyLabel(writtenKey(o.value))} · sounds ${keyLabel(o.value)}`;
+  tuningMenus();
   for(const id of ['tinst','a4','tcents','treg','tspeed','tspec','tdrums']) $(id).value = S[id];
   accNames();
   $('ga4').value = $('ba4').value = S.a4;                           // the tuning: one setting, a menu in each mode
