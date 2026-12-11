@@ -162,16 +162,22 @@ export function synthChord(bar, g = S){
   const q = progChord(bar, g), iv = chordOf(q)[2], ext = spellsExt(g);
   return { t: iv[1], f: iv[2], s: iv.length > 3 ? iv[3] : ext ? 0 : null, n: iv.length > 4 ? iv[4] - 12 : ext ? iv[2] : null };
 }
-// Does the drone sound a third? Only the Synth with harmonic 5 or 10 (Major, Seventh); the Wash and the Shruti box are root and fifth.
-export const hasThird = (g = S) => g.dsrc === 'synth' && [4, 9].some(i => levelsOf(g.snotes)[i] > 0);
-// The harmonics the Synth plays (S or a take): its Notes, plus a voice for a 7th (harmonic 7) and one for a 9th
-// (harmonic 9) when your chords have them and the Notes don't. Only where the Notes play chords (a third); a little
-// under the third's level, so the colour sits inside the chord.
+// Does the drone sound a third? The Synth with harmonic 5 or 10 (Major, Seventh), or any Synth once your chords have
+// 7ths, 6ths or 9ths (playedNotes adds the third); the Wash and the Shruti box alone are root and fifth.
+export const hasThird = (g = S) => g.dsrc === 'synth' && [4, 9].some(i => levelsOf(playedNotes(g))[i] > 0);
+// The harmonics the Synth plays (S or a take): its Notes, made sure of the chord when your chords go past a triad.
+// A 6th/7th chord needs its 3rd (harmonic 5 or 10) and its 7th (harmonic 7 or 14), a 9th chord harmonic 9 too; any
+// of those missing or drawn faint is raised to 0.6 of the loudest note above the root (−4.4 dB), never lowered. So
+// G7 sounds G B D F whatever the Notes are (Shruti box, a custom set), and a 7th drawn at 4 of 15 isn't lost.
+// (Dec 11, David: "I'm not hearing the 7th": with his notes 1–4 nothing was added, and his own 7th sat at 4.)
 export function playedNotes(g = S){
-  const w = levelsOf(g.snotes); if(!spellsExt(g) || !(w[4] || w[9])) return g.snotes;
-  const st = chordSteps(g), lv = Math.max(w[4], w[9]);
-  if(st.some(s => chordOf(s[1])[2].length > 3) && !w[6] && !w[13]) w[6] = lv * .8;
-  if(st.some(s => chordOf(s[1])[2].length > 4) && !w[8]) w[8] = lv * .7;
+  if(!spellsExt(g)) return g.snotes;
+  const w = levelsOf(g.snotes), st = chordSteps(g), lv = .6 * Math.max(...w.slice(1));
+  if(!(lv > 0)) return g.snotes;
+  const lift = (a, b) => { if(Math.max(w[a], w[b]) < lv) w[w[b] > w[a] ? b : a] = lv; };
+  lift(4, 9);                                                     // the 3rd: harmonic 5 (or 10, if that's the one drawn)
+  if(st.some(s => chordOf(s[1])[2].length > 3)) lift(6, 13);      // the 7th (or 6th): harmonic 7 (or 14)
+  if(st.some(s => chordOf(s[1])[2].length > 4) && w[8] < lv) w[8] = lv;   // the 9th: harmonic 9
   return hexOf(w);
 }
 const walksDown = g => progCode(g) === 'ub' && WASH_UP.indexOf(g.key) + 5 > HI;
