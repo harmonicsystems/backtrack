@@ -10,6 +10,7 @@ import { frameAt, drawViz, drawBreath, observe, SWAYS, BSTYLES, howText } from '
 import { stickingOf, beatOf } from './machine.js';
 import { grid } from './grid.js';
 import { staffInfo } from './staff.js';
+import { keysInfo, VOICES, voiceNote } from './keys.js';
 import { windInfo, WINDS, wind, setWind, windToken } from './wind.js';
 import { fretInfo, TUNES, strings, setStrings, stringsToken, tuneOf, parseStrings, stringsText, capo, setCapo } from './fret.js';
 import { $, sheetOpen, turned, glanceView, setViewTokens, writeUrl } from './ui.js';
@@ -17,7 +18,7 @@ import { outAnalyser } from './audio.js';
 import { createSpectro } from './spectro.js';
 
 // The Sway pictures (side to side, full width) share one chip; ‹ › and swipes step through each of them.
-export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', body:'Body', quad:'Quadrants', staff:'Staff', fret:'Frets', power:'Power chords', holes:'Holes', hchord:'Chord holes', spectro:'Spectrogram', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
+export const VIEWS = { grid:'Grid', sticks:'Letters', kit:'Kit', body:'Body', quad:'Quadrants', staff:'Staff', fret:'Frets', power:'Power chords', holes:'Holes', hchord:'Chord holes', keys:'Keys', spectro:'Spectrogram', steps:'Steps', count:'Count', sweep:'Sweep', ring:'Ring', pendulum:'Pendulum', bounce:'Bounce', pulse:'Pulse', lane:'Lane', ...SWAYS };
 const VKEYS = Object.keys(VIEWS), BKEYS = Object.keys(BSTYLES), SPANS = ['1', '2', '4'], SUBS = ['click', '1', '2', '3', '4'], DIRS = ['loop', 'swing', 'snake', 'snakeb'];
 // Sticking has four pictures under one chip too, for a Machine beat: Kit (the kit from above), Letters (the bar's
 // steps), Body (the meter in the trunk, the strokes as weights thrown and landing) and Quadrants (each limb's bar in
@@ -26,16 +27,16 @@ const STICKS = ['kit', 'sticks', 'body', 'quad'], isStick = k => STICKS.includes
 // The drone's chords have three pictures under one chip, Chords: Staff (a grand staff), Frets (chord boxes for any strings)
 // and Power chords (the same boxes with the root and 5th only), and for a wind instrument (js/wind.js) Finger holes: the key's
 // notes low to high, the chord lit, or the chord's own notes big (hchord)
-const HARMS = ['staff', 'fret', 'power', 'holes', 'hchord'], isWind = k => k === 'holes' || k === 'hchord', isHarm = k => HARMS.includes(k);
-const CHIPS = [...Object.keys(VIEWS).filter(k => !SWAYS[k] && !STICKS.includes(k) && k !== 'fret' && k !== 'power' && !isWind(k) || k === 'sticks'), 'sway'], isSway = k => !!SWAYS[k];
-const DEF = { style:'grid', sub:'4', span:'1', dir:'loop', full:'side', sway:'glide', stick:'kit', harm:'staff', pace:'1', ease:'smooth', bstyle:'tide', border:'off' };
-const OK = { style:VKEYS, sub:SUBS, span:SPANS, dir:DIRS, full:['side', 'always'], sway:Object.keys(SWAYS), stick:STICKS, harm:HARMS, pace:['1', '2', 'bar'], ease:['smooth', 'even', 'still'], bstyle:BKEYS, border:['off', 'on'] };
+const HARMS = ['staff', 'fret', 'power', 'holes', 'hchord', 'keys'], isWind = k => k === 'holes' || k === 'hchord', isHarm = k => HARMS.includes(k);
+const CHIPS = [...Object.keys(VIEWS).filter(k => !SWAYS[k] && !STICKS.includes(k) && k !== 'fret' && k !== 'power' && !isWind(k) && k !== 'keys' || k === 'sticks'), 'sway'], isSway = k => !!SWAYS[k];
+const DEF = { style:'grid', sub:'4', span:'1', dir:'loop', full:'side', sway:'glide', stick:'kit', harm:'staff', pace:'1', ease:'smooth', bstyle:'tide', border:'off', voice:'led' };
+const OK = { style:VKEYS, sub:SUBS, span:SPANS, dir:DIRS, full:['side', 'always'], sway:Object.keys(SWAYS), stick:STICKS, harm:HARMS, pace:['1', '2', 'bar'], ease:['smooth', 'even', 'still'], bstyle:BKEYS, border:['off', 'on'], voice:Object.keys(VOICES) };
 const V = { ...DEF };   // full: 'side' (turned) | 'always' (upright too); sway: the last Sway picture; pace: beats per side; bstyle: Breathe's picture
 let savedView = null;
 try{ savedView = localStorage.getItem('backtrack-view'); Object.assign(V, JSON.parse(savedView || '{}')); }catch(e){}
 // The View travels in a link as a starting point too (&d=…, see state.js deviceTokens): vs-steps, vb-box, vr-on … only
 // what isn't default. A page with no View saved yet adopts it; one with its own keeps it.
-const VT = { style:'vs', sub:'vu', span:'vn', dir:'vd', full:'vf', sway:'vw', stick:'vk', harm:'vh', pace:'vp', ease:'ve', bstyle:'vb', border:'vr' };
+const VT = { style:'vs', sub:'vu', span:'vn', dir:'vd', full:'vf', sway:'vw', stick:'vk', harm:'vh', pace:'vp', ease:'ve', bstyle:'vb', border:'vr', voice:'vv' };
 if(!savedView){
   const d = new URLSearchParams(location.search).get('d') || '';
   for(const t of d.split('/')){ const m = /^(v[a-z])-([a-z0-9]+)$/.exec(t), k = m && Object.keys(VT).find(x => VT[x] === m[1]); if(k && OK[k].includes(m[2])) V[k] = m[2]; }
@@ -64,7 +65,7 @@ let stf = null;
 function withStaff(F, tl, pos){
   if(!isHarm(V.style)) return F;
   const bar = tl.at(pos).bar;
-  if(!stf || stf.tl !== tl || stf.bar !== bar || stf.style !== V.style) stf = { tl, bar, style:V.style, I: V.style === 'staff' ? staffInfo(bar, tl.routine || null) : isWind(V.style) ? windInfo(bar, tl.routine || null, V.style === 'hchord') : fretInfo(bar, tl.routine || null, V.style === 'power') };
+  if(!stf || stf.tl !== tl || stf.bar !== bar || stf.style !== V.style) stf = { tl, bar, style:V.style, I: V.style === 'staff' ? staffInfo(bar, tl.routine || null) : V.style === 'keys' ? keysInfo(bar, tl.routine || null, V.voice) : isWind(V.style) ? windInfo(bar, tl.routine || null, V.style === 'hchord') : fretInfo(bar, tl.routine || null, V.style === 'power') };
   F[V.style === 'power' ? 'fret' : isWind(V.style) ? 'wind' : V.style] = stf.I; return F;
 }
 export function viewChanged(){ sh = null; bd = null; stf = null; if(S.mode !== chipMode) sync(); else stickNote(); }
@@ -96,14 +97,14 @@ function sync(){
   }
   document.querySelectorAll('#vchips [data-v]').forEach(b => b.setAttribute('aria-pressed', br ? b.dataset.v === V.bstyle : b.dataset.v === V.style || (sw && b.dataset.v === 'sway') || (st && b.dataset.v === 'sticks') || (!br && isHarm(V.style) && b.dataset.v === 'staff')));
   for(const k of ['sub', 'span', 'dir']){ $('v' + k).value = V[k]; $('v' + k).disabled = V.style === 'grid'; }   // Grid is the beats view as it is
-  $('vgridf').hidden = br || sw || st || isHarm(V.style) || V.style === 'spectro'; $('vspecnote').hidden = br || V.style !== 'spectro'; $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style === 'staff' || isWind(V.style); $('vcapof').hidden = V.style === 'staff' || isWind(V.style); $('vwindf').hidden = !isWind(V.style); $('vwind').value = wind(); showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
+  $('vgridf').hidden = br || sw || st || isHarm(V.style) || V.style === 'spectro'; $('vspecnote').hidden = br || V.style !== 'spectro'; $('vfretf').hidden = br || !isHarm(V.style); $('vharm').value = V.harm; $('vstrf').hidden = V.style === 'staff' || isWind(V.style) || V.style === 'keys'; $('vcapof').hidden = V.style === 'staff' || isWind(V.style) || V.style === 'keys'; $('vvoicef').hidden = V.style !== 'keys'; $('vkeysnote').hidden = br || V.style !== 'keys'; $('vvoice').value = V.voice; $('vvoiceshow').textContent = VOICES[V.voice].toLowerCase(); $('vkeysnote').textContent = voiceNote(V.voice); $('vwindf').hidden = !isWind(V.style); $('vwind').value = wind(); showStrings(); $('vswayf').hidden = br || !sw;   // Sway has its own row: which one, its pace, its motion; Breathe needs neither
   $('vstickf').hidden = !st; $('vstaffnote').hidden = br || V.style !== 'staff'; $('vstick').value = V.stick; stickNote();    // Sticking's row: which picture, and what the beat's sticking does
   for(const k of ['sway', 'pace', 'ease']) $('v' + k).value = V[k];
   $('vfull').checked = V.full === 'always';
   $('vborder').checked = V.border === 'on'; $('vborderrow').hidden = br;   // Groove's bars only
   $('vname').textContent = br ? BSTYLES[V.bstyle] : VIEWS[V.style];
   const subs = { click:"the click's", 1:'beats', 2:'8ths', 3:'triplets', 4:'16ths' };   // the Setup list's View row
-  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'spectro' ? 'the sound, low to high' : isWind(V.style) ? WINDS[wind()].name : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) + (capo() ? ` · ${capoWord(capo())}` : '') : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`,
+  glanceView(br ? BSTYLES[V.bstyle] : VIEWS[V.style], br ? 'breathing picture' : V.style === 'grid' ? 'the beats, as they are' : V.style === 'kit' ? 'hands and feet on the kit' : V.style === 'body' ? 'the beat through the body' : V.style === 'quad' ? 'each limb in its corner' : V.style === 'staff' ? 'the drone on the staff' : V.style === 'keys' ? `piano · ${VOICES[V.voice].toLowerCase()}` : V.style === 'spectro' ? 'the sound, low to high' : isWind(V.style) ? WINDS[wind()].name : V.style === 'fret' || V.style === 'power' ? stringsText(strings()) + (capo() ? ` · ${capoWord(capo())}` : '') : V.style === 'sticks' ? 'hands and feet, step by step' : sw ? 'side to side' : `${subs[V.sub]} · ${V.span} bar${V.span === '1' ? '' : 's'}`,
     [V.full === 'always' && 'full screen upright', !br && V.border === 'on' && 'bar border'].filter(Boolean));
   sh = null; kick();
 }
@@ -245,6 +246,7 @@ export function initViewer(){
   $('vchips').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if(!b) return;
     if(breathing()) setView({ bstyle: b.dataset.v }); else setView({ style: b.dataset.v === 'sway' ? V.sway : b.dataset.v === 'sticks' ? V.stick : b.dataset.v === 'staff' ? V.harm : b.dataset.v }); });
   $('vharm').addEventListener('change', () => setView({ style: $('vharm').value }));
+  $('vvoice').addEventListener('change', () => { stf = null; setView({ voice: $('vvoice').value }); });
   $('vwind').innerHTML = Object.entries(WINDS).map(([k, w]) => `<option value="${k}">${w.name}</option>`).join('');
   $('vwind').addEventListener('change', () => { setWind($('vwind').value); stf = null; writeUrl(); sync(); });
   $('vsway').innerHTML = Object.entries(SWAYS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
