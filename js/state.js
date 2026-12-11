@@ -66,7 +66,11 @@ export const numeral = (off, minor = false) => minor ? ROMAN[off].toLowerCase() 
 export const PBARS = ['1','2','4','8'];
 // The tuning: the phone's own setting (like the volumes), for every mode. A = 440, 442 or 432: the Wash plays at a4/440
 // (432 is 1.818 % slower, −31.8 cents) and every synthesized tone (cues, hum, reference tones) is scaled the same way.
+// Matched (Setup ▸ Drone ▸ Sing ▸ Tune A to it, 2026-12-11): any A from 400 to 480 Hz in tenths, from a note your instrument
+// plays; the last one is kept (S.a4mine) so the menus can offer it beside the three.
 export const TUNINGS = ['440','442','432'];
+export const tuningOk = v => TUNINGS.includes(v) || (/^\d{3}(\.\d)?$/.test(v) && +v >= 400 && +v <= 480 && String(+v) === v);
+export const a4Of = hz => String(Math.round(Math.min(480, Math.max(400, hz)) * 10) / 10);
 export const tuning = () => +S.a4 / 440;
 export const tuningTag = () => S.a4 === '440' ? '' : ` · A=${S.a4}`;
 const WASH_UP = ['Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B','C'];   // the Wash recordings, low to high: D♭2 … C3
@@ -410,7 +414,7 @@ export function synthToken(t){
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', tspec:'off', a4:'440', kstep:'1', acc:'key', sync:'0', snudge:'0' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', sync:'0', snudge:'0' };
 
 // Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
@@ -570,7 +574,8 @@ export function conform(){
   if(S.tlad !== 'on') S.tlad = 'off';
   if(!LSECS.includes(S.tlsec)) S.tlsec = '8';
   if(!['1','2','4','8'].includes(S.tlbars)) S.tlbars = '2';
-  if(!TUNINGS.includes(S.a4)) S.a4 = '440';
+  if(!tuningOk(S.a4)) S.a4 = '440';
+  if(S.a4mine && (!tuningOk(S.a4mine) || TUNINGS.includes(S.a4mine))) S.a4mine = '';
   if(!/^(0|\d+|l\d+|c\d+|@([01]\d|2[0-3]):[0-5]\d)$/.test(S.len) || (S.mode === 'groove' ? S.len[0] === 'c' : S.len[0] === 'l') || (S.mode === 'noise' && !/^(\d+|@.*)$/.test(S.len))) S.len = '0';
   if(!NCOLORS.some(c => c[0] === S.ncolor)) S.ncolor = 'pink';
   if(!/^-?\d{1,2}(\.-?\d{1,2}){4}$/.test(S.neq)) S.neq = NDEFAULTS.neq;
@@ -773,7 +778,7 @@ export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol,
-                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, kstep:S.kstep, acc:S.acc, sync:S.sync, snudge:S.snudge })); }catch(e){}
+                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, sync:S.sync, snudge:S.snudge })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
@@ -790,7 +795,7 @@ export function switchMode(mode){
 // ---- the phone's own settings travel in a link as a starting point (&d=…, only what isn't default): iOS gives each
 //      home-screen shortcut its own storage, so a shortcut made from this page, or someone opening a shared link for the
 //      first time, adopts each setting it hasn't saved yet, once. Anything saved wins. (The View adds its own: viewer.js.)
-//      a432 tuning · dv/wv/cv/nv volumes in % · ts12 Tune's speed · th cents hidden ----
+//      a432 tuning (a446.3 matched) · dv/wv/cv/nv volumes in % · ts12 Tune's speed · th cents hidden ----
 export function deviceTokens(){
   const t = [];
   if(S.a4 !== '440') t.push('a' + S.a4);
@@ -806,7 +811,7 @@ function seedDevice(saved){
   const d = new URLSearchParams(location.search).get('d'); if(!d) return;
   for(const t of d.split('/')){
     let m;
-    if((m = /^a(440|442|432)$/.exec(t))){ if(saved.a4 == null) S.a4 = m[1]; }
+    if((m = /^a(\d{3}(?:\.\d)?)$/.exec(t)) && tuningOk(m[1])){ if(saved.a4 == null){ S.a4 = m[1]; if(!TUNINGS.includes(m[1])) S.a4mine = m[1]; } }
     else if((m = /^(dv|wv|cv|nv|nd)(\d{1,3})$/.exec(t))){ const k = { dv:'dvol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }[m[1]]; if(saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
     else if((m = /^ts(4|8|12)$/.exec(t))){ if(saved.tspeed == null) S.tspeed = m[1]; }
     else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
@@ -818,7 +823,7 @@ function seedDevice(saved){
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','kstep','acc','sync','snudge']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','a4mine','kstep','acc','sync','snudge']) if(saved[k] != null) S[k] = String(saved[k]);
   if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns

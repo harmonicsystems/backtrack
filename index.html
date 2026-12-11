@@ -494,8 +494,11 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .singpick .btn b{font-size:var(--fs-base); font-weight:600}
 .singpick .btn.on{border-color:var(--primary); border-width:2px}   /* the key it's in now */
 .singbar{display:flex; justify-content:center; gap:var(--sp-2)}
-.singbar .btn{min-width:96px}
+.singbar .btn{min-width:88px}
 .singbar [hidden]{display:none}
+#singtune{display:grid; gap:0; padding:4px 10px; line-height:1.15}   /* Tune A to it, with the A it would set under it */
+#singtune[hidden]{display:none}
+#singtune span{font-size:var(--fs-sm); color:var(--text-muted)}
 .btn:disabled{opacity:.45; cursor:default}
 
 .badge{display:inline-block; font-size:12px; font-weight:600; padding:2px var(--sp-2); border-radius:var(--radius-sm);
@@ -940,11 +943,11 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <button class="btn singbtn" id="gsing" aria-label="Sing the key: hum a note and choose what it is in the key"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
       </div>
       <div class="sing" id="sing" hidden role="group" aria-labelledby="singtitle">
-        <div class="singtop"><b id="singtitle">Hum a note and hold it</b><span class="schint">The mic listens only while this shows. Nothing is recorded.</span></div>
+        <div class="singtop"><b id="singtitle">Hum or play a note and hold it</b><span class="schint">The mic listens only while this shows. Nothing is recorded.</span></div>
         <div class="singnote" aria-live="polite"><span id="singnote">·</span><span class="schint" id="singcents"></span></div>
         <div class="singlevel" aria-hidden="true"><i id="singlevel"></i></div>
         <div class="singpick" id="singpick" hidden role="group" aria-label="Your note is the key's"></div>
-        <div class="singbar"><button class="btn" id="singagain" hidden>Again</button><button class="btn" id="singcancel">Cancel</button></div>
+        <div class="singbar"><button class="btn" id="singtune" hidden></button><button class="btn" id="singagain" hidden>Again</button><button class="btn" id="singcancel">Cancel</button></div>
       </div>
     </section>
 
