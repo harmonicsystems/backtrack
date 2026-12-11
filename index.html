@@ -265,8 +265,7 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .cname::placeholder{color:var(--text-muted); font-weight:400}
 .cname:focus{outline:2px solid var(--primary); outline-offset:1px; border-color:var(--primary)}
 .crow{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
-.crow .seg{width:min(200px, 100%)}
-.crow .seg button:disabled{opacity:.45; cursor:default}
+.crow .cqf{flex:1; max-width:220px; margin:0}   /* the chosen step's chord: G, Gm, G7, Gmaj7, G9 … (CHORDS in state.js) */
 .fields.three #tsynthf,.fields.two #bsynthf{min-width:0}
 .sview{display:grid; gap:var(--sp-4)}
 .sview[hidden]{display:none}
@@ -1137,7 +1136,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
       <div class="csteps" id="csteps" role="group" aria-label="Your chords, in order"></div>
       <div class="cpal" id="cpal" role="group" aria-label="Chords to choose from"></div>
       <div class="crow">
-        <div class="seg" id="cqual" role="group" aria-label="The chosen chord"><button data-q="0" aria-pressed="false">Major</button><button data-q="1" aria-pressed="false">Minor</button></div>
+        <div class="field cqf"><select id="cqual" aria-label="The chosen chord: major, minor, a 7th, a 9th …"></select></div>
         <button class="btn" id="cdel">Remove</button>
       </div>
     </section>

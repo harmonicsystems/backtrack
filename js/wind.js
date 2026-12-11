@@ -4,8 +4,8 @@
 // a Native American style flute in G (fingerings read from his own chart), a D tin whistle and a C (soprano) recorder,
 // Baroque or German. The instrument is the phone's own, like the strings: `backtrack-wind`, `fw-…` in &d=.
 // windInfo() runs once per bar (viewer.js caches it); drawWind() only draws.
-import { S, CHROMA, progCode, LSCALES, modeShift, walkOff, ladderOff, droneAt, FREQ } from './state.js';
-import { staffInfo, spell } from './staff.js';
+import { S, CHROMA, progCode, LSCALES, modeShift, walkOff, ladderOff, droneAt, FREQ, chordPcs, chordDegs, chordSuffix } from './state.js';
+import { staffInfo, spell, spellChord } from './staff.js';
 import { chordIn } from './fret.js';
 
 // Holes from the mouthpiece down: 1 covered, 0 open, h half covered. The recorder's first character is the thumb hole
@@ -42,18 +42,19 @@ export function fingering(k, midi){
 const range = k => { const I = WINDS[k]; return [I.low, I.low + I.holes.length - 1]; };
 
 const SYL = ['Do', 'Ra', 'Re', 'Me', 'Mi', 'Fa', 'Fi', 'Sol', 'Le', 'La', 'Te', 'Ti'];
-const triad = (root, minor) => [root, (root + (minor ? 3 : 4)) % 12, (root + 7) % 12];
+const triad = (root, q) => chordPcs(root, q);                         // the chord's tones, root first (a 7th or 9th chord: four or five)
 const midiOf = hz => Math.round(69 + 12 * Math.log2(hz / 440));
 
-// the chord's notes on the instrument: the root as low as it goes, the 3rd and 5th the next ones above it (or below
-// where the top runs out)
-function voiced(k, pcs, K){
+// the chord's notes on the instrument: the root as low as it goes, the 3rd, 5th (7th, 9th) the next ones above it (or
+// below where the top runs out)
+const WORD = { '1':'root', '2':'2nd', '♭3':'♭3rd', '3':'3rd', '4':'4th', '♭5':'♭5th', '5':'5th', '6':'6th', '♭7':'♭7th', '♭♭7':'♭♭7th', '7':'7th', '9':'9th' };
+function voiced(k, pcs, K, q = ''){
   const [lo, hi] = range(k), out = [];
   let r = lo; while((r % 12 + 12) % 12 !== pcs[0]) r++;
   out.push(r);
   for(const pc of pcs.slice(1)){ let m = r + ((pc - r % 12 + 24) % 12); if(m > hi) m -= 12; if(m >= lo) out.push(m); }
-  const deg = ['root', '3rd', '5th'];
-  return out.map((m, i) => ({ ...fingering(k, m), name: spell(m, K).name, deg: deg[i] }));
+  const dg = chordDegs(q), rn = spell(60 + pcs[0], K).name;
+  return out.map(m => { const i = pcs.indexOf(m % 12); return { ...fingering(k, m), name: spellChord(m, K, pcs[0], rn, q).name, deg: WORD[(dg[i] || dg[0]).lab] || '' }; });
 }
 
 // Everything the picture needs for bar `bar` (R: a routine's walk). chord: the hchord picture.
@@ -65,15 +66,15 @@ export function windInfo(bar, R = null, chord = false){
   // what's sounding: the chord (its root, 3rd and 5th), a ladder's one note, or with the drone off the key's own chord
   const C = moving ? chordIn(bar, R) : null;
   let lit, name;
-  if(moving){ lit = triad(C.root, C.minor); name = I.cur ? I.cur.name : spell(60 + C.root, K).name + (C.minor ? 'm' : ''); }
+  if(moving){ lit = triad(C.root, C.q); name = I.cur ? I.cur.name : spell(60 + C.root, K).name + chordSuffix(C.q); }
   else if(ld && on){ const d = droneAt(bar, S, R), pc = ((midiOf(FREQ[d.key] * d.rate) % 12) + 12) % 12; lit = [pc]; name = spell(60 + pc, K).name; }
-  else { lit = triad(home, false); name = spell(60 + home, K).name; }
+  else { lit = triad(home, ''); name = spell(60 + home, K).name; }
   const out = { k, inst: WINDS[k], keyLine: I.keyLine, count: bar < 0, on, ladder: ld, chord, name, num: I.cur ? I.cur.num : '', lit, notes: [], cur: null, next: null, inBars: 0, line: '' };
   if(chord){
-    out.cur = voiced(k, lit, K);
+    out.cur = voiced(k, lit, K, moving ? C.q : '');
     if(moving) for(let b = Math.max(bar, 0) + 1; b <= Math.max(bar, 0) + 64; b++){
       const N = chordIn(b, R); if(N.id === C.id) continue;
-      const J = staffInfo(b, R); out.next = { name: J.cur ? J.cur.name : spell(60 + N.root, J.K).name + (N.minor ? 'm' : ''), notes: voiced(k, triad(N.root, N.minor), J.K) }; out.inBars = b - bar; break;
+      const J = staffInfo(b, R); out.next = { name: J.cur ? J.cur.name : spell(60 + N.root, J.K).name + chordSuffix(N.q), notes: voiced(k, triad(N.root, N.q), J.K, N.q) }; out.inBars = b - bar; break;
     }
     return out;
   }

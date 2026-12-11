@@ -10,9 +10,9 @@
 // The next chord waits on a smaller keyboard under it (brighter in the bar before the move), with what the right hand
 // does to get there (keep C · E→F · G→A). The keyboard spans the notes of the whole round, so it doesn't jump about.
 // Note names follow the key (staff.js spell) and the Note names setting.
-import { S, droneAt, synthVoicing, progCode, FREQ, CHROMA, tuning } from './state.js';
-import { staffInfo, spell } from './staff.js';
-import { chordIn } from './fret.js';
+import { S, droneAt, synthVoicing, progCode, FREQ, CHROMA, tuning, chordOf, chordPcs } from './state.js';
+import { staffInfo, spell, spellChord } from './staff.js';
+import { chordIn, degOf } from './fret.js';
 
 export const VOICES = { led:'Voice-led', root:'Root position', open:'Open', heard:'As heard' };
 const VOICE_NOTE = {
@@ -29,33 +29,42 @@ const CENTRE = 64;                                                     // E4: th
 const near = (pc, c) => { let m = c - 6 + pcOf(pc - (c - 6)); return m; };   // pitch class pc in the octave from c − 6
 // the left hand's root: C3…B3, dropped an octave where the right hand's lowest note is within a 4th of it
 function leftRoot(root, rh){ let m = 48 + root; if(rh.length && Math.min(...rh) - m < 5) m -= 12; return m; }
-// the notes for one chord: [{ m, hand, deg }]
-function voicing(root, minor, voice){
-  const third = (root + (minor ? 3 : 4)) % 12, fifth = (root + 7) % 12, deg = m => pcOf(m) === root ? 'r' : pcOf(m) === third ? '3' : '5';
+// the notes for one chord (root pc, quality q): [{ m, hand, deg, lab }]. A 7th chord: four notes in the right hand
+// (voice-led through its four inversions); a 9th: the right hand rootless (3 5 7 9, as pianists voice it), the root
+// in the left. Open: left hand root and 5th, right hand the 3rd and the 7th (and the 9th) above it, or the root above a
+// triad's 3rd.
+function voicing(root, q, voice){
+  const iv = chordOf(q)[2], dg = m => degOf(root, q, pcOf(m));
   let L = [], Rh = [];
-  if(voice === 'root'){ const r = 60 + root; Rh = [r, r + (minor ? 3 : 4), r + 7]; }
-  else if(voice === 'open'){ Rh = [near(third, CENTRE)]; Rh.push(Rh[0] + pcOf(root - Rh[0]) || Rh[0] + 12); }
+  if(voice === 'root'){ const r = 60 + root; Rh = iv.map(i => r + i); }
+  else if(voice === 'open'){
+    Rh = [near(root + iv[1], CENTRE)];
+    if(iv.length > 3) for(const i of iv.slice(3)){ const last = Rh[Rh.length - 1]; Rh.push(last + (pcOf(root + i - last) || 12)); }
+    else Rh.push(Rh[0] + pcOf(root - Rh[0]) || Rh[0] + 12);
+  }
   else {                                                                // the inversion whose middle is nearest the centre
-    const base = [0, minor ? 3 : 4, 7].map(i => 60 + root + i - (root > 6 ? 12 : 0));
+    const rh = iv.length > 4 ? iv.slice(1) : iv, k = rh.length;
+    const base = rh.map(i => 60 + root + i - (root > 6 ? 12 : 0));
     let best = null;
-    for(let inv = 0; inv < 3; inv++) for(const sh of [-12, 0, 12]){
-      const ns = base.map((m, i) => m + (i < inv ? 12 : 0) + sh).sort((a, b) => a - b), mid = (ns[0] + ns[1] + ns[2]) / 3, d = Math.abs(mid - CENTRE);
+    for(let inv = 0; inv < k; inv++) for(const sh of [-12, 0, 12]){
+      const ns = base.map((m, i) => m + (i < inv ? 12 : 0) + sh).sort((a, b) => a - b), mid = ns.reduce((a, b) => a + b, 0) / k, d = Math.abs(mid - CENTRE);
       if(!best || d < best.d - 1e-9) best = { ns, d };
     }
     Rh = best.ns;
   }
-  if(voice === 'open'){ const r = 43 + pcOf(root - 43); L = [r, r + 7]; } else L = [leftRoot(root, Rh)];
-  return [...L.map(m => ({ m, hand:'L', deg: deg(m) })), ...Rh.map(m => ({ m, hand:'R', deg: deg(m) }))];
+  if(voice === 'open'){ const r = 43 + pcOf(root - 43); L = [r, r + iv[2]]; } else L = [leftRoot(root, Rh)];
+  return [...L.map(m => ({ m, hand:'L', deg: dg(m).kind, lab: dg(m).lab })), ...Rh.map(m => ({ m, hand:'R', deg: dg(m).kind, lab: dg(m).lab }))];
 }
 // what the drone sounds in bar b, as notes
-function heard(bar, R, root, minor){
-  const d = droneAt(bar, S, R), third = (root + (minor ? 3 : 4)) % 12;
+function heard(bar, R, root, q){
+  const d = droneAt(bar, S, R);
   const ms = S.dsrc === 'synth' ? synthVoicing(bar, S, R).map(v => midiOf(v.hz / tuning())) : [midiOf(FREQ[d.key] * d.rate)];
-  return [...new Set(ms)].sort((a, b) => a - b).map(m => ({ m, hand:'', deg: pcOf(m) === root ? 'r' : pcOf(m) === third ? '3' : pcOf(m) === (root + 7) % 12 ? '5' : 'x' }));
+  return [...new Set(ms)].sort((a, b) => a - b).map(m => { const g = degOf(root, q, pcOf(m)); return { m, hand:'', deg: g.kind, lab: g.lab }; });
 }
 function chordNotes(bar, R, C, voice, K){
-  const ns = voice === 'heard' ? heard(bar, R, C.root, C.minor) : voicing(C.root, C.minor, voice);
-  return ns.map(n => ({ ...n, name: spell(n.m, K).name }));
+  const ns = voice === 'heard' ? heard(bar, R, C.root, C.q) : voicing(C.root, C.q, voice);
+  const rn = spell(60 + C.root, K).name;
+  return ns.map(n => ({ ...n, name: spellChord(n.m, K, C.root, rn, C.q).name }));
 }
 // the right hand's way from one chord to the next: notes paired low to high, "keep C · E→F · G→A"
 function moves(a, b){
@@ -74,7 +83,7 @@ export function keysInfo(bar, R = null, voice = 'led'){
   const span = ns => { for(const n of ns){ out.lo = Math.min(out.lo, n.m); out.hi = Math.max(out.hi, n.m); } };
   out.lo = 127; out.hi = 0;
   if(!moving && !(ladder && voice === 'heard' && on)){                 // no chords moving: the key's own chord, as a reference
-    const ns = voicing(home, false, voice === 'heard' ? 'led' : voice).map(n => ({ ...n, name: spell(n.m, I.K).name }));
+    const ns = voicing(home, '', voice === 'heard' ? 'led' : voice).map(n => ({ ...n, name: spell(n.m, I.K).name }));
     out.cur = { name: spell(60 + home, I.K).name, num: 'I', minor: false, notes: ns }; span(ns);
   } else {
     const C = chordIn(bar, R);
@@ -132,11 +141,12 @@ function keyboard(g, I, B, x, y, w, h, P, a, labels, fs){
     const cx = p.x + p.w / 2, cy = p.black ? y + bh - r * 1.5 : y + h - r * 1.6;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
     g.fillStyle = P.bg; g.lineWidth = Math.max(2, r * .35); g.strokeStyle = P.bg; g.stroke();
-    if(n.deg === '5' || n.deg === 'x'){ g.fill(); g.strokeStyle = n.deg === 'x' ? P.muted : P.primary; g.lineWidth = Math.max(1.5, r * .25); g.stroke(); }
+    const ring = n.deg === '5' || n.deg === '9' || n.deg === 'x';      // 3rd and 7th filled in ink, 5th and 9th a ring
+    if(ring){ g.fill(); g.strokeStyle = n.deg === 'x' ? P.muted : P.primary; g.lineWidth = Math.max(1.5, r * .25); g.stroke(); }
     else { g.fillStyle = n.deg === 'r' ? P.primary : ink; g.fill(); }
     if(r >= 7 && n.deg !== 'x'){
-      g.fillStyle = n.deg === '5' ? P.primary : P.bg; g.font = font(700, r * (B.minor && n.deg === '3' ? .85 : 1.05)); g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(n.deg === 'r' ? '1' : n.deg === '3' ? (B.minor ? '♭3' : '3') : '5', cx, cy + r * .06);
+      g.fillStyle = ring ? P.primary : P.bg; g.font = font(700, r * (n.lab.length > 2 ? .68 : n.lab.length > 1 ? .85 : 1.05)); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(n.lab, cx, cy + r * .06);
     }
   }
   if(!labels) return;
@@ -147,7 +157,7 @@ function keyboard(g, I, B, x, y, w, h, P, a, labels, fs){
   for(const n of [...lit.values()].sort((a, b) => a.m - b.m)){
     const p = pos.get(n.m); if(!p) continue; const cx = p.x + p.w / 2, tw = g.measureText(n.name).width;
     row = cx - tw / 2 < lastX + 2 && row === 0 ? 1 : 0; if(row === 0) lastX = cx + tw / 2;   // two close names: the second a line lower
-    g.fillStyle = n.deg === 'r' ? P.primary : n.deg === '3' ? ink : P.muted;
+    g.fillStyle = n.deg === 'r' ? P.primary : n.deg === '3' || n.deg === '7' ? ink : P.muted;
     g.fillText(n.name, cx, ly + row * lf * 1.1);
   }
   const by = ly + lf * 2.35;

@@ -1,5 +1,5 @@
 // The audio engine: one AudioContext, its buses, file loading, the drone player, clicks and reference tones.
-import { S, FREQ, washWanted, droneVol, tuning, synthSpec, synthVoicing, droneAt, progMinor } from './state.js';
+import { S, FREQ, washWanted, droneVol, tuning, synthSpec, synthVoicing, droneAt, progChord } from './state.js';
 import { makeBank } from './synth.js';
 import { makeFx, fxSpec } from './fx.js';
 import { makeOutEq } from './outeq.js';
@@ -242,7 +242,7 @@ export const droneNow = () => { if(bank) return bank.d; const c = liveChain(); r
 let bank = null;
 // Where the drone starts when no bar is under way: the progression's first step (the key itself, unless a progression
 // of your own starts on another chord). minor: the chord's quality, which the synth plays.
-const firstStep = () => ({ ...droneAt(-1, S), minor: progMinor(-1, S) });
+const firstStep = () => ({ ...droneAt(-1, S), q: progChord(-1, S) });
 function synthStart(fade){
   if(!ctx) return;
   const d = hooks.drone() || firstStep(), now = ctx.currentTime;
@@ -256,8 +256,8 @@ const voicingNow = () => hooks.voicing() || synthVoicing(-1, S, null, washRate()
 // washStop/washStart, like a key change.
 export const synthNotes = () => {
   if(!bank) return;
-  const ns = []; const w = S.snotes; for(let i = 0; i < w.length; i++) if(parseInt(w[i], 16)) ns.push(i + 1);
-  if(ns.join(',') === bank.ns()) bank.levels(S.snotes); else bank.morph(synthSpec(), voicingNow());
+  const ns = []; const w = synthSpec().notes; for(let i = 0; i < w.length; i++) if(parseInt(w[i], 16)) ns.push(i + 1);
+  if(ns.join(',') === bank.ns()) bank.levels(w); else bank.morph(synthSpec(), voicingNow());
 };
 export const synthTone = () => { if(bank) bank.morph(synthSpec(), bank.at(ctx.currentTime + .03)); };
 // Start the drone: the progression's drone for the bar playing (hooks.drone), otherwise the key's. Resolves once it's
@@ -290,7 +290,7 @@ export function washTo(key, rate, at, stepSec, bar = -1, R = null){
   lastMove = Math.max(lastMove, at);
   if(bank){                                                  // the synth: every voice steps exactly on the bar line
     const t = Math.max(at, ctx.currentTime + .005);
-    bank.set(synthVoicing(bar, S, R, washRate()), t); bank.d = { key, rate, minor: progMinor(bar, S) };
+    bank.set(synthVoicing(bar, S, R, washRate()), t); bank.d = { key, rate, q: progChord(bar, S) };
     emit('drone', { key, rate, at, late: t - at > .01 ? t - at : 0 });
     return;
   }

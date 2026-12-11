@@ -42,11 +42,22 @@ export const notesPreset = hex => NOTES.find(p => p[2] === hex);
 export const tonePreset = hex => TONES.find(p => p[2] === hex);
 
 // Harmonic n's frequency over the fundamental: n itself (Pure), or the nearest piano key (Even: octaves stay exact).
-// A minor chord (a progression's iii) lowers the third: harmonics 5 and 10 sound 6/5 over the root instead of 5/4
-// (Pure: with the fifth a just minor triad, 10:12:15, so still beatless; Even: the piano key a half step lower).
-export const ratioOf = (n, temp, minor = false) => {
-  const third = minor && (n === 5 || n === 10);
-  return temp === 'even' ? Math.pow(2, (Math.round(12 * Math.log2(n)) - (third ? 1 : 0)) / 12) : third ? n * 24 / 25 : n;
+// A chord (ch: half steps for its roles, { t: 3rd, f: 5th, s: 7th, n: 9th }; true = a minor triad, as before) retunes
+// the harmonics that play those roles: 5 and 10 are the 3rd, 3 6 12 the 5th, 7 14 the 7th, 9 the 9th (1 2 4 8 16 stay
+// the root, 11 13 15 stay as the series has them). Pure keeps every chord in small whole numbers, so it still barely
+// beats: a minor 3rd 6/5 (10:12:15), a ♭5 7/5 (dim 5:6:7, m7♭5 5:6:7:9), ♭7 7/4 over a major 3rd and 9/5 over a minor
+// one, maj7 15/8, 6th 5/3, sus 4/3 and 9/8; a 7th role of 0 doubles the root, a 9th role of 7 the 5th. Even: piano keys.
+const ROLE_N = { 5:'t', 10:'t', 3:'f', 6:'f', 12:'f', 7:'s', 14:'s', 9:'n' };
+const NAT = { t:[4, 5/4], f:[7, 3/2], s:[10, 7/4], n:[2, 9/8] };
+const JUST = { t:{ 2:9/8, 3:6/5, 4:5/4, 5:4/3 }, f:{ 6:7/5, 7:3/2 }, s:{ 0:1, 9:5/3, 11:15/8 }, n:{ 2:9/8, 6:7/5, 7:3/2 } };
+export const ratioOf = (n, temp, ch = null) => {
+  if(ch === true) ch = { t:3 };
+  const role = ROLE_N[n], st = ch && role ? ch[role] : null, even = Math.round(12 * Math.log2(n));
+  if(st == null || (st === NAT[role][0] && !(role === 's' && ch.t === 3 && temp !== 'even'))) return temp === 'even' ? Math.pow(2, even / 12) : n;
+  if(temp === 'even'){ let k = even - NAT[role][0] + st; while(k - even > 6) k -= 12; while(even - k > 6) k += 12; return Math.pow(2, k / 12); }
+  let r = n * (role === 's' && st === 10 ? (ch.t === 3 ? 9/5 : 7/4) : JUST[role][st] || Math.pow(2, st / 12)) / NAT[role][1];
+  while(r > n * Math.SQRT2) r /= 2; while(r < n / Math.SQRT2) r *= 2;
+  return r;
 };
 const PC = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const ROLE = [, 'the root', 'the octave', 'the fifth', 'the root', 'a pure major 3rd', 'the fifth', 'the harmonic 7th', 'the root',
@@ -98,7 +109,7 @@ function waveOf(c, hex){
 const IN = Float32Array.from({ length:32 }, (_, i) => Math.sin(i / 31 * Math.PI / 2));
 
 // ---- voicings: one entry per voice, { n: which harmonic of the chord it plays, hz }; voice 0 is the bass ----
-export function homeVoicing(notesHex, temp, f, minor = false){
+export function homeVoicing(notesHex, temp, f, minor = null){
   const w = levelsOf(notesHex), v = [];
   for(let n = 1; n <= H; n++) if(w[n - 1] > 0) v.push({ n, hz: ratioOf(n, temp, minor) * f });
   return v;
@@ -110,7 +121,7 @@ const cents = (a, b) => 1200 * Math.abs(Math.log2(a / b));
 // (home: the voicing at home), so a long progression can't drift, and above the bass. Every note is still the new
 // root's own harmonic, octave-shifted, so in Pure the chord is still one series and nothing beats (a minor chord's
 // third is 6/5, see ratioOf). Pure function.
-export function leadVoicing(prev, notesHex, temp, f, home, minor = false){
+export function leadVoicing(prev, notesHex, temp, f, home, minor = null){
   const w = levelsOf(notesHex), ns = [];
   for(let n = 1; n <= H; n++) if(w[n - 1] > 0) ns.push(n);
   if(!ns.length || prev.length !== ns.length) return homeVoicing(notesHex, temp, f, minor);
