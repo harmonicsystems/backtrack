@@ -122,7 +122,7 @@ function up(e){
   g.id = null;   // no more moves
   if(g.v0 == null) fin();
   // iOS may cancel the pointer when a native slider takes over the drag: keep reading its value until its change
-  else if(e.type === 'pointercancel' && g.c.matches('input')){ let to = 0; const once = () => { clearTimeout(to); g.c.removeEventListener('change', once); requestAnimationFrame(fin); };
+  else if(e.type === 'pointercancel' && g0.c.matches('input')){ let to = 0; const once = () => { clearTimeout(to); g0.c.removeEventListener('change', once); requestAnimationFrame(fin); };
     g.c.addEventListener('change', once); to = setTimeout(once, 4000); }
   else requestAnimationFrame(fin);
 }
