@@ -439,6 +439,7 @@ function toNoise(){
   toast(`${partName(pgPart)} done · ${noiseName()}`);
 }
 go.addEventListener('click', () => toggle('button'));
+$('sheetgo').addEventListener('click', () => toggle('setup'));   // play/stop from Setup's header: the sheet stays open
 beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick')) return; if(held) resumeHeld(); else if(running) stop(); });
 addEventListener('keydown', e => {
   if(sheetOpen() || e.metaKey || e.ctrlKey || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;

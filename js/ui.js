@@ -592,6 +592,7 @@ export const face = {
     document.querySelectorAll('[data-tone]').forEach(b => b.disabled = false);   // (re-)enabled whenever the session starts or stops
     const tune = S.mode === 'tune';
     go.setAttribute('aria-label', (on ? 'Stop' : 'Start') + (tune ? ' listening' : '')); go.dataset.running = String(on); document.body.dataset.running = String(on);
+    $('sheetgo').setAttribute('aria-label', on ? 'Stop' : 'Start');
     put(hint, tune ? 'Tap the circle to stop listening' : 'Tap the circle to stop');
     if(on){ put(word, S.mode === 'breathe' ? 'Breathe in' : tune ? 'Opening mic' : S.mode === 'noise' ? noiseName() : 'Loading'); put(barno, '·'); return; }
     go.classList.remove('beat','down','rest','faded'); beats.classList.remove('rest','count'); cells.forEach(c => c.classList.remove('on')); put($('cents'), '');

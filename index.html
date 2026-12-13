@@ -322,7 +322,14 @@ dialog.sheet.up{transform:none}
 .sheetback{display:inline-flex; align-items:center; gap:2px; border:0; background:none; color:var(--primary-strong); font-weight:600; font-size:15px; padding:8px 8px 8px 0; cursor:pointer}
 .sheetback svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .sheetback[hidden]{display:none}
-dialog.sheet[data-view="panel"] .sheettitle{text-align:center; padding-right:36px}   /* centred between ‹ Setup and Done */
+dialog.sheet[data-view="panel"] .sheettitle{text-align:center}   /* centred between ‹ Setup and Done */
+/* Play and stop without leaving Setup (2026-12-13, from David's touches: Done → circle → Setup again, 16 times in 3 days) */
+.sheetgo{flex:none; width:40px; height:40px; border-radius:50%; border:1.5px solid var(--primary-strong); background:none; color:var(--primary-strong); display:grid; place-items:center; padding:0; cursor:pointer}
+.sheetgo svg{width:18px; height:18px; fill:currentColor}
+.sheetgo .st, body[data-running="true"] .sheetgo .pl{display:none}
+body[data-running="true"] .sheetgo .st{display:inline}
+body[data-running="true"] .sheetgo{background:var(--primary-strong); color:var(--surface)}
+dialog.sheet:not([data-mode="setup"]) .sheetgo{display:none}
 .sheetdone{border:0; background:none; color:var(--primary-strong); font-weight:600; font-size:15px; padding:8px 4px 8px 8px; cursor:pointer}
 /* The glance list: Setup's home. One row per section, its values drawn small — a filled bar for a level, a dot on the
    seven-stop scale for the groove, one bar of dots for the click pattern — with the number as a caption under its own
@@ -834,6 +841,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
     <div class="sheetbar">
       <button class="sheetback" id="sheetback" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Setup</button>
       <h2 class="sheettitle" id="sheettitle"></h2>
+      <button class="sheetgo" id="sheetgo" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l11-6.5z"/><rect class="st" x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg></button>
       <button class="sheetdone" id="sheetdone">Done</button>
     </div>
   </div>
