@@ -233,6 +233,11 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .srow .seg{flex:0 1 240px; min-width:0}
 .fxbtn{margin-left:auto; flex:none; min-height:40px; padding:7px 10px; font-weight:500; white-space:nowrap}
 .mrow .slider{flex:1 1 auto; min-width:0}
+.bassnote p{margin:0 0 var(--sp-2); color:var(--text-muted); font-size:14px; line-height:1.4}
+.bsteps{display:grid; grid-template-columns:repeat(16, 1fr); gap:2px; margin:var(--sp-2) 0}
+.bsteps i{display:block; height:22px; border-radius:4px; background:var(--bg-raised); border:1px solid var(--border-color); font-style:normal; font-size:11px; line-height:22px; text-align:center; color:var(--text)}
+.bsteps i.on{background:var(--primary); border-color:var(--primary); color:var(--on-primary)}
+.bsteps i.beat{border-color:var(--text-muted)}
 .fxbtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .flabel .fxon{font-weight:400; color:var(--text-muted)}
 .linkbtn.tapelink{display:block; justify-self:start; text-align:left; font-size:var(--fs-sm); margin:-14px 0 -6px}
@@ -883,6 +888,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow sub" data-tab="tape" data-modes="groove" aria-controls="panel-tape"><span class="gk">Tape</span></button>
         <button class="grow sub" data-tab="oeq" data-modes="groove breathe tune noise" aria-controls="panel-oeq"><span class="gk">Output EQ</span></button>
         <button class="grow sub" data-tab="shuf" data-modes="groove" aria-controls="panel-shuf"><span class="gk">Shuffle</span></button>
+        <button class="grow sub" data-tab="bass" data-modes="groove" aria-controls="panel-bass"><span class="gk">Bass</span></button>
         <button class="grow sub" data-tab="usage" data-modes="groove breathe tune noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
         <button class="grow sub" data-tab="upload" data-modes="groove breathe tune noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -914,7 +920,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="schint" id="meternote"></div>
       </div>
       <label class="slider drums-only"><span>Fine</span><span class="track center"><input type="range" id="fine" min="-8" max="8" step="1" value="0"></span><output id="fineout">0%</output></label>
-      <label class="slider drums-only machine-too"><span>Drums</span><span class="track"><input type="range" id="dvol" min="0" max="1" step="0.05" value="0.9"></span><output id="dvolout">90</output></label>
+      <div class="srow mrow"><label class="slider drums-only machine-too"><span>Drums</span><span class="track"><input type="range" id="dvol" min="0" max="1" step="0.05" value="0.9"></span><output id="dvolout">90</output></label><button class="btn fxbtn" id="gbass" data-opens="bass"></button></div>
     </section>
 
     <section class="panel" id="panel-click" role="tabpanel" hidden>
@@ -1131,10 +1137,16 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <section class="panel" id="panel-shuf" role="tabpanel" hidden>
       <div class="field"><span class="flabel">Genre</span><div class="chips" id="shufg" role="group" aria-label="Genre"></div></div>
       <div class="fields two">
-        <div class="field"><label for="shufmin">New deal</label><select id="shufmin"></select></div>
+        <div class="field"><div class="flab"><label for="shufmin">New deal</label><button class="linkbtn" data-opens="bass" id="shufbass">Bass ›</button></div><select id="shufmin"></select></div>
         <div class="field"><span class="flabel" aria-hidden="true">&nbsp;</span><button class="btn" id="shufdeal">Deal now</button></div>
       </div>
       <div class="shufnow" id="shufnow" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="panel-bass" role="tabpanel" hidden>
+      <div class="field"><label for="bline">Line</label><select id="bline"></select></div>
+      <label class="slider"><span>Bass</span><span class="track"><input type="range" id="bvol" min="0" max="1" step="0.05" value="0.7"></span><output id="bvolout">70</output></label>
+      <div class="bassnote" id="bassnote" aria-live="polite"></div>
     </section>
 
     <section class="panel" id="panel-fx" role="tabpanel" hidden>

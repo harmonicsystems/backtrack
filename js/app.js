@@ -5,7 +5,7 @@ import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf,
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
-import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, walk, machineChange } from './groove.js';
+import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, bassRefresh, walk, machineChange } from './groove.js';
 import { loadKit, kitOf, beatOf } from './machine.js';
 import { deal, genreOf } from './shuffle.js';
 import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow, openSub } from './ui.js';
@@ -391,7 +391,7 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 //      asked for; stopWhy = why the next stop happens (a timer, or you). ----
 let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
-  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; }
+  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; }
   if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; }
   return o; };
 function trackStop(){
@@ -652,7 +652,10 @@ $('fxpw').addEventListener('input', () => { S.fxpw = $('fxpw').value; if(S.fxp =
 $('fxt').addEventListener('click', e => { const b = e.target.closest('[data-fxt]'); if(!b) return; S.fxt = b.dataset.fxt; update(); });
 for(const [k] of TAPE_KNOBS) $(k).addEventListener('input', () => { S[k] = $(k).value; tapeKnob(k); if(S.fxt === '0') S.fxt = 'd'; update(); });
 bind('wvol', 'input', () => { if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
-bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); } } });   // (a key walk starts over from the new key)
+// Setup ▸ Bass: a new line plays from the next bar line (the groove goes on); the level glides.
+$('bline').addEventListener('change', () => { S.bass = $('bline').value; conform(); update(); if(running && runMode === 'groove') bassRefresh(); });
+bind('bvol', 'input', () => { if(ctx) fadeTo(bus.bass.gain, +S.bvol, .05); });
+bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); bassRefresh(); } } });   // (a key walk starts over from the new key)
 // The Drone menu (Wash · Synth · Off): a new source crossfades in over 1.5 s, the moves already scheduled follow it.
 $('wash').addEventListener('change', () => {
   const v = $('wash').value, was = S.wash; S.wash = v === 'off' ? 'off' : 'on'; if(v !== 'off') S.dsrc = v; update(); prefetchDrones();
@@ -678,6 +681,7 @@ for(const id of ['prog', 'pbars', 'lscale', 'lspan']) $(id).addEventListener('ch
 setChordHooks({ edit(pcust){
   S.pcust = pcust; conform(); keepChords(); chordBar = null; update(); prefetchDrones();
   if(running && runMode === 'groove' && washWanted()){ washStop(.8); washStart(.8); droneRefresh(); }
+  if(running && runMode === 'groove') bassRefresh();
 },
 // The Name field: a name keeps the progression on this phone (Moves ▸ Yours); a new name renames it; no name stops
 // keeping it (the chords stay as Custom). A name already in use is refused, so nothing kept is ever written over.
@@ -896,6 +900,7 @@ function setTuning(v){
   S.a4 = v; update();
   if(!running) return;
   if(washWanted()){ washStop(1.5); const w = washStart(1.5); if(runMode === 'tune') relearnAfter(w); droneRefresh(); }
+  if(runMode === 'groove') bassRefresh();
   if(runMode === 'breathe') restart();
 }
 for(const id of ['a4', 'ga4', 'ba4']) $(id).addEventListener('change', () => setTuning($(id).value));
