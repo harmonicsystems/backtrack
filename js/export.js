@@ -27,6 +27,7 @@ function takeOf(sr){
     wash: tune ? (S.tdrone === 'wash' ? 'on' : 'off') : S.wash, prog: tune || breathe ? 'off' : S.prog, pbars:S.pbars, pcust:S.pcust, pname:S.pname,
     lscale:S.lscale, lspan:S.lspan, tlad: tune ? S.tlad : 'off', tlbars:S.tlbars, tdrums:S.tdrums,
     pattern:S.pattern, bsound:S.bsound, bcue:S.bcue, swell:S.swell, dsrc:S.dsrc, snotes:S.snotes, stone:S.stone, soct:S.soct, stemp:S.stemp,
+    bass: tune || breathe ? 'off' : S.bass, bvol:+S.bvol,
     barIndex:0, alignSec:LEAD, sr };
 }
 // Where the file ends and how long its fade is. With a count-in, bar 0's downbeat (alignSec) comes one bar later.

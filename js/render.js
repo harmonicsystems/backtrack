@@ -3,13 +3,14 @@
 // Breathe's swell, cues and hum), then written to a 16-bit WAV and shared or downloaded.
 // It reads a setup-shaped object (export.js takeOf(): the fields a take stored when BackTrack recorded), with bar
 // `barIndex` placed at `alignSec` seconds into the render.
-import { durs, droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec } from './state.js';
+import { durs, droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec, chordOf } from './state.js';
 import { makeBank } from './synth.js';
 import { scheduleBreath } from './breath.js';
 import { getBuf, getUrlBuf, clickAt, moveFade, moveStart } from './audio.js';
 import { firstHit } from './groove.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn } from './timeline.js';
-import { loadKit, scheduleBeat } from './machine.js';
+import { loadKit, scheduleBeat, beatOf } from './machine.js';
+import { lineFor, scheduleBass, PC } from './bass.js';
 
 const isIOS = 'standalone' in navigator;
 
@@ -128,6 +129,14 @@ export async function backing(oc, take, total){
   if(s.beat && take.dvol > 0){
     const kit = await loadKit(s.kit, getUrlBuf), mg = oc.createGain(); mg.gain.value = take.dvol; mg.connect(oc.destination);
     scheduleBeat({ c:oc, dest:mg, t0:T0, kit, open:[], min:0, max:total }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
+  }
+  // the bass line (bass.js), on the chords of the take's progression, at the bass level of the day
+  const L = lineFor(take);
+  if(L && take.bvol > 0){
+    const bg = oc.createGain(); bg.gain.value = take.bvol; bg.connect(oc.destination);
+    scheduleBass({ c:oc, dest:bg, t0:T0, line:L, swing: s.beat ? beatOf(s.beat).swing : 50, rest: b => restIn(s.drop, b), min:0, max:total,
+      chordAt: b => ({ pc: PC[droneAt(b, take, tl.routine).note], iv: chordOf(progChord(b, take))[2] }),
+      hz: m => 440 * Math.pow(2, (m - 69) / 12) * (take.washRate || 1) }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
   }
   // the drone, crossfaded into itself like the live player
   if(take.wash === 'on' && take.wvol > 0){ const g = oc.createGain(); g.gain.value = take.wvol; g.connect(oc.destination); await washVoices(oc, take, total, g, { tl, T0 }); }

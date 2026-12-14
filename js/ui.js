@@ -9,6 +9,7 @@ import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { GENRES, EVERY, genreOf, dealInfo } from './shuffle.js';
+import { LINES as BASSLINES, BEAT_LINE, lineOf, lineFor } from './bass.js';
 import { renderRate, outEqApply, outAnalyser } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
 import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
@@ -53,6 +54,8 @@ export function initControls(){
   for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxt', TAPES, 'fxt']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
   $('shufg').innerHTML = '<button class="btn" data-g="">Off</button>' + GENRES.map(g => `<button class="btn" data-g="${g.id}">${g.name}</button>`).join('');
+  $('bline').innerHTML = '<option value="off">Off · you play it</option><option value="beat">By beat</option>'
+    + `<optgroup label="Lines">${BASSLINES.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}</optgroup>`;
   $('shufmin').innerHTML = EVERY.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('csub').innerHTML = [1, 2, 3, 4].map(n => `<button class="btn" data-sub="${n}">${n}</button>`).join('');
   $('ramps').innerHTML = RAMPS.map(([r, l]) => `<button class="btn" data-r="${r}">${l}</button>`).join('') + '<button class="btn" data-r="to">Over the session</button>';
@@ -103,6 +106,25 @@ function renderFx(){
   const b = $('gfx'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
   b.setAttribute('aria-label', 'Effects: ' + (on.length ? on.join(', ') : 'off'));
 }
+// Setup ▸ Bass (from the Groove panel's level row, or Shuffle): the line, its level, what it plays, drawn as one bar of
+// sixteenths with each note's chord tone (R root, 5, O octave …), and the button beside the Drums level.
+const BASS_WORD = { R:'R', r:'r', O:'8', o:'8', 5:'5', 3:'3', 7:'7', 6:'6', N:'→', A:'↗' };
+function renderBass(){
+  const L = lineFor(S), byBeat = S.bass === 'beat';
+  if($('bline').value !== S.bass) $('bline').value = S.bass;
+  $('bline').querySelector('[value="beat"]').textContent = 'By beat' + (S.beat ? ` · ${lineOf(BEAT_LINE[S.beat] || 'plain').name}` : ' · Plain');
+  if($('bvol').value !== S.bvol) $('bvol').value = S.bvol; $('bvolout').textContent = Math.round(S.bvol * 100);
+  $('bvol').disabled = !L;
+  const bars = L ? (L.steps.length > 16 ? [L.steps.slice(0, 16), L.steps.slice(16)] : [L.steps]) : [];
+  const grid = bars.map(b => `<div class="bsteps" aria-hidden="true">${[...b].map((c, i) => `<i class="${c === '.' ? '' : 'on'}${i % 4 ? '' : ' beat'}">${BASS_WORD[c] || ''}</i>`).join('')}</div>`).join('');
+  const html = !L ? '<p>No bass: the part is yours. Choose a line to hear one under the drums, following the chords.</p>'
+    : `${grid}<p><b>${L.name}</b>${byBeat ? (S.beat ? (beatOf(S.beat).name === L.name ? ', the beat’s usual line' : `, the usual line for ${beatOf(S.beat).name}`) : ' (drum loops and the click get Plain)') : ''}. ${L.note}</p>`
+      + '<p>R the chord’s root, 8 its octave, 3 5 7 its other tones, → the next chord’s root early, ↗ a step into it.</p>';
+  const el = $('bassnote'); if(el.dataset.html !== html){ el.dataset.html = html; el.innerHTML = html; }
+  const label = `${L ? '<span class="dot" aria-hidden="true"></span>' : ''}Bass <span aria-hidden="true">›</span>`;
+  const b = $('gbass'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
+  b.setAttribute('aria-label', 'Bass: ' + (L ? L.name : 'off'));
+}
 // Setup ▸ Drone ▸ Motion: the pan, and the way to Tape; its button beside the Drone level.
 function renderMotion(){
   document.querySelectorAll('#fxp [data-fxp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fxp === S.fxp));
@@ -149,7 +171,7 @@ function tuningMenus(){
   }
 }
 export function render(){
-  renderFx(); renderMotion(); renderTape(); renderShuffle();
+  renderFx(); renderMotion(); renderTape(); renderShuffle(); renderBass();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
   if(document.body.dataset.mode !== S.mode){ document.body.dataset.mode = S.mode; syncTabs(); }
@@ -364,7 +386,7 @@ function renderGlance(){
     gput('gv-groove', gcell(gnum(S.bpm) + (click ? '' : scale), `bpm · ${describe().long}`)
       + (S.beat ? gcell(gbar(+S.dvol), `${kitOf(S.kit).name} ${pct(+S.dvol)}`) : click ? '' : gcell(gbar(+S.dvol), `drums ${pct(+S.dvol)}`))
       + gtags([+S.fine && `fine ${+S.fine > 0 ? '+' : '−'}${Math.abs(+S.fine)}%`, S.fxc !== '0' && `comp ${COMPS.find(c => c[0] === S.fxc)[1].toLowerCase()}`,
-        S.fxr !== '0' && `${S.fxr}${lvl(S.fxrl)}`, S.fxd !== '0' && `delay ${DELAYS.find(d => d[0] === S.fxd)[1].toLowerCase()}${lvl(S.fxdl)}`, S.fxt === 't' && 'tape on the track', genreOf(S.shuf) && `shuffle ${genreOf(S.shuf).short.toLowerCase()}`]));
+        S.fxr !== '0' && `${S.fxr}${lvl(S.fxrl)}`, S.fxd !== '0' && `delay ${DELAYS.find(d => d[0] === S.fxd)[1].toLowerCase()}${lvl(S.fxdl)}`, S.fxt === 't' && 'tape on the track', lineFor(S) && `bass ${lineFor(S).name.toLowerCase()}`, genreOf(S.shuf) && `shuffle ${genreOf(S.shuf).short.toLowerCase()}`]));
     // Click: one bar of the pattern as dots (accent · beat · quiet subdivision · off), the click's level
     const c = cellsNow(), p = PATTERNS.find(x => x[0] === S.click) || PATTERNS[0], label = (M.compound && p[2]) || p[1];
     const dots = `<i class="gdots">${[...c.cells].map(v => `<i class="${['o', 'q', 'b', 'a'][v]}"></i>`).join('')}</i>`;
@@ -527,14 +549,14 @@ async function shareSetup(){
 //      iOS opens only straight from a tap. A file made for other settings is dropped, and so is one once it's shared. ----
 let aud = null, audMod = null;            // aud = { key, file, pct } while being made or ready
 const AUDLEN = 'backtrack-audlen';
-const audKey = () => [presetString(), S.a4, S.dvol, S.wvol, S.cvol, S.nvol, S.ndvol, $('audlen').value].join('|');
+const audKey = () => [presetString(), S.a4, S.dvol, S.bvol, S.wvol, S.cvol, S.nvol, S.ndvol, $('audlen').value].join('|');
 const mbOf = bytes => `${Math.max(1, Math.round(bytes / 1048576))} MB`;
 function audible(){                                                // a silent setup makes no file
   if(S.mode === 'noise') return true;
   if(S.mode === 'breathe') return (S.bsound === 'wash' && +S.wvol > 0) || S.bsound === 'hum' || S.bcue !== 'off';
   if(S.mode === 'tune') return (S.tdrone === 'wash' && +S.wvol > 0) || (+S.tdrums > 0 && +S.dvol > 0);
   const st = setupOf(S);
-  return ((st.sound === 'drums' || st.beat) && +S.dvol > 0) || (S.wash === 'on' && +S.wvol > 0) || (+S.cvol > 0 && Array.from(st.cells).some(c => c > 0));
+  return ((st.sound === 'drums' || st.beat) && +S.dvol > 0) || (S.wash === 'on' && +S.wvol > 0) || (S.bass !== 'off' && +S.bvol > 0) || (+S.cvol > 0 && Array.from(st.cells).some(c => c > 0));
 }
 function audWhat(){
   if(S.mode === 'noise'){ const to = noiseTo(); return to ? `A WAV moving to ${to.name || 'other waves'}` : 'A WAV that loops seamlessly'; }
@@ -751,7 +773,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['synth', 'chords', 'shuf', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save; Upload from the Usage log)
+const SUBS = ['synth', 'chords', 'shuf', 'bass', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save; Upload from the Usage log)
 // the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
 let subBack = [], sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
