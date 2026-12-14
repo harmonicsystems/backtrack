@@ -14,7 +14,7 @@ import { createTracker } from './pitch.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
 import { openMic, releaseMic, micSource, micActive, micGranted, setMicHooks } from './mic.js';
 import { logSession, listSessions } from './history.js';
-import { initViewer, viewFrame, viewBreath, viewStop, viewChanged } from './viewer.js';
+import { initViewer, viewFrame, viewBreath, viewStop, viewChanged, kick } from './viewer.js';
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
 import { initSing } from './sing.js';
@@ -440,10 +440,16 @@ function toNoise(){
 }
 go.addEventListener('click', () => toggle('button'));
 $('sheetgo').addEventListener('click', () => toggle('setup'));   // play/stop from Setup's header: the sheet stays open
-beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick')) return; if(held) resumeHeld(); else if(running) stop(); });
+// The full-screen view: a tap stops and the picture stays (still), a tap there again starts; Setup and ✕ (or Esc) in its bar
+const still = on => { if(on) document.body.dataset.still = 'true'; else delete document.body.dataset.still; beats.setAttribute('aria-label', on ? 'Start' : 'Stop'); kick(); };
+beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick, .bstill')) return;
+  if(held) resumeHeld(); else if(running){ const full = !!beats.clientWidth; stop(); if(full) still(true); } else if(document.body.dataset.still) toggle('full'); });
+$('bsetup').addEventListener('click', () => openSheet());
+$('bclose').addEventListener('click', () => still(false));
 addEventListener('keydown', e => {
   if(sheetOpen() || e.metaKey || e.ctrlKey || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
   if(e.code === 'Space'){ e.preventDefault(); toggle('key'); }
+  else if(e.key === 'Escape' && document.body.dataset.still && !running){ e.preventDefault(); still(false); }
   else if(e.key === 'r' && !e.repeat){ e.preventDefault(); recToggle(); }
 });
 // Coming back to the app never un-pauses by itself: a session paused from the lock screen stays paused until you say so.
