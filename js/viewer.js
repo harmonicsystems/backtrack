@@ -240,7 +240,24 @@ function previewLoop(perf){
   }
   prevRaf = requestAnimationFrame(previewLoop);
 }
-export function kick(){ if(!prevRaf && (previewing() || listing()) && !document.hidden && !live) prevRaf = requestAnimationFrame(previewLoop); }
+// ---- stopped from the full-screen view, the picture stays (2026-12-14, David: "a way to start and stop when I have a full
+//      screen view"): one still frame, the first downbeat of the settings as they stand, drawn again when the View changes ----
+const stillShown = () => document.body.dataset.still === 'true' && !LAB && (S.mode === 'groove' || S.mode === 'breathe');
+let stillRaf = 0;
+function stillFrame(){
+  stillRaf = 0;
+  if(live || !stillShown() || !beats.clientWidth) return;
+  if(breathing()){ if(V.bstyle !== 'tide'){ const d = durs(); Object.assign(B, where(0, d)); B.d = d; B.t = 0; drawBreath(bigCv, V.bstyle, B); } return; }
+  const setup = setupOf(S), tl = makeTimeline(setup), rest = b => restIn(S.drop, b);
+  if(V.border === 'on'){ bigB.key = ''; borderAt(bigB, tl, 0, +S.bars, rest); }
+  if(V.style === 'grid') return;
+  const F = withStaff(frameAt(tl, 0, { ...shape(), rest, lb:+S.bars }), tl, 0); F.spec = null;
+  if(!drawViz(bigCv, V.style, F) && stillTries++ < 20) stillRaf = requestAnimationFrame(stillFrame);   // not measured yet: the next frame
+}
+let stillTries = 0;
+if(window.ResizeObserver) new ResizeObserver(() => kick()).observe(beats);   // turned, rotated, or just shown: draw it again at its size
+export function kick(){ if(!stillRaf){ stillTries = 0; stillRaf = requestAnimationFrame(stillFrame); }
+  if(!prevRaf && (previewing() || listing()) && !document.hidden && !live) prevRaf = requestAnimationFrame(previewLoop); }
 
 export function initViewer(){
   $('vchips').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if(!b) return;

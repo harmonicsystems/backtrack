@@ -594,12 +594,12 @@ export const face = {
     go.setAttribute('aria-label', (on ? 'Stop' : 'Start') + (tune ? ' listening' : '')); go.dataset.running = String(on); document.body.dataset.running = String(on);
     $('sheetgo').setAttribute('aria-label', on ? 'Stop' : 'Start');
     put(hint, tune ? 'Tap the circle to stop listening' : 'Tap the circle to stop');
-    if(on){ put(word, S.mode === 'breathe' ? 'Breathe in' : tune ? 'Opening mic' : S.mode === 'noise' ? noiseName() : 'Loading'); put(barno, '·'); return; }
+    if(on){ delete document.body.dataset.still; beats.setAttribute('aria-label', 'Stop'); put($('bhint'), 'Tap anywhere to stop'); put(word, S.mode === 'breathe' ? 'Breathe in' : tune ? 'Opening mic' : S.mode === 'noise' ? noiseName() : 'Loading'); put(barno, '·'); return; }
     go.classList.remove('beat','down','rest','faded'); beats.classList.remove('rest','count'); cells.forEach(c => c.classList.remove('on')); put($('cents'), '');
     put(word, 'Tap to start'); dots.forEach(d => d.classList.remove('on')); litCell = litBeat = -1; face.drone('');
     pulse.style.transform = ''; tfill.style.transform = ''; lightCurve(-1);
     if(S.mode === 'groove'){ swap($('ptitle'), titleLine(S.bpm), 'fade'); setMeta(metaLine(S.bpm)); }   // a ramp's live tempo goes back to the preset's
-    put($('bhint'), 'Tap anywhere to stop');
+    put(bword, 'Stopped'); put(bno, ''); put($('bhint'), 'Tap to start');   // seen only when the full-screen view stays (body[data-still])
   },
   // a ramp in progress: the guide line and the big view's corner follow the tempo you hear
   tempo(bpm){

@@ -552,6 +552,14 @@ body[data-mode="groove"] .beats,body[data-mode="breathe"] .beats{touch-action:no
 :root body[data-mode="breathe"]:not([data-bview="tide"]) .beats .vizbox{display:block}
 body:not(.lab)[data-full="always"][data-running="true"][data-mode="breathe"] .beats{display:grid}
 .beats .bottom{gap:var(--sp-2); align-items:center}
+/* Stopped by a tap on the full-screen view, the picture stays (body[data-still], 2026-12-14): a tap starts again, Setup and ✕ sit in the bottom bar */
+:root[data-turn] body[data-still="true"] .beats{display:grid}
+@media (orientation: landscape) and (max-height: 520px){ body[data-still="true"] .beats{display:grid} }
+body:not(.lab)[data-full="always"][data-still="true"][data-mode="groove"] .beats,body:not(.lab)[data-full="always"][data-still="true"][data-mode="breathe"] .beats{display:grid}
+.bstill{display:none; gap:var(--sp-2); margin-left:auto}
+.bstill .btn{min-height:44px; min-width:44px; padding:0 var(--sp-3)}
+body[data-still="true"]:not([data-running="true"]) .bstill{display:inline-flex}
+body[data-still="true"]:not([data-running="true"]) #bhint{margin-left:auto}
 body:not(.lab) #labdiag{display:none}
 @media (orientation: portrait) and (max-width: 430px){ :root:not([data-turn]) body:not(.lab):not([data-mode="tune"]) .beats .bottom{flex-wrap:wrap} :root:not([data-turn]) body:not(.lab):not([data-mode="tune"]) #bhint{flex-basis:100%; text-align:right} }   /* upright: the hint gets its own line, the ‹ View › the room */
 .vizprev.vprev{height:88px}
@@ -1334,7 +1342,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
     <button class="lbtn" data-l="hide">Hide</button>
     <button class="lbtn" data-l="show" id="lb-show">Lab</button>
   </div>
-  <div class="bottom"><span class="vpick" id="vpick"><button data-d="-1" aria-label="Previous view">‹</button><span id="vname" aria-live="polite">Grid</span><button data-d="1" aria-label="Next view">›</button></span><span class="labdiag" id="labdiag"></span><span id="bhint">Tap anywhere to stop</span></div>
+  <div class="bottom"><span class="vpick" id="vpick"><button data-d="-1" aria-label="Previous view">‹</button><span id="vname" aria-live="polite">Grid</span><button data-d="1" aria-label="Next view">›</button></span><span class="labdiag" id="labdiag"></span><span id="bhint">Tap anywhere to stop</span><span class="bstill"><button class="btn" id="bsetup">Setup</button><button class="btn" id="bclose" aria-label="Close full screen">✕</button></span></div>
 </div>
 </div>
 
