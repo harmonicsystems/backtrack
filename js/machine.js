@@ -34,6 +34,13 @@ export const BEATS = [
   ['onedrop', 'One drop', 'Drop', 76, 62, { kick:'........X.......', rim:'........x.......', chh:'x.x.x.x.x.x.x.x.' }, 'Beat 1 left empty, kick and rim together on 3: reggae’s one drop.'],
   ['bossa', 'Bossa nova', 'Bossa', 128, 50, { kick:'X..xX..xX..xX..x', rim:'x..x..x...x..x..', chh:'gggggggggggggggg' }, 'The kick’s steady pulse under a cross-stick figure.'],
   ['clave', 'Son clave', 'Clave', 104, 50, { kick:'X...X...X...X...', rim:'x..x..x...x.x...', perc2:'x.x.x.x.x.x.x.x.', tom1:'......x.......x.' }, 'The 3-2 son clave on the rim, cowbell on the eighths.'],
+  // Genre shuffle's decks (2026-12-14): funk at three amounts of bounce, and country and folk, which the first fifteen lacked
+  ['soul', 'Soul', 'Soul', 104, 52, { kick:'X..x....X.x.....', snare:'....X.......X...', chh:'x.x.x.x.x.x.x.x.', perc1:'....x.......x...' }, 'Straight eighths, a tambourine doubling the backbeat: the 1960s soul and Motown groove.'],
+  ['pocket', 'Funk pocket', 'Pocket', 94, 62, { kick:'X......x..x.....', snare:'..g.X..g.g.gX..g', chh:'x.x.x.x.x.x.x.x.' }, 'Swung sixteenths: quiet ghost notes bounce between the backbeats and leave room for the kick.'],
+  ['train', 'Train beat', 'Train', 132, 50, { kick:'X.......X.......', snare:'ggggXgggggggXggg' }, 'Sixteenths hand to hand on the snare, 2 and 4 accented: the country train beat, often on brushes.'],
+  ['twostep', 'Two-step', '2-step', 112, 50, { kick:'X.......X.......', rim:'....x.......x...', chh:'x.x.x.x.x.x.x.x.' }, 'Boom-chick: the kick on 1 and 3 answered by a cross-stick on 2 and 4.'],
+  ['folk', 'Folk rock', 'Folk', 100, 50, { kick:'X.....x.X.......', snare:'....X.......X...', perc1:'x.x.x.x.x.x.x.x.' }, 'A tambourine keeping eighths like a strummed guitar, kick and snare kept simple under it.'],
+  ['stomp', 'Stomp and clap', 'Stomp', 88, 50, { kick:'X.......X.......', clap:'....X.......X...' }, 'Feet on 1 and 3, hands on 2 and 4: the groove a room full of people can play.'],
 ].map(([id, name, short, bpm, swing, lanes, note]) => ({ id, name, short, bpm, swing, lanes, note, hits: hitsOf(lanes) }));
 export const beatOf = id => BEATS.find(b => b.id === id);
 
@@ -172,6 +179,12 @@ const STICK = {
   onedrop: { R:'H.H.H.H.H.H.H.H.', L:'........X.......', how:'as' },
   bossa:   { R:'H.H.H.H.H.H.H.H.', L:'X..X..X...X..X..', how:'simpler', note:'The hat plays eighths: its sixteenths need both hands. The kick’s quick doubles are the hard part.' },
   clave:   { R:'B.B.B.T.B.B.B.T.', L:'X..X..X...X.X...', how:'simpler', note:'The cowbell is the ride’s bell. The right hand leaves it for the two toms: two bell notes are out.' },
+  soul:    { R:'H.H.H.H.H.H.H.H.', L:'....S.......S...', also:{ perc1:'S' }, how:'moved', note:'The tambourine’s backbeat goes on the snare with it.' },
+  pocket:  { R:'H.H.H.H.H.H.H.H.', L:'..S.S..S.S.SS..S', how:'as', note:'The left hand plays every ghost note: keep them low, and the backbeat tall.' },
+  train:   { R:'S.S.S.S.S.S.S.S.', L:'.S.S.S.S.S.S.S.S', how:'as', note:'Hand to hand on the snare; the right hand lands the accents on 2 and 4.' },
+  twostep: { R:'H.H.H.H.H.H.H.H.', L:'....X.......X...', how:'as' },
+  folk:    { R:'H.H.H.H.H.H.H.H.', L:'....S.......S...', also:{ perc1:'H' }, how:'moved', note:'The tambourine’s eighths go on the hat.' },
+  stomp:   { R:'................', L:'....S.......S...', how:'as', note:'The clap is the snare. Let the right hand rest, or play the hat on the beat.' },
 };
 // One beat's sticking, worked out once: steps[16] = { R, L (a stroke code or ''), F, K (the kick's level or 0), rl, ll
 // (the hand strokes' levels: ghost .3 · hit .7 · accent 1) }; limbs.R/L/K/F = that limb's strokes in time order, each

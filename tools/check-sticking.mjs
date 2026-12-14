@@ -48,5 +48,5 @@ for(const B of BEATS){
   console.log(`${B.name.padEnd(15)} ${String(B.bpm).padStart(3)} bpm  ${s.how.padEnd(8)} R ${r.R.toFixed(1)} L ${r.L.toFixed(1)} K ${r.K.toFixed(1)} F ${r.F.toFixed(1)} /s` +
     `  moves R ${mv.R || '-'} L ${mv.L || '-'} ms` + (out.length ? `  left out: ${out.join(' ')}` : '') + (problems.length ? `  <- ${problems.join('; ')}` : ''));
 }
-console.log(bad ? `\n${bad} beat(s) need a look` : '\nAll 15 pass');
+console.log(bad ? `\n${bad} beat(s) need a look` : `\nAll ${BEATS.length} pass`);
 process.exit(bad ? 1 : 0);
