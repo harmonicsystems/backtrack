@@ -1,13 +1,14 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, LAYERS, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS } from './state.js';
+         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
 import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, walk, machineChange } from './groove.js';
-import { loadKit, kitOf } from './machine.js';
-import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow } from './ui.js';
+import { loadKit, kitOf, beatOf } from './machine.js';
+import { deal, genreOf } from './shuffle.js';
+import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow, openSub } from './ui.js';
 import { TAPE_KNOBS } from './fx.js';
 import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow, initMicPicker, refreshMics, tuneSpec } from './tune.js';
 import { createTracker } from './pitch.js';
@@ -168,7 +169,7 @@ function stop(keepWash){
     if(runMode === 'groove' && clock.live && clock.tl) doneBefore += Math.max(0, clock.tl.at(ctx.currentTime - clock.t0).bar - clock.firstBar);
     else if(runMode === 'breathe' && bclock.live) doneBefore += Math.floor(Math.max(0, ctx.currentTime - bclock.t0) / bclock.cycle);
   }
-  clearInterval(endTimer); endT = endFade = 0; clock.endBar = Infinity; bclock.endT = 0;
+  clearInterval(endTimer); endT = endFade = 0; clock.endBar = Infinity; bclock.endT = 0; endDeal = shufAsk = false; shufNext = null;
   running = false; held = false; pendingRestart = false; session++; cancelAnimationFrame(raf); sleep(); chordBar = null; chordNow(-1);
   if(wasRunning) emit('transport', `stop ${runMode}${keepWash ? ' (settings restart)' : ''}`);
   if(runMode === 'noise') noiseStop(keepWash ? .3 : 2); else if(runMode === 'breathe') breathStop(keepWash ? .2 : 2); else grooveStop();
@@ -321,10 +322,11 @@ function armEnd(f){
   endFade = endT - Math.max(.05, f);
   const g = bus.session.gain; g.setValueAtTime(1, Math.max(ctx.currentTime, endFade)); g.linearRampToValueAtTime(0, endT);
 }
-function disarmEnd(){ endT = endFade = 0; clock.endBar = Infinity; bclock.endT = 0; if(ctx) settle(bus.session.gain, 1, .02); }
+function disarmEnd(){ endDeal = false; endT = endFade = 0; clock.endBar = Infinity; bclock.endT = 0; if(ctx) settle(bus.session.gain, 1, .02); }
 function checkEnd(){
   if(!running || held || runMode === 'tune') return;
-  const spec = lenSpec(); if(!spec){ if(endT) disarmEnd(); return; }
+  const spec = lenSpec(), sh = runMode === 'groove' && shufDue();
+  if((!spec && !sh) || (endDeal && !sh)){ if(endT) disarmEnd(); if(!spec && !sh) return; }   // (Shuffle turned off while a deal waited)
   const now = ctx.currentTime;
   if(!endT){
     if(runMode === 'noise'){                           // no bars or breaths to land on: when the minutes are up, a 30 s fade
@@ -335,12 +337,14 @@ function checkEnd(){
       const tl = clock.tl; if(!tl || !clock.live) return;
       const next = Math.max(clock.firstBar, tl.at(now - clock.t0).bar) + 1;   // (bars count from the first one played: 0, or a synced grid's)
       let due;
-      if(spec.loops) due = Math.max(next, clock.firstBar + spec.loops * clock.loopBars - doneBefore);
+      if(sh) due = next;                               // Shuffle: the next deal comes in on the next bar line, as a song ends
+      else if(spec.loops) due = Math.max(next, clock.firstBar + spec.loops * clock.loopBars - doneBefore);
       else if(secLeft(spec) <= 0) due = next;
       else return;
       const f = Math.min(1.5, tl.barSecOf(due - 1));
       if(due === next && clock.t0 + tl.barStart(due) - now < f * .8) due++;   // room for the fade: one bar later
       endT = clock.t0 + tl.barStart(due); clock.endBar = due; armEnd(f);
+      if(sh){ endDeal = true; shufNext = deal(S.shuf, S); loadKit(shufNext.kit, getUrlBuf); }   // its machine loads during the fade
     } else {
       if(!bclock.live) return;
       const cyc = bclock.cycle, next = Math.floor(Math.max(0, now - bclock.t0) / cyc) + 1, f = Math.min(1.5, lastPhase());
@@ -353,6 +357,7 @@ function checkEnd(){
     }
   }
   if(now >= endT){
+    if(endDeal){ nextDeal(); return; }
     const n = spec.min || spec.loops || spec.cycles, unit = spec.min ? 'min' : spec.loops ? 'loop' : 'cycle', at = spec.until ? lenLabel(S.len).replace('until ', '') : '';
     if(runMode === 'groove' && pgPart != null && programming().parts[pgPart].noise){ toNoise(); return; }   // Programming: Before sleep goes on as the Noise
     stopWhy = 'timer'; stop();
@@ -386,7 +391,7 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 //      asked for; stopWhy = why the next stop happens (a timer, or you). ----
 let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
-  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); }
+  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; }
   if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; }
   return o; };
 function trackStop(){
@@ -438,6 +443,39 @@ function toNoise(){
   via = 'programming'; start();
   toast(`${partName(pgPart)} done · ${noiseName()}`);
 }
+// ---- Genre shuffle (shuffle.js; Setup ▸ Shuffle and the Shuffle button beside Setup): a deal is an ordinary Groove
+//      setup laid over S (your effects, levels, count-in and session length stay). Tapped while stopped it deals and
+//      starts; while playing, the next deal comes in on the next bar line, as it does every few minutes by itself. Each
+//      deal is its own session in the usage log (a 'deal' event, then a start with via 'shuffle'). ----
+let shufNext = null, shufAsk = false, endDeal = false;
+const playedSec = () => (performance.now() - logStart - pausedMs) / 1000;
+const shufDue = () => !!genreOf(S.shuf) && !clock.sync && (shufAsk || (+S.shufmin > 0 && playedSec() >= +S.shufmin * 60));
+function applyDeal(d, how){
+  const N = NOTES.find(x => x[0] === d.snotes), T = TONES.find(x => x[0] === d.stone);
+  Object.assign(S, { sound:'click', beat:d.beat, kit:d.kit, bpm:d.bpm, key:d.key, click:'off', meter:'4', group:'', prog:'x', pcust:d.pcust, pbars:d.pbars, pname:'',
+    ramp:'0', tobpm:'', tokey:'', drop:'0-0', wash:'on', dsrc:'synth', snotes:N[2], soct:N[3], stone:T[2] });
+  conform(); update(); prefetchKit();
+  track('deal', { genre:S.shuf, beat:`${d.beat}.${d.kit}`, bpm:d.bpm, k:d.key, chords:d.pcust, every:d.pbars, tone:`${d.snotes}.${d.stone}`, via:how });
+  toast(`${genreOf(S.shuf).short} · ${beatOf(d.beat).name} at ${d.bpm} · ${chordNames().join(' → ')}`, { ms:6000 });
+}
+function nextDeal(){
+  const d = shufNext || deal(S.shuf, S), how = shufAsk ? 'tap' : 'timer';
+  stop(true); washStop(2); logIt(); stopWhy = 'shuffle'; trackStop();
+  applyDeal(d, how); via = 'shuffle'; start();
+}
+function shuffleTap(){
+  if(!genreOf(S.shuf)){ openSheet(); openSub('shuf'); return; }   // no genre yet: choose one
+  if(running && runMode === 'groove' && !held){
+    if(shufAsk) return;
+    shufAsk = true; checkEnd(); toast('Next deal on the next bar line'); return;
+  }
+  if(running) stop();
+  applyDeal(deal(S.shuf, S), 'tap'); via = 'shuffle'; start();
+}
+$('shufbtn').addEventListener('click', shuffleTap);
+$('shufdeal').addEventListener('click', shuffleTap);
+$('shufg').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(!b) return; S.shuf = b.dataset.g; update(); });
+$('shufmin').addEventListener('change', () => { S.shufmin = $('shufmin').value; update(); });
 go.addEventListener('click', () => toggle('button'));
 $('sheetgo').addEventListener('click', () => toggle('setup'));   // play/stop from Setup's header: the sheet stays open
 // The full-screen view: a tap stops and the picture stays (still), a tap there again starts; Setup and ✕ (or Esc) in its bar

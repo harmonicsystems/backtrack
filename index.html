@@ -237,6 +237,10 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .flabel .fxon{font-weight:400; color:var(--text-muted)}
 .linkbtn.tapelink{display:block; justify-self:start; text-align:left; font-size:var(--fs-sm); margin:-14px 0 -6px}
 .fxlinks{display:flex; flex-wrap:wrap; column-gap:22px; margin:-14px 0 -6px}
+.shufnow{font-size:var(--fs-sm); color:var(--text-muted); line-height:1.4}
+.shufnow b{color:var(--text); font-weight:600}
+.shufnow p{margin:0 0 var(--sp-1)}
+#shufdeal{width:100%}
 .fxlinks .linkbtn{font-size:var(--fs-sm); margin:0; text-align:left}
 .alinks{display:flex; gap:14px}
 .oeqlink .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
@@ -699,7 +703,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
 @media (prefers-reduced-motion: reduce){ .pulse,.hint,.nav,.thumbs,.scrim,dialog.sheet,.toast,.modes{transition:none !important} .panel-in,.dot{animation:none !important} }
 @media (max-width:380px){ .sheethead,.panel{padding-inline:var(--sp-3)} }
 /* Tap Clock (?tap): its own full screen inside #app (so Night and Turn apply), calm: no red, no score */
-#tapbtn[hidden], body:not([data-mode="groove"]) #tapbtn, body[data-running="true"] #tapbtn{display:none}
+body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="groove"]) #tapbtn, body[data-running="true"] #tapbtn{display:none}
 .tapclock{position:fixed; inset:0; z-index:30; overflow:auto; background:var(--bg); color:var(--text); padding:var(--sp-3) max(16px, calc((100% - 440px) / 2)); display:flex; flex-direction:column; gap:var(--sp-3); outline:none}
 .tapclock[hidden], .tapclock [hidden]{display:none !important}
 .tapclock header{display:flex; align-items:center; justify-content:space-between}
@@ -807,6 +811,10 @@ body:not([data-mode="groove"]) .lstack{display:none}
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="7" width="16" height="9" rx="2"/><path d="M6 11h8"/><path d="M10 2v3"/></svg>
       Tap Clock
     </button>
+    <button class="thumb" id="shufbtn">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg>
+      <span id="shuflabel">Shuffle</span>
+    </button>
   </div>
 </main>
 <!-- Tap Clock (?tap only: tap.js shows the button above and drives this). Nothing on it calls a tap wrong. -->
@@ -874,6 +882,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <button class="grow sub" data-tab="dmo" data-modes="groove" aria-controls="panel-dmo"><span class="gk">Motion</span></button>
         <button class="grow sub" data-tab="tape" data-modes="groove" aria-controls="panel-tape"><span class="gk">Tape</span></button>
         <button class="grow sub" data-tab="oeq" data-modes="groove breathe tune noise" aria-controls="panel-oeq"><span class="gk">Output EQ</span></button>
+        <button class="grow sub" data-tab="shuf" data-modes="groove" aria-controls="panel-shuf"><span class="gk">Shuffle</span></button>
         <button class="grow sub" data-tab="usage" data-modes="groove breathe tune noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
         <button class="grow sub" data-tab="upload" data-modes="groove breathe tune noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -896,7 +905,7 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <div class="tempo-tools click-only"><button class="btn" id="bpmdown" aria-label="One bpm slower">−</button><button class="btn" id="tap">Tap tempo</button><button class="btn" id="bpmup" aria-label="One bpm faster">+</button></div>
       </div>
       <div class="fields two machine-only">
-        <div class="field"><label for="mbeat">Beat</label><select id="mbeat"></select></div>
+        <div class="field"><div class="flab"><label for="mbeat">Beat</label><button class="linkbtn" data-opens="shuf">Shuffle ›</button></div><select id="mbeat"></select></div>
         <div class="field"><label for="mkit">Machine</label><select id="mkit"></select></div>
       </div>
       <div class="field click-only no-machine">
@@ -1117,6 +1126,15 @@ body:not([data-mode="groove"]) .lstack{display:none}
         <div class="pchips n3" id="stp" role="group" aria-label="Sound"></div>
         <div class="hblock"><div class="hbars" id="stbars" role="group" aria-label="Each note's own harmonics"></div><div class="schint hread" id="stread" aria-live="polite"></div></div>
       </div>
+    </section>
+
+    <section class="panel" id="panel-shuf" role="tabpanel" hidden>
+      <div class="field"><span class="flabel">Genre</span><div class="chips" id="shufg" role="group" aria-label="Genre"></div></div>
+      <div class="fields two">
+        <div class="field"><label for="shufmin">New deal</label><select id="shufmin"></select></div>
+        <div class="field"><span class="flabel" aria-hidden="true">&nbsp;</span><button class="btn" id="shufdeal">Deal now</button></div>
+      </div>
+      <div class="shufnow" id="shufnow" aria-live="polite"></div>
     </section>
 
     <section class="panel" id="panel-fx" role="tabpanel" hidden>

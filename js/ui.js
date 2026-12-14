@@ -8,6 +8,7 @@ import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, harmonicInfo } from
 import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
+import { GENRES, EVERY, genreOf, dealInfo } from './shuffle.js';
 import { renderRate, outEqApply, outAnalyser } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
 import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
@@ -51,6 +52,8 @@ export function initControls(){
   initSynth(); initChords(); initOutEq();
   for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxt', TAPES, 'fxt']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
+  $('shufg').innerHTML = '<button class="btn" data-g="">Off</button>' + GENRES.map(g => `<button class="btn" data-g="${g.id}">${g.name}</button>`).join('');
+  $('shufmin').innerHTML = EVERY.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('csub').innerHTML = [1, 2, 3, 4].map(n => `<button class="btn" data-sub="${n}">${n}</button>`).join('');
   $('ramps').innerHTML = RAMPS.map(([r, l]) => `<button class="btn" data-r="${r}">${l}</button>`).join('') + '<button class="btn" data-r="to">Over the session</button>';
   $('tokey').innerHTML = '<option value="">Same key</option>' + KEYS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
@@ -76,6 +79,21 @@ function pickOption(sel, value, label){
   sel.value = value;
 }
 // Setup ▸ Groove ▸ Effects: the chips, the levels, and the button that opens it (a dot when anything is on).
+// Setup ▸ Shuffle: the genre, how often a new deal comes, and what the deal on screen is (with why it's typical);
+// the Shuffle button beside Setup names the genre.
+// the chords by name with their numerals; a long one (the 12-bar blues) by its first four
+const chords = () => { const n = chordNames(), r = chordNumerals(); return n.length <= 4 ? `${n.join(' → ')}</b> (${r.join(' – ')}).<b>` : `${n.slice(0, 4).join(' → ')} …`; };
+function renderShuffle(){
+  document.querySelectorAll('#shufg [data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === S.shuf));
+  $('shufmin').value = S.shufmin; $('shufmin').disabled = $('shufdeal').disabled = !genreOf(S.shuf);
+  const G = genreOf(S.shuf), lab = G ? `Shuffle · ${G.short}` : 'Shuffle';
+  if($('shuflabel').textContent !== lab) $('shuflabel').textContent = lab;
+  const I = dealInfo(S), B = beatOf(S.beat);
+  const html = !G ? '<p>Choose a genre. Each deal is a groove you didn’t pick, from what that genre usually plays; a new one comes in on a bar line every few minutes, like the next song on a playlist.</p>'
+    : !I.inDeck || S.mode !== 'groove' ? `<p>${G.listen}</p><p>Tap <b>Deal now</b>, or Shuffle beside Setup, for a ${G.name.toLowerCase()} groove.</p>`
+    : `<p><b>${B.name}</b> at ${S.bpm} on the ${kitOf(S.kit).name}. ${B.note}</p><p><b>${chords()}</b> ${I.prog}</p><p>${G.listen}</p>`;
+  const el = $('shufnow'); if(el.dataset.html !== html){ el.dataset.html = html; el.innerHTML = html; }
+}
 function renderFx(){
   for(const k of ['fxc', 'fxr', 'fxd']) document.querySelectorAll(`#${k} [data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === S[k]));
   for(const k of ['fxrl', 'fxdl']){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
@@ -131,7 +149,7 @@ function tuningMenus(){
   }
 }
 export function render(){
-  renderFx(); renderMotion(); renderTape();
+  renderFx(); renderMotion(); renderTape(); renderShuffle();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
   if(document.body.dataset.mode !== S.mode){ document.body.dataset.mode = S.mode; syncTabs(); }
@@ -346,7 +364,7 @@ function renderGlance(){
     gput('gv-groove', gcell(gnum(S.bpm) + (click ? '' : scale), `bpm · ${describe().long}`)
       + (S.beat ? gcell(gbar(+S.dvol), `${kitOf(S.kit).name} ${pct(+S.dvol)}`) : click ? '' : gcell(gbar(+S.dvol), `drums ${pct(+S.dvol)}`))
       + gtags([+S.fine && `fine ${+S.fine > 0 ? '+' : '−'}${Math.abs(+S.fine)}%`, S.fxc !== '0' && `comp ${COMPS.find(c => c[0] === S.fxc)[1].toLowerCase()}`,
-        S.fxr !== '0' && `${S.fxr}${lvl(S.fxrl)}`, S.fxd !== '0' && `delay ${DELAYS.find(d => d[0] === S.fxd)[1].toLowerCase()}${lvl(S.fxdl)}`, S.fxt === 't' && 'tape on the track']));
+        S.fxr !== '0' && `${S.fxr}${lvl(S.fxrl)}`, S.fxd !== '0' && `delay ${DELAYS.find(d => d[0] === S.fxd)[1].toLowerCase()}${lvl(S.fxdl)}`, S.fxt === 't' && 'tape on the track', genreOf(S.shuf) && `shuffle ${genreOf(S.shuf).short.toLowerCase()}`]));
     // Click: one bar of the pattern as dots (accent · beat · quiet subdivision · off), the click's level
     const c = cellsNow(), p = PATTERNS.find(x => x[0] === S.click) || PATTERNS[0], label = (M.compound && p[2]) || p[1];
     const dots = `<i class="gdots">${[...c.cells].map(v => `<i class="${['o', 'q', 'b', 'a'][v]}"></i>`).join('')}</i>`;
@@ -733,7 +751,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe, Tune) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['synth', 'chords', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save; Upload from the Usage log)
+const SUBS = ['synth', 'chords', 'shuf', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save; Upload from the Usage log)
 // the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
 let subBack = [], sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
