@@ -15,6 +15,7 @@ import { $, openSheet, openSub } from './ui.js';
 import { NOTES, TONES } from './synth.js';
 
 import { track } from './usage.js';
+import { LINK_MIX } from './state.js';
 
 const KEY = 'backtrack-desk';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
@@ -274,6 +275,7 @@ export function initDesk(){
   $('thumbs').after(st.node);
   $('bquick').after(full.node);
   showTab(TABS.some(t => t[0] === store.tab) ? store.tab : 'mix');
+  if(LINK_MIX) Object.assign(store, { muted:[], solo:null, keep:{} });   // a link set the levels: it is the mix, so no mute of ours stays on it
   applyMutes();
   const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync];
   let raf = 0;

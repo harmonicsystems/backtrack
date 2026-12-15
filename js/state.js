@@ -859,8 +859,11 @@ export function switchMode(mode){
 //      home-screen shortcut its own storage, so a shortcut made from this page, or someone opening a shared link for the
 //      first time, adopts each setting it hasn't saved yet, once. Anything saved wins. (The View adds its own: viewer.js.)
 //      a432 tuning (a446.3 matched) · dv/wv/cv/nv volumes in % · ts12 Tune's speed · th cents hidden ----
+// `mix` (2026-12-15, David: a saved link "did not sound the same"): the levels and the tuning are the link's own, not a
+// starting point. A link with `mix` sets all six levels and A from its tokens (a missing one is its default), whatever
+// this phone has saved; a link without it (older ones) still only seeds them. The other &d= settings stay starting points.
 export function deviceTokens(){
-  const t = [];
+  const t = ['mix'];
   if(S.a4 !== '440') t.push('a' + S.a4);
   for(const [k, c, d] of [['dvol','dv',.9],['bvol','bv',.7],['wvol','wv',.6],['cvol','cv',1],['nvol','nv',.6],['ndvol','nd',.3]]) if(Math.abs(+S[k] - d) > 1e-6) t.push(c + Math.round(+S[k] * 100));
   if(S.tspeed !== '8') t.push('ts' + S.tspeed);
@@ -870,12 +873,16 @@ export function deviceTokens(){
   if(S.acc !== 'key') t.push('n' + S.acc[0]);
   return t;
 }
+const LEVELS = { dv:'dvol', bv:'bvol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }, LEVEL0 = { dvol:'0.9', bvol:'0.7', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3' };
+export let LINK_MIX = false;                            // this launch's link set the levels (desk.js drops its mutes then)
 function seedDevice(saved){
   const d = new URLSearchParams(location.search).get('d'); if(!d) return;
-  for(const t of d.split('/')){
+  const ts = d.split('/'), mix = ts.includes('mix') && new URLSearchParams(location.search).has('p');
+  if(mix){ LINK_MIX = true; Object.assign(S, LEVEL0, { a4:'440' }); }
+  for(const t of ts){
     let m;
-    if((m = /^a(\d{3}(?:\.\d)?)$/.exec(t)) && tuningOk(m[1])){ if(saved.a4 == null){ S.a4 = m[1]; if(!TUNINGS.includes(m[1])) S.a4mine = m[1]; } }
-    else if((m = /^(dv|bv|wv|cv|nv|nd)(\d{1,3})$/.exec(t))){ const k = { dv:'dvol', bv:'bvol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }[m[1]]; if(saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
+    if((m = /^a(\d{3}(?:\.\d)?)$/.exec(t)) && tuningOk(m[1])){ if(mix || saved.a4 == null){ S.a4 = m[1]; if(!TUNINGS.includes(m[1])) S.a4mine = m[1]; } }
+    else if((m = /^(dv|bv|wv|cv|nv|nd)(\d{1,3})$/.exec(t))){ const k = LEVELS[m[1]]; if(mix || saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
     else if((m = /^ts(4|8|12)$/.exec(t))){ if(saved.tspeed == null) S.tspeed = m[1]; }
     else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
     else if(t === 'tg'){ if(saved.tspec == null) S.tspec = 'on'; }
