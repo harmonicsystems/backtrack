@@ -480,7 +480,7 @@ go.addEventListener('click', () => toggle('button'));
 $('sheetgo').addEventListener('click', () => toggle('setup'));   // play/stop from Setup's header: the sheet stays open
 // The full-screen view: a tap stops and the picture stays (still), a tap there again starts; Setup and ✕ (or Esc) in its bar
 const still = on => { if(on) document.body.dataset.still = 'true'; else delete document.body.dataset.still; beats.setAttribute('aria-label', on ? 'Start' : 'Stop'); kick(); };
-beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick, .bstill')) return;
+beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick, .bstill, .bquick')) return;
   if(held) resumeHeld(); else if(running){ const full = !!beats.clientWidth; stop(); if(full) still(true); } else if(document.body.dataset.still) toggle('full'); });
 $('bsetup').addEventListener('click', () => openSheet());
 $('bclose').addEventListener('click', () => still(false));
@@ -602,7 +602,12 @@ function quickShow(){
   $('qbpm').firstChild.textContent = S.bpm;
   const list = isClick() ? MARKS : TEMPOS;
   $('qbpmdn').disabled = S.bpm <= list[0]; $('qbpmup').disabled = S.bpm >= list[list.length - 1];
+  // the full-screen view's twin of the row: same labels, same state
+  $('bqkey').textContent = $('qkey').textContent; $('bqbpm').firstChild.textContent = S.bpm;
+  document.querySelectorAll('#bquick [data-q]').forEach(b => { const m = $(b.dataset.q); b.disabled = m.disabled; b.setAttribute('aria-label', m.getAttribute('aria-label')); });
+  if(document.body.dataset.still) kick();   // the still picture follows a new key or tempo
 }
+$('bquick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if(b) $(b.dataset.q).click(); });
 $('qkeydn').addEventListener('click', () => stepKey(-1)); $('qkeyup').addEventListener('click', () => stepKey(1));
 // Sync (Setup ▸ Click): this device plays on the wall clock's shared grid (sync.js), so two devices with the same link
 // play one groove; the Nudge (ms, later +) is set by ear per speaker and applies from the next bar while playing.
