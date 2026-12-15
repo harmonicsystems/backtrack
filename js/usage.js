@@ -18,7 +18,7 @@
 //   touch   one finger (or mouse) gesture: where, on what, how long and far, a slider's or dial's corrections (reach.js)
 // A change also carries taps: { n, path }, the touches since the change before (how many taps it took).
 // No DOM besides the Usage panel and a few listeners; app.js supplies snap() and calls track().
-import { S, LAYERS, LAYERS_ON } from './state.js';
+import { S, LAYERS, LAYERS_ON, DESK, DESK_ON } from './state.js';
 import { $, toast } from './ui.js';
 import { initReach, tapMark, takeTaps, touchStats, touchLines, layoutNow } from './reach.js';
 import { initUpload, upload, cfg as upCfg, setCfg as upSet, repoOk, uploading } from './upload.js';
@@ -264,7 +264,7 @@ export function initUsage(h){
     .catch(fromCaches).then(v => { version = v || ''; }).catch(() => {}).finally(() => {
       const q = new URLSearchParams(location.search);
       track('open', { version, device: deviceName(), id: d.id, home: standalone(), shortcut: standalone() ? h.home() : undefined, link: q.get('p') || undefined,
-        s: snap(), screen: `${screen.width}x${screen.height}`, L: layoutNow(), layers: LAYERS || undefined, night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
+        s: snap(), screen: `${screen.width}x${screen.height}`, L: layoutNow(), layers: LAYERS || undefined, desk: DESK || undefined, night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
     });
   prune();
   initReach(track);
@@ -290,15 +290,19 @@ export function initUsage(h){
   $('uexport').addEventListener('click', exportAll);
   $('umapbtn').addEventListener('click', () => setMap(!showMap));
   initUploadPanel();
-  // Layers on this phone (a home-screen shortcut's address can't take ?layers): reload into it or out of it
-  const lb = $('ulayers'); lb.textContent = LAYERS ? 'Layers on' : 'Layers off'; lb.setAttribute('aria-pressed', LAYERS);
-  lb.setAttribute('aria-label', LAYERS ? 'Layers screen is on. Turn it off' : 'Layers screen is off. Turn it on');
-  lb.addEventListener('click', () => {
-    try{ LAYERS ? localStorage.removeItem(LAYERS_ON) : localStorage.setItem(LAYERS_ON, '1'); }catch(e){ toast('This browser keeps no settings'); return; }
-    track('tap', { what: LAYERS ? 'layers-off' : 'layers-on' });
-    const u = new URL(location.href); u.searchParams.delete('layers'); if(!LAYERS) u.searchParams.set('layers', '');
-    setTimeout(() => location.replace(u.toString().replace('layers=', 'layers')), 150);   // the tap is logged first
-  });
+  // Layers and the Desk on this phone (a home-screen shortcut's address can't take ?layers or ?desk): reload into one, or
+  // out of it. One at a time: turning one on turns the other off.
+  const screens = [['ulayers', 'Layers', LAYERS, LAYERS_ON, 'layers'], ['udesk', 'Desk', DESK, DESK_ON, 'desk']];
+  for(const [id, name, on, keyOn, flag] of screens){
+    const b = $(id); b.textContent = name + (on ? ' on' : ' off'); b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', `${name} screen is ${on ? 'on. Turn it off' : 'off. Turn it on'}`);
+    b.addEventListener('click', () => {
+      try{ for(const s of screens) localStorage.removeItem(s[3]); if(!on) localStorage.setItem(keyOn, '1'); }catch(e){ toast('This browser keeps no settings'); return; }
+      track('tap', { what: flag + (on ? '-off' : '-on') });
+      const u = new URL(location.href); for(const s of screens) u.searchParams.delete(s[4]); if(!on) u.searchParams.set(flag, '');
+      setTimeout(() => location.replace(u.toString().replace(flag + '=', flag)), 150);   // the tap is logged first
+    });
+  }
 }
 
 // ---- Setup ▸ Save ▸ Usage log ▸ Upload: Off | On, the repository, the token, Send now and what happened last ----
