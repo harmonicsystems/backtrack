@@ -247,7 +247,7 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .shufnow p{margin:0 0 var(--sp-1)}
 #shufdeal{width:100%}
 .fxlinks .linkbtn{font-size:var(--fs-sm); margin:0; text-align:left}
-.alinks{display:flex; gap:14px}
+.alinks{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px 12px}
 .oeqlink .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .tapelink .dot,.tapebtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .taperows .slider > span{width:84px}
@@ -718,6 +718,83 @@ body:not([data-mode="groove"]) .lstack{display:none}
 .lmore{display:flex; flex-wrap:wrap; gap:6px}
 .lmorebtn{font-size:var(--fs-sm); min-height:40px; padding:0 12px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); cursor:pointer}
 .lnote{margin:0; font-size:13px; color:var(--text-muted)}
+/* The Desk (?desk, js/desk.js): a smaller circle beside the readout, Mixer | Tape | Drone under it, and a transport strip
+   pinned to the bottom (key, tempo, tuning, shuffle, play). Groove only; every control mirrors one in Setup. */
+:root:not([data-turn]) body.desk[data-mode="groove"] .wrap{grid-template-columns:auto minmax(0, 1fr); column-gap:var(--sp-3); align-content:start; gap:var(--sp-2) var(--sp-3); padding-bottom:0}
+:root:not([data-turn]) body.desk[data-mode="groove"] :is(.modes, .desk, .thumbs, .dstrip){grid-column:1 / -1}
+:root:not([data-turn]) body.desk[data-mode="groove"] .stage{width:min(26vw, 100px); margin-block:0; grid-column:1}
+:root:not([data-turn]) body.desk[data-mode="groove"] .guide{grid-column:2; padding-inline:0; align-self:center; min-width:0}
+:root:not([data-turn]) body.desk[data-mode="groove"] .guidebtn{white-space:normal; text-align:left}
+body.desk[data-mode="groove"] :is(#quick, #thumbs){display:none}
+body:not([data-mode="groove"]) :is(.desk, .dstrip){display:none}
+:root[data-turn] :is(.desk, .dstrip){grid-column:2}
+.desk, .dstrip, .desk > *, .dpanels > *, .dmix > *, .dch > *, .drow > *, .dgrp > *{min-width:0}
+.desk{display:grid; gap:var(--sp-2); user-select:none; -webkit-user-select:none}
+.dtabs{width:100%}
+.dpanel{background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:var(--radius-lg); padding:12px}
+.dpanel[hidden], .desk [hidden]{display:none}
+.dmix{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; padding:10px 6px}
+.dch{display:grid; justify-items:center; gap:6px; min-width:0; --lc:var(--primary)}
+.dchn{font-size:14px}
+.dchv{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); margin-top:-4px}
+.dfader{position:relative; width:44px; height:min(17dvh, 150px); min-height:100px; touch-action:none; cursor:ns-resize; -webkit-tap-highlight-color:transparent; border-radius:10px}
+.dfader::before{content:''; position:absolute; left:19px; top:0; bottom:0; width:6px; border-radius:3px; background:var(--border-color)}
+.dfill{position:absolute; left:19px; bottom:0; width:6px; border-radius:3px; background:var(--lc)}
+.dcap{position:absolute; left:4px; width:36px; height:20px; border-radius:6px; background:var(--surface); border:1.5px solid var(--lc); box-shadow:var(--shadow)}
+.dfader:focus-visible{outline:2px solid var(--primary); outline-offset:2px}
+.dfader.on{background:var(--bg-raised)}
+.dch.off .dfill{opacity:.3} .dch.off .dcap{border-style:dashed} .dch.off .dchn{color:var(--text-muted)}
+.dms{display:flex; gap:4px}
+.dms button{width:30px; height:30px; border-radius:7px; border:var(--border-w) solid var(--border-color); background:var(--bg); font:600 12px var(--font-body); color:var(--text); padding:0; cursor:pointer}
+.dms .dm[aria-pressed="true"]{background:var(--rec); border-color:var(--rec); color:#fff}
+.dms .ds[aria-pressed="true"]{background:#C99A2E; border-color:#C99A2E; color:#1A1300}
+.dsel select{width:100%; font-size:16px; padding:8px 22px 8px 8px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); color:var(--text);
+  -webkit-appearance:none; appearance:none; background-repeat:no-repeat; background-size:5px 5px; text-overflow:ellipsis;
+  background-image:linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:calc(100% - 13px) 55%, calc(100% - 8px) 55%}
+.dsel select:disabled{opacity:.45}
+.dsel{min-width:0} .dsel select{min-width:0}
+.dchsel{justify-self:stretch; width:100%} .dchsel select{font-size:13px; padding:7px 18px 7px 6px; background-position:calc(100% - 11px) 55%, calc(100% - 6px) 55%}
+.dchnote{font-size:12px; color:var(--text-muted); text-align:center}
+.dchnote:empty{display:none}
+.dk{display:block; font-size:12px; color:var(--text-muted); margin-bottom:4px}
+.dphead{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap}
+.dphead .dk{margin:0}
+.dsrc{display:flex; align-items:center; gap:8px} .dsrc .dk{margin:0}
+.dchips{display:flex; flex-wrap:wrap; gap:6px}
+.dchip{font-size:var(--fs-sm); font-weight:600; min-height:36px; padding:0 12px; border-radius:999px; border:var(--border-w) solid var(--border-color); background:transparent; color:var(--text); cursor:pointer}
+.dchip[aria-pressed="true"]{background:var(--primary); border-color:var(--primary); color:var(--on-primary)}
+.dpad{position:relative; height:min(22dvh, 190px); min-height:130px; border-radius:12px; border:var(--border-w) solid var(--border-color); background-color:var(--bg); touch-action:none; cursor:crosshair; overflow:hidden;
+  background-image:linear-gradient(var(--border-color) 1px, transparent 1px), linear-gradient(90deg, var(--border-color) 1px, transparent 1px); background-size:25% 25%}
+.ddrone{background-size:calc(100% / 7) calc(100% / 6)}
+.dpad.on{border-color:var(--primary)}
+.ddot{position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; background:var(--primary); box-shadow:0 0 0 8px color-mix(in srgb, var(--primary) 20%, transparent); pointer-events:none}
+.dax{position:absolute; font-size:12px; color:var(--text-muted); pointer-events:none}
+.dax-x0{left:8px; bottom:6px} .dax-x1{right:8px; bottom:6px} .dax-y1{left:8px; top:6px} .dax-y0{display:none}
+.dgrid{display:grid; grid-template-columns:auto minmax(0, 1fr); gap:4px 6px}
+.dgx{display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); font-size:10px; color:var(--text-muted); text-align:center; line-height:1.2}
+.dgx span{overflow:hidden; text-overflow:ellipsis}
+.dgy{display:grid; grid-template-rows:repeat(6, minmax(0, 1fr)); font-size:11px; color:var(--text-muted); align-items:center; text-align:right}
+.dread{margin:8px 0 0; font-size:13px; color:var(--text-muted); min-height:1.4em}
+.dmore{margin-top:4px}
+.dstrip{position:sticky; bottom:0; z-index:5; margin:var(--sp-2) calc(-1 * var(--sp-1)) 0; padding:10px 10px max(10px, env(safe-area-inset-bottom)); background:var(--surface); border-radius:18px 18px 0 0;
+  box-shadow:0 -2px 16px rgba(0,0,0,.10); display:grid; gap:8px; user-select:none; -webkit-user-select:none}
+.drow{display:flex; align-items:center; justify-content:space-between; gap:6px}
+.dgrp{display:flex; align-items:center; gap:2px}
+.dsep{width:1px; height:30px; background:var(--border-color)}
+.dbtn{width:44px; height:44px; border:0; border-radius:10px; background:var(--bg-raised); color:var(--text); font:600 20px var(--font-body); padding:0; cursor:pointer; touch-action:manipulation; display:grid; place-items:center}
+.dbtn:disabled{opacity:.35; cursor:default}
+.dbtn svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.dval{min-width:3.4ch; text-align:center; font-weight:700; font-size:20px; font-variant-numeric:tabular-nums; display:grid; line-height:1.05}
+.dval small{font-size:11px; font-weight:500; color:var(--text-muted)}
+.dtune{flex:0 0 108px} .dsetup{width:auto; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center}
+.dstrip .dgrp .dbtn{width:40px}
+@media (max-width:384px){ .dstrip .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dtune{flex-basis:90px} .dshuf{width:38px} .dgo{width:46px; height:46px} .dmix{gap:2px; padding-inline:2px} } .dgenre{flex:1 1 auto; min-width:0}
+.dgo{flex:none; width:52px; height:52px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; cursor:pointer}
+.dgo svg{width:22px; height:22px; fill:currentColor}
+.dgo .st, .dgo[data-run="true"] .pl{display:none}
+.dgo[data-run="true"] .st{display:inline}
+body.desk[data-running="true"] .thumbs{opacity:1}
 @media (prefers-reduced-motion: reduce){ .pulse,.hint,.nav,.thumbs,.scrim,dialog.sheet,.toast,.modes{transition:none !important} .panel-in,.dot{animation:none !important} }
 @media (max-width:380px){ .sheethead,.panel{padding-inline:var(--sp-3)} }
 /* Tap Clock (?tap): its own full screen inside #app (so Night and Turn apply), calm: no red, no score */
@@ -1288,7 +1365,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="oeqfoot"><div class="schint" id="oeqnote" aria-live="polite"></div><button class="btn" id="oeqflat">Flat</button></div>
     </section>
     <section class="panel" id="panel-usage" role="tabpanel" hidden>
-      <div class="field"><div class="flab"><label class="flabel" for="udev">This device</label><span class="alinks"><button class="linkbtn" id="ulayers" aria-pressed="false">Layers</button><button class="linkbtn" id="umapbtn" aria-pressed="false">Thumb map</button></span></div><input id="udev" class="utext" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><div class="flab"><label class="flabel" for="udev">This device</label><span class="alinks"><button class="linkbtn" id="ulayers" aria-pressed="false">Layers</button><button class="linkbtn" id="udesk" aria-pressed="false">Desk</button><button class="linkbtn" id="umapbtn" aria-pressed="false">Thumb map</button></span></div><input id="udev" class="utext" type="text" maxlength="40" autocomplete="off" spellcheck="false"></div>
       <div class="ubox"><pre class="usum" id="usum" tabindex="0" aria-label="Summary of the last 30 days"></pre><canvas class="umap" id="umap" role="img" aria-label="Where your fingers land, upright and sideways" hidden></canvas></div>
       <div class="urow"><button class="btn primary" id="ucopynew">Copy new</button><button class="btn" id="ucopysum" aria-label="Copy the summary">Summary</button><button class="btn" id="ucopylog" aria-label="Copy the last 7 days">7 days</button><button class="btn" id="uexport" aria-label="Export all as a file">Export</button></div>
       <div class="schint"><span id="ucount"></span> <span id="unew"></span> Kept in this browser, touches too; each home-screen shortcut keeps its own. Nothing is sent unless Upload is on. <button class="linkbtn" id="uplink" data-opens="upload">Upload ›</button></div>

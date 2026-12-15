@@ -410,7 +410,11 @@ export const TAP = new URLSearchParams(location.search).has('tap');
 // the Layers screen (js/layers.js): with ?layers, or switched on for this phone in Setup ▸ Save ▸ Usage log (a home-screen
 // shortcut's address can't be edited; 2026-12-10, from David's touch data)
 export const LAYERS_ON = 'backtrack-layers-on';
-export const LAYERS = new URLSearchParams(location.search).has('layers') || (() => { try{ return localStorage.getItem(LAYERS_ON) === '1'; }catch(e){ return false; } })();
+// the Desk (js/desk.js: a transport strip, channel strips, Tape and Drone XY pads): with ?desk, or switched on the same
+// way; it takes the place of Layers (2026-12-15)
+export const DESK_ON = 'backtrack-desk-on';
+export const DESK = new URLSearchParams(location.search).has('desk') || (() => { try{ return localStorage.getItem(DESK_ON) === '1'; }catch(e){ return false; } })();
+export const LAYERS = !DESK && (new URLSearchParams(location.search).has('layers') || (() => { try{ return localStorage.getItem(LAYERS_ON) === '1'; }catch(e){ return false; } })());
 
 // The live settings. Values are strings as the controls hold them, except bpm.
 // tspeed (seconds across the pitch line) and tcents (show the cents) are per-device, like the volumes.
