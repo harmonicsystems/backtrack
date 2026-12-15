@@ -141,6 +141,7 @@ export function summarize(events, days = 30){
     else if(x.e === 'panel') add(st.panel, x.name);
     else if(x.e === 'car') add(st.car, x.cmd);
     else if(x.e === 'tap') add(st.taps, x.what);
+    else if(x.e === 'desk') add(st.taps, `desk ${x.what} ${x.ch || x.tab || ''}`.trim());   // Desk tabs, mute and solo
     else if(x.e === 'error') st.errors++;
     lastT = x.t;
   }

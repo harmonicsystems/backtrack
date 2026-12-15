@@ -14,6 +14,8 @@
 import { $, openSheet, openSub } from './ui.js';
 import { NOTES, TONES } from './synth.js';
 
+import { track } from './usage.js';
+
 const KEY = 'backtrack-desk';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
 const fire = (src, ev) => src.dispatchEvent(new Event(ev, { bubbles:true }));
@@ -66,20 +68,24 @@ function proxy(target, cls, html, label){
 }
 
 // ---- the transport strip ----
-function strip(){
-  const s = el('section', 'dstrip'); s.id = 'dstrip'; s.setAttribute('aria-label', 'Transport');
+// Two of them: the main screen's (pinned to the bottom) and the full-screen view's (in place of its quick row), so the
+// transport reads the same whichever picture shows (David, 2026-12-15: "make the transport bar consistent across any
+// visual display settings"). The full screen's Setup opens the sheet over the picture and its play/stop is a tap on the
+// picture, as the view's own controls are, so a stop there keeps the picture (still) and a start comes `via: 'full'`.
+function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
+  const s = el('section', 'dstrip'); s.id = id; s.setAttribute('aria-label', 'Transport');
   const r1 = el('div', 'drow'), r2 = el('div', 'drow');
   const kv = el('span', 'dval'), bv = el('span', 'dval');
   const kdn = proxy('qkeydn', 'dbtn', '‹', 'Key down'), kup = proxy('qkeyup', 'dbtn', '›', 'Key up');
   const tdn = proxy('qbpmdn', 'dbtn', '−', 'Slower'), tup = proxy('qbpmup', 'dbtn', '+', 'Faster');
   const g1 = el('span', 'dgrp'), g2 = el('span', 'dgrp');
   g1.append(kdn, kv, kup); g2.append(tdn, bv, tup);
-  const setup = proxy('setupbtn', 'dbtn dsetup', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>Setup', 'Open Setup');
+  const setup = proxy(setupId, 'dbtn dsetup', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>Setup', 'Open Setup');
   r1.append(g1, setup, g2);
   const a4 = mirrorSel('ga4', '', 'dsel dtune');
   const shuf = proxy('shufbtn', 'dbtn dshuf', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg>', 'Shuffle: deal');
   const genre = mirrorSel('shufsel', '', 'dsel dgenre');
-  const go = proxy('go', 'dgo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l11-6.5z"/><rect class="st" x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>', 'Start');
+  const go = proxy(goId, 'dgo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l11-6.5z"/><rect class="st" x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>', 'Start');
   r2.append(a4.node, shuf, genre.node, go);
   s.append(r1, r2);
   const sync = () => {
@@ -159,9 +165,9 @@ function channel(c){
   });
   m.addEventListener('click', () => {
     store.muted = store.muted.includes(c.id) ? store.muted.filter(x => x !== c.id) : [...store.muted, c.id];
-    applyMutes(); show();
+    applyMutes(); show(); track('desk', { what:'mute', ch:c.id, on:store.muted.includes(c.id) });
   });
-  so.addEventListener('click', () => { store.solo = store.solo === c.id ? null : c.id; applyMutes(); });
+  so.addEventListener('click', () => { store.solo = store.solo === c.id ? null : c.id; applyMutes(); track('desk', { what:'solo', ch:c.id, on:store.solo === c.id }); });
   const sync = () => { show(); sel.sync(); sel.node.hidden = !!c.when && !c.when(); note.textContent = sel.node.hidden && c.note ? c.note() : ''; };
   return { node:box, sync };
 }
@@ -169,7 +175,7 @@ function channel(c){
 // ---- XY pads ----
 // A pad: a box with a dot. onAt(x, y, phase) gets 0…1 from left and from the bottom; dot() says where to draw it (or null).
 function pad(label, cls, onAt, dot){
-  const p = el('div', 'dpad ' + cls); p.setAttribute('role', 'group'); p.setAttribute('aria-label', label);
+  const p = el('div', 'dpad ' + cls); p.id = 'pad-' + cls.slice(1); p.setAttribute('role', 'group');   // the id names its touches in the usage log p.setAttribute('aria-label', label);
   const d = el('span', 'ddot'); p.append(d);
   let drag = false, raf = 0, last = null;
   const at = e => { const r = p.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((r.bottom - e.clientY) / r.height, 0, 1)]; };
@@ -185,7 +191,7 @@ function pad(label, cls, onAt, dot){
 const TX = ['fxtw', 'fxtf'], TY = ['fxth', 'fxts', 'fxta'];
 const avg = ids => ids.reduce((a, k) => a + +$(k).value, 0) / ids.length / 100;
 function tapePanel(){
-  const box = el('div', 'dpanel'); box.dataset.tab = 'tape';
+  const box = el('div', 'dpanel'); box.dataset.pane = 'tape';
   const on = mirrorChips('fxt', 'Tape on');
   const head = el('div', 'dphead'); head.append(el('span', 'dk', 'Tape on'), on.node);
   // A drag moves the knobs together and keeps their differences: each knob moves by how far the finger is from where the
@@ -213,7 +219,7 @@ function tapePanel(){
 const NX = ['root', 'octave', 'fifth', 'shruti', 'major', 'seventh', 'overtones'];
 const TYS = ['pure', 'flute', 'reed', 'strings', 'organ', 'glass'];
 function dronePanel(){
-  const box = el('div', 'dpanel'); box.dataset.tab = 'drone';
+  const box = el('div', 'dpanel'); box.dataset.pane = 'drone';
   const src = mirrorSel('wash', 'Drone', 'dsel dsrc');
   const head = el('div', 'dphead'); head.append(src.node);
   const tone = () => { const b = document.querySelector('#stp [data-stone][aria-pressed="true"]'); return b ? b.dataset.stone : null; };
@@ -252,22 +258,24 @@ export function initDesk(){
   const root = el('section', 'desk'); root.id = 'desk'; root.setAttribute('aria-label', 'Desk');
   const tabs = el('div', 'seg dtabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Desk');
   const panels = el('div', 'dpanels');
-  const mix = el('div', 'dpanel dmix'); mix.dataset.tab = 'mix';
+  const mix = el('div', 'dpanel dmix'); mix.dataset.pane = 'mix';
   const chans = CHANNELS.map(channel); mix.append(...chans.map(c => c.node));
   const tape = tapePanel(), drone = dronePanel();
   panels.append(mix, tape.node, drone.node);
   const TABS = [['mix', 'Mixer'], ['tape', 'Tape'], ['drone', 'Drone']];
   const showTab = t => { store.tab = t; keepStore();
     for(const b of tabs.children) b.setAttribute('aria-pressed', b.dataset.t === t);
-    for(const p of panels.children) p.hidden = p.dataset.tab !== t; };
-  for(const [t, n] of TABS){ const b = el('button', null, n); b.type = 'button'; b.dataset.t = t; b.addEventListener('click', () => showTab(t)); tabs.append(b); }
+    for(const p of panels.children) p.hidden = p.dataset.pane !== t; };
+  for(const [t, n] of TABS){ const b = el('button', null, n); b.type = 'button'; b.dataset.t = t;
+    b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); }); tabs.append(b); }
   root.append(tabs, panels);
-  const st = strip();
+  const st = strip(), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
   $('thumbs').before(root);
   $('thumbs').after(st.node);
+  $('bquick').after(full.node);
   showTab(TABS.some(t => t[0] === store.tab) ? store.tab : 'mix');
   applyMutes();
-  const syncs = [st.sync, ...chans.map(c => c.sync), tape.sync, drone.sync];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync];
   let raf = 0;
   const refresh = () => { raf = 0; for(const f of syncs) f(); };
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };

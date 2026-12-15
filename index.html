@@ -571,7 +571,9 @@ body:not(.lab)[data-full="always"][data-running="true"][data-mode="breathe"] .be
 body:not([data-mode="groove"]) .thumb.shufpick{display:none}
 .bshuf .qbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; vertical-align:middle}
 .bshuf .shufpick{position:relative; display:inline-flex; align-items:center; min-height:40px; padding:0 14px 0 4px; font-weight:600}
-.bquick{display:none; justify-content:center; gap:var(--sp-3); padding-bottom:var(--sp-2); cursor:default}
+.bquick{display:none; justify-content:center; gap:var(--sp-3); padding-bottom:var(--sp-2); cursor:default; flex-wrap:wrap; row-gap:var(--sp-1)}
+.beats{grid-template-columns:minmax(0, 1fr)}   /* a row wider than the screen (the quick row with Shuffle, v95) used to widen the whole view past the edge */
+.beats > *{min-width:0}
 body[data-mode="groove"]:not(.lab) .bquick{display:flex}
 @media (max-width: 360px){ .bquick{gap:var(--sp-2); flex-wrap:wrap; row-gap:var(--sp-1)} .bquick .qbtn{width:38px} .beats .vpick span{min-width:4.2em} .bstill .btn{padding:0 var(--sp-2)} }
 /* Stopped by a tap on the full-screen view, the picture stays (body[data-still], 2026-12-14): a tap starts again, Setup and ✕ sit in the bottom bar */
@@ -795,6 +797,12 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip){display:none}
 .dgo .st, .dgo[data-run="true"] .pl{display:none}
 .dgo[data-run="true"] .st{display:inline}
 body.desk[data-running="true"] .thumbs{opacity:1}
+/* the full-screen view's transport is the Desk's strip (in place of its quick row), not pinned, a card of its own */
+body.desk .beats .bquick, .beats .dstrip{display:none}
+body.desk[data-mode="groove"]:not(.lab) .beats .dstrip{display:grid}
+.beats .dstrip{position:static; margin:0 0 var(--sp-2); padding:10px; border-radius:18px; box-shadow:0 1px 10px rgba(0,0,0,.08); cursor:default}
+@media (max-width:340px){ .beats .dstrip{padding:6px; gap:6px} .beats .dstrip .dgrp .dbtn{width:30px} .beats .dtune{flex-basis:78px} .beats .dgo{width:44px; height:44px} }
+@media (min-width:640px){ body.desk[data-mode="groove"]:not(.lab) .beats .dstrip{display:flex; justify-content:space-between; align-items:center; gap:12px} .beats .dstrip .drow{gap:10px} .beats .dstrip .drow:last-child{flex:0 1 420px} }   /* wide or sideways: one line, so the picture keeps its height */
 @media (prefers-reduced-motion: reduce){ .pulse,.hint,.nav,.thumbs,.scrim,dialog.sheet,.toast,.modes{transition:none !important} .panel-in,.dot{animation:none !important} }
 @media (max-width:380px){ .sheethead,.panel{padding-inline:var(--sp-3)} }
 /* Tap Clock (?tap): its own full screen inside #app (so Night and Turn apply), calm: no red, no score */

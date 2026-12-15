@@ -493,7 +493,7 @@ go.addEventListener('click', () => toggle('button'));
 $('sheetgo').addEventListener('click', () => toggle('setup'));   // play/stop from Setup's header: the sheet stays open
 // The full-screen view: a tap stops and the picture stays (still), a tap there again starts; Setup and ✕ (or Esc) in its bar
 const still = on => { if(on) document.body.dataset.still = 'true'; else delete document.body.dataset.still; beats.setAttribute('aria-label', on ? 'Start' : 'Stop'); kick(); };
-beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick, .bstill, .bquick')) return;
+beats.addEventListener('click', e => { if(e.target.closest('.labbar, .vpick, .bstill, .bquick, .dstrip')) return;
   if(held) resumeHeld(); else if(running){ const full = !!beats.clientWidth; stop(); if(full) still(true); } else if(document.body.dataset.still) toggle('full'); });
 $('bsetup').addEventListener('click', () => openSheet());
 $('bclose').addEventListener('click', () => still(false));
