@@ -7,8 +7,8 @@
 //   x y where it went down, as fractions of the screen (0..1, physical: a turned page's corner is still the phone's)
 //   W H the screen in css px
 //   at  the control (an id, `layers.drone.Width`, `tab:synth`…), k its kind (slider dial menu chip button text check
-//       canvas, or none), set the Setup control it changes (a Layers dial and the Setup slider share it), in sheet |
-//       layers | main
+//       canvas, pad (a Desk XY pad), or none), set the Setup control it changes (a Layers dial and the Setup slider share it), in sheet |
+//       layers | desk (the Desk or a transport strip) | main
 //   ms  how long the finger stayed down, d how far it travelled (px), dir its main direction (u d l r) past 10 px
 //   v   [from, to] for a slider or dial, rev how many times it turned back (corrections), over how far it went past
 //       where it ended (a fraction of the control's range)
@@ -18,7 +18,7 @@
 // usage.js asks takeTaps() at each settings change: the touches since the last one (how many taps a change took).
 import { turned } from './ui.js';
 
-const CTL = 'button, input, select, textarea, a[href], [role="slider"], [role="button"], [data-tab], [data-opens], canvas, label';
+const CTL = 'button, input, select, textarea, a[href], [role="slider"], [role="button"], [data-tab], [data-opens], canvas, label, .dpad';
 let track = () => {}, path = [], g = null, near = null, pending = 0;
 const cur = () => g;
 
@@ -26,6 +26,7 @@ export const layoutNow = () => turned() ? 'turned' : innerWidth > innerHeight ? 
 
 function kindOf(c){
   if(c.matches('.lknob')) return 'dial';
+  if(c.matches('.dpad')) return 'pad';
   if(c.matches('input[type="range"], [role="slider"]')) return 'slider';
   if(c.tagName === 'SELECT' || (c.tagName === 'LABEL' && c.querySelector('select'))) return 'menu';
   if(c.matches('input[type="checkbox"], input[type="radio"]') || (c.tagName === 'LABEL' && c.querySelector('input[type="checkbox"]'))) return 'check';
@@ -64,7 +65,7 @@ function down(e){
   const k = c ? kindOf(c) : 'none';
   const W = innerWidth, H = innerHeight;
   const ev = { p: e.pointerType === 'mouse' ? 'm' : e.pointerType === 'pen' ? 'p' : 't', L: layoutNow(), x: r3(e.clientX / W), y: r3(e.clientY / H), W, H,
-    at: c ? idOf(c) : undefined, k, in: t && t.closest('#sheet') ? 'sheet' : t && t.closest('#layers') ? 'layers' : 'main' };
+    at: c ? idOf(c) : undefined, k, in: t && t.closest('#sheet') ? 'sheet' : t && t.closest('#layers') ? 'layers' : t && t.closest('#desk, .dstrip') ? 'desk' : 'main' };
   if(c){
     const set = c.dataset.for || (k === 'slider' && c.id) || undefined;
     if(set) ev.set = set;
