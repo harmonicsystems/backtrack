@@ -53,6 +53,8 @@ export function initControls(){
   initSynth(); initChords(); initOutEq();
   for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxt', TAPES, 'fxt']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
+  const gopts = GENRES.map(g => `<option value="${g.id}">${g.name}</option>`).join('') + '<option value="">Off</option><option value="@">Shuffle settings…</option>';
+  for(const id of ['shufsel', 'bshufsel']) $(id).innerHTML = gopts;
   $('shufg').innerHTML = '<button class="btn" data-g="">Off</button>' + GENRES.map(g => `<button class="btn" data-g="${g.id}">${g.name}</button>`).join('');
   $('bline').innerHTML = '<option value="off">Off · you play it</option><option value="beat">By beat</option>'
     + `<optgroup label="Lines">${BASSLINES.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}</optgroup>`;
@@ -83,14 +85,15 @@ function pickOption(sel, value, label){
 }
 // Setup ▸ Groove ▸ Effects: the chips, the levels, and the button that opens it (a dot when anything is on).
 // Setup ▸ Shuffle: the genre, how often a new deal comes, and what the deal on screen is (with why it's typical);
-// the Shuffle button beside Setup names the genre.
+// the genre menu beside the Shuffle button (and its twin in the full-screen bar) names the genre.
 // the chords by name with their numerals; a long one (the 12-bar blues) by its first four
 const chords = () => { const n = chordNames(), r = chordNumerals(); return n.length <= 4 ? `${n.join(' → ')}</b> (${r.join(' – ')}).<b>` : `${n.slice(0, 4).join(' → ')} …`; };
 function renderShuffle(){
   document.querySelectorAll('#shufg [data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === S.shuf));
   $('shufmin').value = S.shufmin; $('shufmin').disabled = $('shufdeal').disabled = !genreOf(S.shuf);
-  const G = genreOf(S.shuf), lab = G ? `Shuffle · ${G.short}` : 'Shuffle';
-  if($('shuflabel').textContent !== lab) $('shuflabel').textContent = lab;
+  const G = genreOf(S.shuf), lab = G ? G.short : 'Genre';
+  document.querySelectorAll('.shufshow').forEach(e => { if(e.textContent !== lab) e.textContent = lab; });
+  for(const id of ['shufsel', 'bshufsel']) if($(id).value !== (G ? S.shuf : '')) $(id).value = G ? S.shuf : '';
   const I = dealInfo(S), B = beatOf(S.beat);
   const html = !G ? '<p>Choose a genre. Each deal is a groove you didn’t pick, from what that genre usually plays; a new one comes in on a bar line every few minutes, like the next song on a playlist.</p>'
     : !I.inDeck || S.mode !== 'groove' ? `<p>${G.listen}</p><p>Tap <b>Deal now</b>, or Shuffle beside Setup, for a ${G.name.toLowerCase()} groove.</p>`
