@@ -475,6 +475,17 @@ function shuffleTap(){
 $('shufbtn').addEventListener('click', shuffleTap);
 $('shufdeal').addEventListener('click', shuffleTap);
 $('shufg').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(!b) return; S.shuf = b.dataset.g; update(); });
+// The genre menu beside Shuffle (main screen and the full-screen bar): playing, the next deal comes from it on the next
+// bar line; stopped, it only sets the genre (Shuffle deals). Its last line opens Setup ▸ Shuffle.
+function pickGenre(e){
+  const v = e.target.value;
+  if(v === '@'){ e.target.value = genreOf(S.shuf) ? S.shuf : ''; openSheet(); openSub('shuf'); return; }
+  S.shuf = v; update();
+  const G = genreOf(v);
+  if(G && running && runMode === 'groove' && !held && !endDeal){ shufAsk = true; checkEnd(); toast(`Next deal: ${G.short}, on the next bar line`); }
+  else if(G && !running) toast(`Shuffle: ${G.short} · tap Shuffle to deal`);
+}
+for(const id of ['shufsel', 'bshufsel']) $(id).addEventListener('change', pickGenre);
 $('shufmin').addEventListener('change', () => { S.shufmin = $('shufmin').value; update(); });
 go.addEventListener('click', () => toggle('button'));
 $('sheetgo').addEventListener('click', () => toggle('setup'));   // play/stop from Setup's header: the sheet stays open
