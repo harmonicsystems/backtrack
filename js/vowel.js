@@ -18,7 +18,7 @@
 // reads S or a take-shaped copy.
 
 // [id, short name, IPA, key word, F1, F2, F3] — Hillenbrand, Getty, Clark & Wheeler (1995), the averages for adult men
-// (American English). A bass voice sits lower than these, so they're a starting point: the pad moves F1 and F2 anywhere.
+// (American English). The Voice setting moves them (VOICES below); they're a starting point: the pad moves F1 and F2 anywhere.
 export const VOWELS = [
   ['ee', 'ee', 'i', 'beet', 342, 2322, 3000],
   ['ih', 'ih', 'ɪ', 'bit', 427, 2034, 2684],
@@ -33,9 +33,39 @@ export const VOWELS = [
   ['oo', 'oo', 'u', 'boot', 378, 997, 2343],
 ];
 export const vowelOf = id => VOWELS.find(v => v[0] === id) || null;
+// The same vowels for adult women and for children (10–12 years), from the same study's tables: F1 F2 F3 by vowel id.
+const WOMEN = { ee:[437, 2761, 3372], ih:[483, 2365, 3053], ay:[536, 2530, 3047], eh:[731, 2058, 2979], ae:[669, 2349, 2972], ah:[936, 1551, 2815],
+  uh:[753, 1426, 2933], aw:[781, 1136, 2824], oh:[555, 1035, 2828], uu:[519, 1225, 2827], oo:[459, 1105, 2735] };
+const CHILDREN = { ee:[452, 3081, 3702], ih:[511, 2552, 3403], ay:[564, 2656, 3323], eh:[749, 2267, 3310], ae:[717, 2501, 3289], ah:[1002, 1688, 2950],
+  uh:[749, 1546, 3145], aw:[803, 1210, 2982], oh:[597, 1137, 2987], uu:[568, 1490, 3072], oo:[494, 1345, 2988] };
+// Voices (2026-12-16, David: "Can we add options for different vocal ranges?"): [id, name, table, scale, the Root button's
+// lowest note in Hz]. The study measured men, women and children, not singers' voice types, so within each the type is a
+// scale on every formant (a longer vocal tract, lower resonances): bass ×0.94, tenor ×1.06 of the men's; alto ×0.96,
+// soprano ×1.04 of the women's. Those factors are guesses in the direction voice research reports (basses' formants sit
+// lower than tenors'), for the ear to settle. Baritone and Child are the tables as measured. The Root button plays in the
+// octave from the last number up (bass G2…F♯3, as before).
+export const VOICES = [
+  ['bass', 'Bass', 'men', .94, 97.5], ['bari', 'Baritone', 'men', 1, 110], ['tenor', 'Tenor', 'men', 1.06, 130.8],
+  ['alto', 'Alto', 'women', .96, 174.6], ['sop', 'Soprano', 'women', 1.04, 220], ['child', 'Child', 'children', 1, 261.6],
+];
+export const voiceOf = id => VOICES.find(v => v[0] === id) || VOICES[0];
+// A vowel's F1 F2 F3 in a voice.
+export function formants(v, voice){
+  const [, , t, k] = voiceOf(voice), f = t === 'women' ? WOMEN[v[0]] : t === 'children' ? CHILDREN[v[0]] : v.slice(4, 7);
+  return f.map(x => Math.round(x * k));
+}
 // The pad's space, as a vowel chart: front vowels (a high F2) on the left, back on the right; close (a low F1) at the top,
-// open at the bottom. Both axes are logarithmic.
-export const F1R = [270, 940], F2R = [790, 2700];
+// open at the bottom. Both axes are logarithmic, and span the chosen voice's vowels with the same margins whatever the
+// voice, so the chart keeps its shape and the numbers move (useVoice(), from state.js conform()). F1W/F2W hold every voice.
+export let F1R = [270, 940], F2R = [790, 2700], VOICE = 'bass';
+export const F1W = [200, 1300], F2W = [700, 3700];
+const r5 = x => Math.round(x / 5) * 5;
+export function useVoice(id){
+  VOICE = voiceOf(id)[0];
+  const f = VOWELS.map(v => formants(v, VOICE)), a = f.map(x => x[0]), b = f.map(x => x[1]);
+  F1R = [r5(Math.min(...a) * .79), r5(Math.max(...a) * 1.224)]; F2R = [r5(Math.min(...b) * .868), r5(Math.max(...b) * 1.163)];
+}
+useVoice('bass');
 const lg = Math.log;
 export const padOf = (f1, f2) => [lg(F2R[1] / f2) / lg(F2R[1] / F2R[0]), lg(F1R[1] / f1) / lg(F1R[1] / F1R[0])];   // → [x from left, y from bottom], 0…1
 export const fromPad = (x, y) => [F1R[1] * Math.pow(F1R[0] / F1R[1], y), F2R[1] * Math.pow(F2R[0] / F2R[1], x)];  // → [F1, F2]
@@ -47,21 +77,21 @@ export function vowelSpec(g){
   if(!g || g.mode !== 'groove' || !g.vowel || g.vowel === '0') return null;
   let f1, f2, f3;
   const v = vowelOf(g.vowel);
-  if(v) [f1, f2, f3] = v.slice(4);
-  else { const m = /^(\d{3,4})\.(\d{3,4})$/.exec(g.vf || ''); if(!m) return null; [f1, f2] = [+m[1], +m[2]]; f3 = f3Of(f1, f2); }
+  if(v) [f1, f2, f3] = formants(v, g.voice);
+  else { const m = /^(\d{3,4})\.(\d{3,4})$/.exec(g.vf || ''); if(!m) return null; [f1, f2] = [+m[1], +m[2]]; f3 = f3Of(f1, f2, g.voice); }
   return { f: [f1, f2, f3], name: v ? v[0] : '' };
 }
-// F3 for a place between the vowels: the vowels' own, weighted by closeness on the chart.
-export function f3Of(f1, f2){
+// F3 for a place between the vowels: the voice's own, weighted by closeness on the chart.
+export function f3Of(f1, f2, voice = VOICE){
   const [x, y] = padOf(f1, f2); let s = 0, w = 0;
-  for(const v of VOWELS){ const [vx, vy] = padOf(v[4], v[5]), d = (vx - x) ** 2 + (vy - y) ** 2;
-    if(d < 1e-6) return v[6]; s += v[6] / d; w += 1 / d; }
+  for(const v of VOWELS){ const F = formants(v, voice), [vx, vy] = padOf(F[0], F[1]), d = (vx - x) ** 2 + (vy - y) ** 2;
+    if(d < 1e-6) return F[2]; s += F[2] / d; w += 1 / d; }
   return Math.round(s / w);
 }
 // The nearest named vowel to a place on the pad, and how far (in the pad's units).
 export function nearest(x, y){
   let best = null, bd = 9;
-  for(const v of VOWELS){ const [vx, vy] = padOf(v[4], v[5]), d = Math.hypot(vx - x, vy - y); if(d < bd){ bd = d; best = v; } }
+  for(const v of VOWELS){ const F = formants(v, VOICE), [vx, vy] = padOf(F[0], F[1]), d = Math.hypot(vx - x, vy - y); if(d < bd){ bd = d; best = v; } }
   return { v: best, d: bd };
 }
 

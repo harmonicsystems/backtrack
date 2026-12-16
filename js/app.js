@@ -21,6 +21,7 @@ import { LOOPS } from './timeline.js';
 import { initSing } from './sing.js';
 import { initUsage, track, noteChange } from './usage.js';
 import { NUDGES } from './sync.js';
+import { voiceOf } from './vowel.js';
 
 // The beat-view lab loads only with ?lab; until it arrives (or without ?lab) these hooks do nothing.
 let lab = null;
@@ -677,6 +678,8 @@ bind('bvol', 'input', () => { if(ctx) fadeTo(bus.bass.gain, +S.bvol, .05); });
 // Setup ▸ Drone ▸ Motion ▸ Arpeggio: a new pattern, rate or range plays from the next bar line; the level glides.
 // the vowel on the drone: the menu, or a place on the Desk's pad (F1.F2 in Hz, through the hidden #vxy)
 $('gvowel').addEventListener('change', () => { S.vowel = $('gvowel').value; conform(); update(); });
+// the voice (the phone's own): which voice's vowels, and the octave the Root button plays in
+$('gvoice').addEventListener('change', () => { S.voice = $('gvoice').value; conform(); update(); });
 $('vxy').addEventListener('change', () => { const v = $('vxy').value; if(/^\d{3,4}\.\d{3,4}$/.test(v)){ S.vowel = 'x'; S.vf = v; } else S.vowel = v || '0'; conform(); update(); });
 for(const id of ['apat', 'arate', 'aoct']) $(id).addEventListener('change', () => { S[id === 'apat' ? 'arp' : id] = $(id).value; conform(); update(); if(running && runMode === 'groove') arpRefresh(); });
 bind('avol', 'input', () => { if(ctx) fadeTo(bus.arp.gain, +S.avol, .05); });
@@ -862,15 +865,15 @@ bind('count', 'change');
 document.querySelectorAll('[data-tone]').forEach(b => b.addEventListener('click', () => { if(!held) tone(rootFreq() * +b.dataset.tone, .12, 2.2); }));
 // The quick row's Root (also the full-screen bar's and the Desk's): the root of the chord sounding now, a reference to
 // find it by voice or instrument. Playing, it's the drone's own root this bar (a progression's chord, a ladder's step, a
-// walk's key: exactly the drone's pitch, octave aside); stopped, the key's home note. Folded into G2…F♯3, a bass voice's
-// middle, with the tones' own 2nd and 3rd harmonics so a phone's speaker carries it.
+// walk's key: exactly the drone's pitch, octave aside); stopped, the key's home note. Folded into the octave of the Voice
+// (Setup ▸ Drone, by Vowel; vowel.js VOICES): G2…F♯3 for a bass, up to C4…B4 for a child, with the tones' own 2nd and 3rd harmonics so a phone's speaker carries it.
 let refShow = 0;
 function refNow(){
   const live = running && runMode === 'groove' && clock.live && clock.tl && ctx;
   const b = live ? Math.max(-1, clock.tl.at(ctx.currentTime - clock.t0).bar) : -1;
   const d = live ? droneAt(b, S, walk()) : null;
   let f = d ? FREQ[d.key] * d.rate * tuning() : FREQ[S.key] * tuning();
-  while(f < 97.5) f *= 2; while(f >= 195) f /= 2;
+  const lo = voiceOf(S.voice)[4]; while(f < lo) f *= 2; while(f >= lo * 2) f /= 2;
   const note = d ? d.note : S.key;
   const name = !d ? keyLabel(S.key) : walk() ? keyLabel(note) : progCode() === 'ld' ? ladNote(S, ladderOff(b), ladderDown(b)) : chordLabel(note, S, '');
   const chord = d && progCode() !== 'off' && progCode() !== 'ld' ? (walk() ? keyLabel(note) + chordSuffix(progChord(b)) : chordLabel(note, S, progChord(b))) : '';

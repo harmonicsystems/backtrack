@@ -16,7 +16,7 @@ import { renderRate, outEqApply, outAnalyser } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
 import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
 import { tapeGrain } from './tapegrain.js';
-import { VOWELS, vowelOf, vowelSpec, nearest, padOf } from './vowel.js';
+import { VOWELS, VOICES, voiceOf, vowelOf, vowelSpec, nearest, padOf } from './vowel.js';
 import { grid, place } from './grid.js';
 
 export const $ = id => document.getElementById(id);
@@ -62,6 +62,7 @@ export function initControls(){
   $('bline').innerHTML = '<option value="off">Off · you play it</option><option value="beat">By beat</option>'
     + `<optgroup label="Lines">${BASSLINES.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}</optgroup>`;
   const vgroup = (name, ids) => `<optgroup label="${name}">${ids.map(id => { const v = vowelOf(id); return `<option value="${id}">${v[1]} · ${v[3]}</option>`; }).join('')}</optgroup>`;
+  $('gvoice').innerHTML = VOICES.map(v => `<option value="${v[0]}">${v[1]}${v[2] === 'men' && v[3] === 1 ? ' (men’s averages)' : v[2] === 'children' ? ' (children’s averages)' : ''}</option>`).join('');
   $('gvowel').innerHTML = '<option value="0">Off</option>' + vgroup('Front', ['ee', 'ih', 'ay', 'eh', 'ae']) + vgroup('Central', ['uh']) + vgroup('Back', ['ah', 'aw', 'oh', 'uu', 'oo']);
   $('apat').innerHTML = '<option value="off">Off</option>' + ARPS.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
   $('arate').innerHTML = ARATES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -192,7 +193,8 @@ export const vowelWords = () => {
   const sp = vowelSpec({ ...S, mode:'groove' });
   if(!sp) return { line:'Off: the drone as it is. A vowel puts a mouth around it: formants that pick out its harmonics.', tag:'' };
   const [f1, f2, f3] = sp.f, v = vowelOf(S.vowel), near = v ? null : nearest(...padOf(f1, f2)).v;
-  return { line: (v ? `/${v[2]}/ as in ${v[3]}: ` : `Between vowels, nearest /${near[2]}/ (${near[3]}): `) + `F1 ${f1} · F2 ${f2} · F3 ${f3} Hz`,
+  const who = voiceOf(S.voice)[1].toLowerCase();
+  return { line: (v ? `/${v[2]}/ as in ${v[3]}, ${who}: ` : `Between vowels, nearest /${near[2]}/ (${near[3]}): `) + `F1 ${f1} · F2 ${f2} · F3 ${f3} Hz`,
            tag: 'vowel ' + (v ? v[1] : 'near ' + near[1]) };
 };
 function renderVowel(){
@@ -201,6 +203,8 @@ function renderVowel(){
   if(S.vowel !== 'x' && x){ x.remove(); x = null; }
   if(x){ const [f1, f2] = S.vf.split('.'); x.textContent = `From the pad: ${f1} · ${f2} Hz`; }
   if(sel.value !== S.vowel) sel.value = S.vowel;
+  const vs = $('gvoice'), vo = voiceOf(S.voice); if(vs.value !== vo[0]) vs.value = vo[0];
+  if(vs.previousElementSibling.textContent !== vo[1].toLowerCase()){ vs.previousElementSibling.textContent = vo[1].toLowerCase(); vs.setAttribute('aria-label', `Voice: ${vo[1]}`); }
   const t = vowelWords().line; if($('gvnote').textContent !== t) $('gvnote').textContent = t;
 }
 export function render(){
