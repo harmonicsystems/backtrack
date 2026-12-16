@@ -65,7 +65,7 @@ function down(e){
   const k = c ? kindOf(c) : 'none';
   const W = innerWidth, H = innerHeight;
   const ev = { p: e.pointerType === 'mouse' ? 'm' : e.pointerType === 'pen' ? 'p' : 't', L: layoutNow(), x: r3(e.clientX / W), y: r3(e.clientY / H), W, H,
-    at: c ? idOf(c) : undefined, k, in: t && t.closest('#sheet') ? 'sheet' : t && t.closest('#layers') ? 'layers' : t && t.closest('#desk, .dstrip') ? 'desk' : 'main' };
+    at: c ? idOf(c) : undefined, k, in: t && t.closest('#sheet') ? 'sheet' : t && t.closest('#layers') ? 'layers' : t && t.closest('#desk, .dstrip, #focus, #dws') ? 'desk' : 'main' };
   if(c){
     const set = c.dataset.for || (k === 'slider' && c.id) || undefined;
     if(set) ev.set = set;

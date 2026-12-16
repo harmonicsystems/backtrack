@@ -15,7 +15,11 @@ import { $, openSheet, openSub } from './ui.js';
 import { NOTES, TONES } from './synth.js';
 
 import { track } from './usage.js';
-import { LINK_MIX } from './state.js';
+import { LINK_MIX, S, describe, progOffs, progEvery, progCode } from './state.js';
+import { chordNow } from './staff.js';
+import { clock } from './groove.js';
+import { heardPos } from './clock.js';
+import { meterOf } from './timeline.js';
 
 const KEY = 'backtrack-desk';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
@@ -25,7 +29,7 @@ const machine = () => !!document.querySelector('#soundsw [data-sound="machine"][
 const clickMode = () => !!document.querySelector('#soundsw [data-sound="click"][aria-pressed="true"]');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-let store = { tab:'mix', muted:[], solo:null, keep:{} };
+let store = { tab:'mix', space:'desk', muted:[], solo:null, keep:{} };
 try{ Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(e){}
 const keepStore = () => { try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){} };
 
@@ -77,10 +81,18 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
   const s = el('section', 'dstrip'); s.id = id; s.setAttribute('aria-label', 'Transport');
   const r1 = el('div', 'drow'), r2 = el('div', 'drow');
   const kv = el('span', 'dval'), bv = el('span', 'dval');
+  // the key itself is a menu of all twelve (David's runs of up to 12 taps on ‹ › for one key change): one tap, one pick
+  const kpick = el('label', 'dkey'), ksel = el('select'); ksel.id = id + '-key'; ksel.setAttribute('aria-label', 'Key');
+  kpick.append(kv, ksel);
+  let ksig = '';
+  const ksync = () => { const src = $('key'); const now = [...src.options].map(o => o.value + o.textContent).join();
+    if(now !== ksig){ ksig = now; ksel.replaceChildren(...[...src.options].map(o => o.cloneNode(true))); }
+    if(ksel.value !== src.value) ksel.value = src.value; };
+  ksel.addEventListener('change', () => { const src = $('key'); if(src.value === ksel.value) return; src.value = ksel.value; fire(src, 'change'); });
   const kdn = proxy('qkeydn', 'dbtn', '‹', 'Key down'), kup = proxy('qkeyup', 'dbtn', '›', 'Key up');
   const tdn = proxy('qbpmdn', 'dbtn', '−', 'Slower'), tup = proxy('qbpmup', 'dbtn', '+', 'Faster');
   const g1 = el('span', 'dgrp'), g2 = el('span', 'dgrp');
-  g1.append(kdn, kv, kup); g2.append(tdn, bv, tup);
+  g1.append(kdn, kpick, kup); g2.append(tdn, bv, tup);
   const setup = proxy(setupId, 'dbtn dsetup', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>Setup', 'Open Setup');
   r1.append(g1, setup, g2);
   const a4 = mirrorSel('ga4', '', 'dsel dtune');
@@ -91,7 +103,7 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
   r2.append(a4.node, ref, shuf, genre.node, go);
   s.append(r1, r2);
   const sync = () => {
-    kv.textContent = $('qkey').textContent;
+    kv.textContent = $('qkey').textContent; ksync();
     bv.innerHTML = ''; bv.append($('qbpm').firstChild ? $('qbpm').firstChild.textContent : '', el('small', null, 'bpm'));
     kdn.setAttribute('aria-label', $('qkeydn').getAttribute('aria-label')); kup.setAttribute('aria-label', $('qkeyup').getAttribute('aria-label'));
     tdn.disabled = $('qbpmdn').disabled; tup.disabled = $('qbpmup').disabled;
@@ -105,11 +117,11 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
 
 // ---- Mixer: a channel strip per layer ----
 const CHANNELS = [
-  { id:'click', name:'Click', level:'cvol', sel:'cpat', color:'var(--text-muted)' },
-  { id:'beat', name:'Beat', level:'dvol', sel:'mbeat', when: machine, color:'var(--rec)', note: () => clickMode() ? 'Click only' : 'Drum loop' },
-  { id:'bass', name:'Bass', level:'bvol', sel:'bline', color:'#9A6B2E' },
-  { id:'drone', name:'Drone', level:'wvol', sel:'wash', color:'var(--primary)' },
-  { id:'arp', name:'Arp', level:'avol', sel:'apat', color:'#5B7FA6' },
+  { id:'click', name:'Click', level:'cvol', sel:'cpat', color:'var(--ch-click)' },
+  { id:'beat', name:'Beat', level:'dvol', sel:'mbeat', when: machine, color:'var(--ch-beat)', note: () => clickMode() ? 'Click only' : 'Drum loop' },
+  { id:'bass', name:'Bass', level:'bvol', sel:'bline', color:'var(--ch-bass)' },
+  { id:'drone', name:'Drone', level:'wvol', sel:'wash', color:'var(--ch-drone)' },
+  { id:'arp', name:'Arp', level:'avol', sel:'apat', color:'var(--ch-arp)' },
 ];
 const silenced = id => store.solo ? store.solo !== id : store.muted.includes(id);
 
@@ -126,17 +138,19 @@ function applyMutes(){
 function channel(c){
   const src = $(c.level), min = +src.min, max = +src.max, step = +src.step || .05;
   const box = el('div', 'dch'); box.style.setProperty('--lc', c.color); box.dataset.ch = c.id;
-  const name = el('b', 'dchn', c.name), val = el('span', 'dchv');
+  // the header is the layer's menu (its name with ▾, an invisible select over it) and what it plays, small, under it
+  const sel = mirrorSel(c.sel, '', 'dchhead'), name = el('b', 'dchn', c.name), sub = el('span', 'dchsub'), val = el('span', 'dchv');
+  sel.node.querySelector('select').id = 'dch-' + c.id; sel.node.querySelector('select').setAttribute('aria-label', c.name + ': what it plays');
+  sel.node.prepend(name);
   const fader = el('div', 'dfader'); fader.tabIndex = 0; fader.dataset.for = c.level;
   fader.setAttribute('role', 'slider'); fader.setAttribute('aria-label', c.name + ' level'); fader.setAttribute('aria-orientation', 'vertical');
   fader.setAttribute('aria-valuemin', min); fader.setAttribute('aria-valuemax', max);
-  const fill = el('span', 'dfill'), cap = el('span', 'dcap'); fader.append(fill, cap);
+  const fill = el('span', 'dfill'), cap = el('span', 'dcap'); fader.append(el('span', 'dticks'), fill, cap);
   const ms = el('div', 'dms');
   const m = el('button', 'dm', 'M'), so = el('button', 'ds', 'S'); m.type = so.type = 'button';
   m.setAttribute('aria-label', 'Mute ' + c.name); so.setAttribute('aria-label', 'Solo ' + c.name);
   ms.append(m, so);
-  const sel = mirrorSel(c.sel, '', 'dsel dchsel'), note = el('span', 'dchnote');
-  box.append(name, val, fader, ms, sel.node, note);
+  box.append(sel.node, sub, val, fader, ms);
   // shown level: a silenced channel shows what it will come back to
   const level = () => silenced(c.id) && store.keep[c.id] != null ? +store.keep[c.id] : +src.value;
   const show = () => {
@@ -172,7 +186,9 @@ function channel(c){
     applyMutes(); show(); track('desk', { what:'mute', ch:c.id, on:store.muted.includes(c.id) });
   });
   so.addEventListener('click', () => { store.solo = store.solo === c.id ? null : c.id; applyMutes(); track('desk', { what:'solo', ch:c.id, on:store.solo === c.id }); });
-  const sync = () => { show(); sel.sync(); sel.node.hidden = !!c.when && !c.when(); note.textContent = sel.node.hidden && c.note ? c.note() : ''; };
+  const sync = () => { show(); sel.sync();
+    const menu = !c.when || c.when(); sel.node.classList.toggle('nomenu', !menu); sel.node.querySelector('select').disabled = !menu;
+    sub.textContent = menu ? opt(c.sel).split(' · ')[0] : c.note ? c.note() : ''; };
   return { node:box, sync };
 }
 
@@ -257,6 +273,108 @@ function dronePanel(){
   return { node:box, sync };
 }
 
+// ---- the chords: one round of the progression, worked out from the same functions the drone, the Staff and the bass use ----
+// A round is every step of the progression once (a held chord is one chip, as long as its bars). R: a routine's walk, so a
+// walking key shows the round it's in. Cached by the settings and the round.
+let round = null;
+function roundAt(bar, R){
+  const every = progEvery(S), n = progOffs(S).length, len = every * n;
+  const start = bar < 0 ? 0 : Math.floor(bar / len) * len;
+  const sig = [presetKey(), start, R ? R.from + '/' + R.to + '/' + R.every : ''].join('|');
+  if(round && round.sig === sig) return round;
+  const chips = [];
+  for(let k = 0; k < n; k++){
+    const b = start + k * every, c = chordNow(b, R), last = chips[chips.length - 1];
+    if(last && last.key === c.key) last.bars += every;
+    else chips.push({ key:c.key, name:c.name, num: progCode(S) === 'ld' ? c.num : c.num.split(' · ')[0], from:b - start, bars:every });
+  }
+  return round = { sig, start, len, every, chips };
+}
+const presetKey = () => [S.key, S.prog, S.pbars, S.pcust, S.lscale, S.lspan, S.acc, S.dsrc, S.snotes, S.soct, S.stemp, S.wash].join('/');
+const chipAt = (r, inRound) => { let i = r.chips.findIndex(c => inRound >= c.from && inRound < c.from + c.bars); return i < 0 ? 0 : i; };
+
+// The chord line: the round's chords, the one sounding filled. A tap opens Setup ▸ Chords (one target; it's for reading).
+function chordLine(id){
+  const b = el('button', 'dprog'); b.type = 'button'; b.id = id; b.setAttribute('aria-label', 'Chords: open the chord editor');
+  b.addEventListener('click', () => { track('desk', { what:'chords', tab:store.space }); openSheet('setup'); openSub('chords'); });
+  let shown = '';
+  const draw = (r, cur) => {
+    const k = r.sig + '#' + cur;
+    if(k === shown) return; shown = k;
+    b.replaceChildren(...r.chips.map((c, i) => { const ch = el('span', 'dpc' + (i === cur ? ' on' : ''));
+      ch.style.flexGrow = Math.min(c.bars, 4); ch.append(el('b', null, c.name), el('small', null, c.num)); return ch; }));
+    const on = b.children[cur]; if(on && b.scrollWidth > b.clientWidth) b.scrollLeft = on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2;
+  };
+  return { node:b, draw };
+}
+
+// The line over the Desk and Focus: what plays (the beat, its machine) and the drone, without the tempo (the strip has it).
+function headLine(){
+  const h = el('p', 'dhead');
+  const sync = () => { const d = describe(S); const t = d.long + (d.kit ? ' · ' + d.kit : '');
+    const a = $('partist').textContent; if(h.dataset.t !== t + a){ h.dataset.t = t + a; h.replaceChildren(el('b', null, t), document.createTextNode(' · ' + a)); } };
+  return { node:h, sync };
+}
+
+// ---- Focus: playing along. The circle carries the chord sounding, its numeral, the felt beats and how far through the
+//      round you are; under it the chord coming and the round's chords. A tap on the circle starts and stops, as the
+//      main screen's circle does. ----
+const SV = 'http://www.w3.org/2000/svg';
+const svg = (tag, a) => { const e = document.createElementNS(SV, tag); for(const k in a) e.setAttribute(k, a[k]); return e; };
+function focusView(){
+  const box = el('section', 'focus'); box.id = 'focus'; box.setAttribute('aria-label', 'Focus');
+  const dial = el('button', 'fdial'); dial.type = 'button'; dial.id = 'focus-dial';
+  const g = svg('svg', { viewBox:'0 0 200 200', 'aria-hidden':'true' });
+  const ticks = svg('g', { class:'fticks' }), track_ = svg('circle', { class:'ftrack', cx:100, cy:100, r:92 }),
+        arc = svg('circle', { class:'farc', cx:100, cy:100, r:92, pathLength:1000, transform:'rotate(-90 100 100)' });
+  g.append(track_, ticks, arc);
+  const mid = el('span', 'fmid'), name = el('b', 'fname'), num = el('span', 'fnum'), dots = el('span', 'fdots'), hint = el('span', 'fhint');
+  mid.append(name, num, dots, hint);
+  dial.append(g, mid);
+  dial.addEventListener('click', () => { const go = $('go'); if(go && !go.disabled) go.click(); });
+  const next = el('p', 'fnext'), line = chordLine('focus-chords');
+  box.append(dial, next, line.node);
+  let tsig = '', dn = -1;
+  const drawTicks = r => {
+    const k = r.sig; if(k === tsig) return; tsig = k;
+    const starts = new Set(r.chips.map(c => c.from)), many = r.len > 48;
+    ticks.replaceChildren(...Array.from({ length:r.len }, (_, b) => { const a = b / r.len * Math.PI * 2, big = starts.has(b), r1 = big ? 78 : many ? 86 : 83;
+      return svg('line', { x1:100 + Math.sin(a) * r1, y1:100 - Math.cos(a) * r1, x2:100 + Math.sin(a) * 88, y2:100 - Math.cos(a) * 88, class: big ? 'big' : '' }); }));
+  };
+  const setDots = (n, on) => {
+    if(dots.children.length !== n){ dots.replaceChildren(...Array.from({ length:n }, () => el('i'))); dn = -1; }
+    if(on !== dn){ dn = on; [...dots.children].forEach((d, i) => d.classList.toggle('on', i === on)); }
+  };
+  const put = (e, t) => { if(e.textContent !== t) e.textContent = t; };
+  // one frame: bar and beat from the timeline (playing) or the first downbeat (stopped)
+  const frame = (w, R) => {
+    const bar = w ? w.bar : 0, r = roundAt(bar, R), inRound = bar < 0 ? 0 : bar - r.start, cur = chipAt(r, inRound), c = r.chips[cur];
+    drawTicks(r); line.draw(r, cur);
+    put(name, c ? c.name : ''); put(num, c ? c.num : '');
+    const p = !w || bar < 0 ? 0 : (inRound + w.frac) / r.len;
+    arc.style.strokeDasharray = `${(p * 1000).toFixed(1)} 1000`;
+    setDots(w ? w.beats : beatsStopped(), w && bar >= 0 ? w.beat : w ? -1 : 0);
+    const nx = r.chips[(cur + 1) % r.chips.length], left = c ? c.from + c.bars - inRound : 0;
+    put(next, r.chips.length < 2 ? (S.wash === 'on' || S.bass !== 'off' || S.arp !== 'off' ? 'One chord: no moves' : '') :
+      `Next ${nx.name}` + (!w ? '' : bar < 0 ? '' : left <= 1 ? '' : ` · in ${left} bars`));
+    next.classList.toggle('soon', !!w && bar >= 0 && left <= 1 && r.chips.length > 1);
+    put(hint, w ? (bar < 0 ? 'Count in' : '') : 'Tap to start');
+    dial.setAttribute('aria-label', (w ? 'Stop' : 'Start') + (c ? ` · ${c.name}, ${c.num}` : ''));
+  };
+  return { node:box, frame };
+}
+const beatsStopped = () => S.sound === 'click' ? meterOf(S.meter, S.group).beats.length : 4;
+
+// ---- the workspace: Desk (building the accompaniment) or Focus (playing along). The same app underneath: switching
+//      keeps playback, the bar you're in and every setting. ----
+function spaceSwitch(set){
+  const w = el('div', 'seg dws'); w.id = 'dws'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Workspace');
+  for(const [k, n] of [['desk', 'Desk'], ['focus', 'Focus']]){ const b = el('button', null, n); b.type = 'button'; b.dataset.space = k;
+    b.addEventListener('click', () => { if(store.space !== k){ track('desk', { what:'space', tab:k }); set(k); } }); w.append(b); }
+  const sync = () => { for(const b of w.children) b.setAttribute('aria-pressed', b.dataset.space === store.space); };
+  return { node:w, sync };
+}
+
 export function initDesk(){
   document.body.classList.add('desk');
   const root = el('section', 'desk'); root.id = 'desk'; root.setAttribute('aria-label', 'Desk');
@@ -272,19 +390,31 @@ export function initDesk(){
     for(const p of panels.children) p.hidden = p.dataset.pane !== t; };
   for(const [t, n] of TABS){ const b = el('button', null, n); b.type = 'button'; b.dataset.t = t;
     b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); }); tabs.append(b); }
-  root.append(tabs, panels);
+  const head = headLine(), dline = chordLine('desk-chords'), focus = focusView(), fhead = headLine();
+  focus.node.prepend(fhead.node);
+  root.append(head.node, dline.node, tabs, panels);
+  const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; ws.sync(); root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; refresh(); loop(); };
+  const ws = spaceSwitch(setSpace);
+  $('code').before(ws.node);
   const st = strip(), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
-  $('thumbs').before(root);
+  $('thumbs').before(root, focus.node);
   $('thumbs').after(st.node);
   $('bquick').after(full.node);
   showTab(TABS.some(t => t[0] === store.tab) ? store.tab : 'mix');
   if(LINK_MIX) Object.assign(store, { muted:[], solo:null, keep:{} });   // a link set the levels: it is the mix, so no mute of ours stays on it
   applyMutes();
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync];
+  // the chords and the dial: per frame while playing (Focus, or the Desk's chord line), else once per change
+  const running = () => document.body.dataset.running === 'true' && S.mode === 'groove' && clock.tl;
+  const now = () => { if(!running()) return { w:null, R:null }; const w = clock.tl.at(heardPos(performance.now())); return { w, R:clock.tl.routine || null }; };
+  const chords = () => { const { w, R } = now(); if(store.space === 'focus') focus.frame(w, R);
+    else { const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); } };
+  let fr = 0;
+  const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, head.sync, fhead.sync, ws.sync, chords, loop];
   let raf = 0;
-  const refresh = () => { raf = 0; for(const f of syncs) f(); };
+  function refresh(){ raf = 0; for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };
   for(const ev of ['input', 'change', 'click']) document.addEventListener(ev, soon, true);
   setInterval(() => { if(!document.hidden) soon(); }, 1000);
-  refresh();
+  setSpace(store.space === 'focus' ? 'focus' : 'desk');   // (draws everything)
 }
