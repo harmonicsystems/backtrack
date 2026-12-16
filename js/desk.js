@@ -87,7 +87,8 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
   const shuf = proxy('shufbtn', 'dbtn dshuf', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg>', 'Shuffle: deal');
   const genre = mirrorSel('shufsel', '', 'dsel dgenre');
   const go = proxy(goId, 'dgo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l11-6.5z"/><rect class="st" x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>', 'Start');
-  r2.append(a4.node, shuf, genre.node, go);
+  const ref = proxy('qref', 'dbtn dref', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span></span>', 'Play the root of the chord sounding');
+  r2.append(a4.node, ref, shuf, genre.node, go);
   s.append(r1, r2);
   const sync = () => {
     kv.textContent = $('qkey').textContent;
@@ -95,6 +96,7 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
     kdn.setAttribute('aria-label', $('qkeydn').getAttribute('aria-label')); kup.setAttribute('aria-label', $('qkeyup').getAttribute('aria-label'));
     tdn.disabled = $('qbpmdn').disabled; tup.disabled = $('qbpmup').disabled;
     a4.sync(); genre.sync();
+    ref.lastChild.textContent = $('qrefv').textContent; ref.classList.toggle('on', $('qref').classList.contains('on')); ref.disabled = $('qref').disabled;
     const run = document.body.dataset.running === 'true';
     go.setAttribute('aria-label', run ? 'Stop' : 'Start'); go.dataset.run = run;
   };
