@@ -11,6 +11,7 @@ import { firstHit } from './groove.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn } from './timeline.js';
 import { loadKit, scheduleBeat, beatOf } from './machine.js';
 import { lineFor, scheduleBass, PC } from './bass.js';
+import { arpFor, scheduleArp } from './arp.js';
 import { makeFx, fxSpec, fxOn } from './fx.js';
 
 const isIOS = 'standalone' in navigator;
@@ -149,6 +150,15 @@ export async function backing(oc, take, total){
   if(L && take.bvol > 0){
     const bg = oc.createGain(); bg.gain.value = take.bvol; bg.connect(oc.destination);
     scheduleBass({ c:oc, dest:bg, t0:T0, line:L, swing: s.beat ? beatOf(s.beat).swing : 50, rest: b => restIn(s.drop, b), min:0, max:total,
+      chordAt: b => ({ pc: PC[droneAt(b, take, tl.routine).note], iv: chordOf(progChord(b, take))[2] }),
+      hz: m => 440 * Math.pow(2, (m - 69) / 12) * (take.washRate || 1) }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
+  }
+  // the arpeggio (arp.js), on the same chords, through the drone's effects as live, at its level of the day
+  const AR = arpFor(take, tl.meter);
+  if(AR && take.avol > 0){
+    const ag = oc.createGain(); ag.gain.value = take.avol; ag.connect(droneTo);
+    scheduleArp({ c:oc, dest:ag, t0:T0, arp:AR, swing: s.beat ? beatOf(s.beat).swing : 50, rest: b => restIn(s.drop, b), min:0, max:total,
+      pure: take.wash === 'on' && take.dsrc === 'synth' && take.stemp !== 'even',
       chordAt: b => ({ pc: PC[droneAt(b, take, tl.routine).note], iv: chordOf(progChord(b, take))[2] }),
       hz: m => 440 * Math.pow(2, (m - 69) / 12) * (take.washRate || 1) }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
   }

@@ -9,7 +9,7 @@ let fx = null;   // the backing's effects (fx.js), built with each context
 // wash → swellLP (brightness) → swellAmp (level) → master: flat in Groove, the breath's swell in Breathe.
 // Everything a session plays (drums, click, the drone's swell chain, the breath cues) runs through bus.session, so a
 // session length can fade the whole thing out on the audio clock; reference tones go straight to master.
-export const bus = { master:null, session:null, drums:null, wash:null, click:null, swellLP:null, swellAmp:null, noise:null, bass:null };   // noise: Noise mode (noise.js); bass: bass.js's line (dry, into the session's fade)
+export const bus = { master:null, session:null, drums:null, wash:null, click:null, swellLP:null, swellAmp:null, noise:null, bass:null, arp:null };   // noise: Noise mode (noise.js); bass: bass.js's line (dry, into the session's fade)
 
 // The transport (app.js) tells the engine what "playing" means (and what else keeps it busy while stopped: Tune's
 // mic); the engine reports outside pauses back.
@@ -56,8 +56,9 @@ export function ensureCtx(){
     // the backing's effects (fx.js): the drums and the drone pass through them on the way to the session's fade
     fx = makeFx(ctx, bus.session); bus.drums.disconnect(); bus.drums.connect(fx.drums);
     bus.wash.connect(bus.swellLP).connect(bus.swellAmp).connect(fx.drone);
+    bus.arp = ctx.createGain(); bus.arp.connect(fx.drone);          // the arpeggio (arp.js) shares the drone's space: its reverb, pan and tape
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
-    bus.drums.gain.value = +S.dvol; bus.wash.gain.value = droneVol(); bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol; bus.bass.gain.value = +S.bvol;
+    bus.drums.gain.value = +S.dvol; bus.wash.gain.value = droneVol(); bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol; bus.bass.gain.value = +S.bvol; bus.arp.gain.value = +S.avol;
     // Lock screen / media widget / CarPlay Pause and Play go straight to the AudioContext in WebKit
     // (AudioContext::didReceiveRemoteControlCommand: Pause → suspendPlayback, Play → mayResumePlayback),
     // not to navigator.mediaSession handlers; calls and Siri interrupt it the same way. So the context's own
@@ -323,17 +324,20 @@ export function washStop(fade){
 //      A pattern change mid-session drops it at the next bar line instead, so the current bar keeps its clicks. ----
 // A drum machine's hits (machine.js) ride a bus of their own with the same life, into the drums' level (bus.drums).
 // The bass (bass.js) likewise, into its own level (bus.bass); bassRefresh (groove.js) swaps it alone on a bar line.
-let clickBus = null, machBus = null, bassBus = null; const dying = new Set();   // buses fading at a coming bar line: a stop or a new session silences them too
+let clickBus = null, machBus = null, bassBus = null, arpBus = null; const dying = new Set();   // buses fading at a coming bar line: a stop or a new session silences them too
 export const clickDest = () => clickBus || bus.click;
 export const machDest = () => machBus || bus.drums;
 export const bassDest = () => bassBus || bus.bass;
-export function newClickBus(at){ dropClickBus(at); clickBus = ctx.createGain(); clickBus.connect(bus.click); machBus = ctx.createGain(); machBus.connect(bus.drums); bassBus = ctx.createGain(); bassBus.connect(bus.bass); }
+export const arpDest = () => arpBus || bus.arp;
+export function newClickBus(at){ dropClickBus(at); clickBus = ctx.createGain(); clickBus.connect(bus.click); machBus = ctx.createGain(); machBus.connect(bus.drums); bassBus = ctx.createGain(); bassBus.connect(bus.bass); arpBus = ctx.createGain(); arpBus.connect(bus.arp); }
 export function newBassBus(at){ if(bassBus) fade(bassBus, Math.max(ctx.currentTime, at || 0)); bassBus = ctx.createGain(); bassBus.connect(bus.bass); }
+export function newArpBus(at){ if(arpBus) fade(arpBus, Math.max(ctx.currentTime, at || 0)); arpBus = ctx.createGain(); arpBus.connect(bus.arp); }
 export function dropClickBus(at){
   const now = ctx.currentTime;
   if(!at) for(const cb of dying) fade(cb, now);      // now: whatever was still waiting for its bar line goes too
   if(machBus){ const mb = machBus; machBus = null; fade(mb, Math.max(now, at || 0)); }
   if(bassBus){ const bb = bassBus; bassBus = null; fade(bb, Math.max(now, at || 0)); }
+  if(arpBus){ const ab = arpBus; arpBus = null; fade(ab, Math.max(now, at || 0)); }
   if(!clickBus) return;
   const cb = clickBus; clickBus = null; fade(cb, Math.max(now, at || 0));
 }

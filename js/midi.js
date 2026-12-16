@@ -7,6 +7,7 @@
 //   Bass   — the bass line (bass.js barNotes), on the progression's chords, channel 2.
 //   Chords — the progression's chords, each held for as long as it lasts, voiced as Keys' Voice-led voicing (left hand
 //            the root, right hand the inversion nearest middle C), channel 1. A ladder is its steps, one note each.
+//   Arp    — the arpeggio over the drone (arp.js barNotes), on the same chords, channel 3 (a harp).
 //   Click  — the click pattern, when it sounds, on a wood block (channel 10).
 // Every track is named from the settings ("Drums - Funk on TR-909", "Bass - Funk line", "Chords - Moon in C"); Logic names
 // a track and its region from that name. The first track carries the tempo map (ramps and Arrive glides, bar by bar), the
@@ -17,6 +18,7 @@ import { setupOf, makeTimeline, restIn } from './timeline.js';
 import { beatOf, kitOf } from './machine.js';
 import { lineFor, barNotes, BEAT_LINE, PC } from './bass.js';
 import { voicing } from './keys.js';
+import { arpFor, barNotes as arpNotes, ARATES } from './arp.js';
 
 const PPQ = 480;
 // General MIDI drum notes per lane (perc1 is a shaker, or the tambourine where the beat's note says so)
@@ -43,6 +45,7 @@ export function trackNames(g = S){
   return {
     drums: B ? ascii(`Drums - ${B.name} on ${kitOf(s.kit).name}`) : '',
     bass: L ? ascii(`Bass - ${L.name} line${g.bass === 'beat' ? ' (by beat)' : ''}`) : '',
+    arp: arpFor(g, s.meter) ? ascii(`Arp - ${arpFor(g, s.meter).name} in ${ARATES.find(r => r[0] === g.arate)[1].toLowerCase()}${g.aoct === '2' ? ', 2 octaves' : ''}`) : '',
     chords: ascii(`${ld ? 'Ladder' : 'Chords'} - ${chords}`),
     click: s.click !== 'off' && s.cells.some(v => v) ? `Click - ${CLICK_WORD[s.click] || 'custom'} pattern${s.meter.top === 4 && !s.meter.compound ? '' : ' ' + s.meter.label}` : '',
   };
@@ -50,7 +53,7 @@ export function trackNames(g = S){
 // Which tracks a setup has (for the hint under the button)
 export function midiParts(g = S){
   const n = trackNames(g), vol = k => +g[k] > 0;
-  return { drums: !!n.drums && vol('dvol'), bass: !!n.bass && vol('bvol'), chords: true, click: !!n.click && vol('cvol'), loop: g.sound === 'drums' };
+  return { drums: !!n.drums && vol('dvol'), bass: !!n.bass && vol('bvol'), arp: !!n.arp && vol('avol'), chords: true, click: !!n.click && vol('cvol'), loop: g.sound === 'drums' };
 }
 
 // ---- writing the file ----
@@ -108,6 +111,16 @@ export function midiFile(min, name){
       if(restIn(setup.drop, b)) continue;
       for(const n of barNotes(L, b, chordAt(b), chordAt(b + 1), M, B ? B.swing : 50))
         if(n.at < 1) note(ev, 1, at(b) + Math.round(n.at * barT), n.len * barT, n.m, VEL(n.lv));
+    }
+    tracks.push(track(ev));
+  }
+
+  // the arpeggio
+  if(parts.arp){
+    const R = arpFor(g, M), B = setup.beat && beatOf(setup.beat), ev = named(names.arp, 2, 46);
+    for(let b = 0; b < bars; b++){
+      if(restIn(setup.drop, b)) continue;
+      for(const n of arpNotes(R, chordAt(b), M, B ? B.swing : 50)) note(ev, 2, at(b) + Math.round(n.at * barT), n.len * barT * .9, n.m, VEL(n.lv));
     }
     tracks.push(track(ev));
   }

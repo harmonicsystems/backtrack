@@ -23,7 +23,7 @@ const LAYERS = [
     body: [['chips', 'soundsw', 'Sound'], ['sel', 'mbeat', 'Beat', machine], ['sel', 'mkit', 'Machine', machine], ['more', [['Tempo, loops, drop-out', 'groove']]]] },
   { id:'drone', name:'Drone', color:'var(--primary)', level:'wvol',
     sum: () => $('wash').value === 'off' ? 'Off' : [opt('wash'), $('prog').value === 'off' ? '' : opt('prog'), opt('key')].filter(Boolean).join(' · '),
-    body: [['sel', 'wash', 'Drone'], ['sel', 'prog', 'Moves'], ['sel', 'ga4', 'Tuning'], ['chips', 'fxp', 'Pan, a side on each'], ['dials', [['fxpw', 'Width']]],
+    body: [['sel', 'wash', 'Drone'], ['sel', 'prog', 'Moves'], ['sel', 'ga4', 'Tuning'], ['sel', 'apat', 'Arpeggio'], ['chips', 'fxp', 'Pan, a side on each'], ['dials', [['fxpw', 'Width']]],
            ['more', [['Synth', 'synth'], ['Chords', 'chords'], ['Key, Sing', 'drone']]]] },
   { id:'fx', name:'Effects', color:'var(--accent)',
     sum: () => fxSum(),
