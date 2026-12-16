@@ -224,6 +224,7 @@ body[data-mode="tune"] .guide{padding-inline:0}
 :root[data-turn] .tline{height:clamp(56px, 18vmin, 96px)}
 :root[data-turn] body:not([data-running="true"]) .hint{display:none}
 .microw,.filerow{display:grid; grid-template-columns:1fr auto; gap:var(--sp-2)}
+.filerow{grid-template-columns:1fr auto auto}
 /* The synth: a button that opens its panel (styled like a menu), the Notes | Tone views, the 16-bar harmonic editors */
 .grow.sub{display:none !important}
 .synthbtn{width:100%; min-height:42px; display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:var(--fs-base); font-weight:500; text-align:left; padding:9px 10px 9px var(--sp-2); background:var(--bg); color:var(--text)}
@@ -1358,7 +1359,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="schint">Sends a link, with your tuning, volumes and View.</div>
       </div>
       <div class="field sblock">
-        <div class="filerow"><select id="audlen" aria-label="Length of the audio file"><option value="1">1 min</option><option value="3">3 min</option><option value="5" selected>5 min</option><option value="10">10 min</option></select><button class="btn" id="audsave">Save as audio</button></div>
+        <div class="filerow"><select id="audlen" aria-label="Length of the audio file"><option value="1">1 min</option><option value="3">3 min</option><option value="5" selected>5 min</option><option value="10">10 min</option></select><button class="btn" id="audsave">Save as audio</button><button class="btn" id="midisave" aria-label="Save as MIDI: drums, bass and chords as notes">MIDI</button></div>
         <div class="schint" id="audhint" aria-live="polite"></div>
       </div>
       <div class="about">
