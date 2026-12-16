@@ -10,6 +10,7 @@ import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { GENRES, EVERY, genreOf, dealInfo } from './shuffle.js';
 import { LINES as BASSLINES, BEAT_LINE, lineOf, lineFor } from './bass.js';
+import { ARPS, ARATES, AOCTS, arpOf } from './arp.js';
 import { midiFile, midiParts } from './midi.js';
 import { renderRate, outEqApply, outAnalyser } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
@@ -59,6 +60,9 @@ export function initControls(){
   $('shufg').innerHTML = '<button class="btn" data-g="">Off</button>' + GENRES.map(g => `<button class="btn" data-g="${g.id}">${g.name}</button>`).join('');
   $('bline').innerHTML = '<option value="off">Off · you play it</option><option value="beat">By beat</option>'
     + `<optgroup label="Lines">${BASSLINES.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}</optgroup>`;
+  $('apat').innerHTML = '<option value="off">Off</option>' + ARPS.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+  $('arate').innerHTML = ARATES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  $('aoct').innerHTML = AOCTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('shufmin').innerHTML = EVERY.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('csub').innerHTML = [1, 2, 3, 4].map(n => `<button class="btn" data-sub="${n}">${n}</button>`).join('');
   $('ramps').innerHTML = RAMPS.map(([r, l]) => `<button class="btn" data-r="${r}">${l}</button>`).join('') + '<button class="btn" data-r="to">Over the session</button>';
@@ -134,8 +138,14 @@ function renderMotion(){
   document.querySelectorAll('#fxp [data-fxp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fxp === S.fxp));
   if($('fxpw').value !== S.fxpw) $('fxpw').value = S.fxpw; $('fxpwout').textContent = S.fxpw;
   const pn = (PANS.find(c => c[0] === S.fxp) || [])[1];
-  const on = [S.fxp !== '0' && `pan a side each ${pn.toLowerCase()}`, S.fxt === 'd' && 'tape'].filter(Boolean);
-  const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}Motion <span aria-hidden="true">›</span>`;
+  const A = arpOf(S.arp);
+  for(const k of ['apat', 'arate', 'aoct']){ const v = k === 'apat' ? S.arp : S[k]; if($(k).value !== v) $(k).value = v; }
+  $('arate').disabled = $('aoct').disabled = $('avol').disabled = !A;
+  if($('avol').value !== S.avol) $('avol').value = S.avol; $('avolout').textContent = Math.round(S.avol * 100);
+  const an = A ? A.note : 'Off: the drone holds its chord. An arpeggio plays the chord’s notes one by one over it, on the same chords as the bass.';
+  if($('arpnote').textContent !== an) $('arpnote').textContent = an;
+  const on = [A && `arpeggio ${A.name.toLowerCase()}`, S.fxp !== '0' && `pan a side each ${pn.toLowerCase()}`, S.fxt === 'd' && 'tape'].filter(Boolean);
+  const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}${A ? 'Arp · ' : ''}Motion <span aria-hidden="true">›</span>`;
   const b = $('gmo'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
   b.setAttribute('aria-label', 'Drone motion: ' + (on.length ? on.join(', ') : 'off'));
   const note = S.fxp !== '0' ? 'The drone reaches a side on each line.' : 'Pan moves the drone side to side in time with the bars.';
@@ -400,7 +410,7 @@ function renderGlance(){
     // Drone: the key, the Wash's level
     const dOn = S.wash === 'on', ps = progShort();
     gput('gv-drone', gcell(gbadge(k), dOn ? (ps || (synth ? droneWord().toLowerCase() : 'wash')) + (S.a4 === '440' ? '' : ` · A ${S.a4}`) : 'no drone') + (dOn ? gcell(gbar(+S.wvol), `${synth ? 'synth' : 'wash'} ${pct(+S.wvol)}`) : '')
-      + gtags([dOn && synth && ps && droneWord().toLowerCase(), dOn && PANTAG[S.fxp], dOn && S.fxt === 'd' && 'tape', S.kstep === '5' && 'keys by 4ths', ACCTAG[S.acc]]));
+      + gtags([dOn && synth && ps && droneWord().toLowerCase(), arpOf(S.arp) && `arp ${arpOf(S.arp).name.toLowerCase()}`, dOn && PANTAG[S.fxp], dOn && S.fxt === 'd' && 'tape', S.kstep === '5' && 'keys by 4ths', ACCTAG[S.acc]]));
     // Practice: loop bars with the drop-out drawn (filled bars on, hollow off), the session length, the ramp
     const [on, off] = S.drop.split('-').map(Number), r = ramp();
     const sq = on ? `<i class="gsq">${'<i></i>'.repeat(on)}${'<i class="off"></i>'.repeat(off)}</i>` : '';
@@ -553,14 +563,14 @@ async function shareSetup(){
 //      iOS opens only straight from a tap. A file made for other settings is dropped, and so is one once it's shared. ----
 let aud = null, audMod = null;            // aud = { key, file, pct } while being made or ready
 const AUDLEN = 'backtrack-audlen';
-const audKey = () => [presetString(), S.a4, S.dvol, S.bvol, S.wvol, S.cvol, S.nvol, S.ndvol, $('audlen').value].join('|');
+const audKey = () => [presetString(), S.a4, S.dvol, S.bvol, S.avol, S.wvol, S.cvol, S.nvol, S.ndvol, $('audlen').value].join('|');
 const mbOf = bytes => `${Math.max(1, Math.round(bytes / 1048576))} MB`;
 function audible(){                                                // a silent setup makes no file
   if(S.mode === 'noise') return true;
   if(S.mode === 'breathe') return (S.bsound === 'wash' && +S.wvol > 0) || S.bsound === 'hum' || S.bcue !== 'off';
   if(S.mode === 'tune') return (S.tdrone === 'wash' && +S.wvol > 0) || (+S.tdrums > 0 && +S.dvol > 0);
   const st = setupOf(S);
-  return ((st.sound === 'drums' || st.beat) && +S.dvol > 0) || (S.wash === 'on' && +S.wvol > 0) || (S.bass !== 'off' && +S.bvol > 0) || (+S.cvol > 0 && Array.from(st.cells).some(c => c > 0));
+  return ((st.sound === 'drums' || st.beat) && +S.dvol > 0) || (S.wash === 'on' && +S.wvol > 0) || (S.bass !== 'off' && +S.bvol > 0) || (S.arp !== 'off' && +S.avol > 0) || (+S.cvol > 0 && Array.from(st.cells).some(c => c > 0));
 }
 function audWhat(){
   if(S.mode === 'noise'){ const to = noiseTo(); return to ? `A WAV moving to ${to.name || 'other waves'}` : 'A WAV that loops seamlessly'; }
@@ -600,7 +610,7 @@ async function midiTap(){
   const min = +$('audlen').value, p = midiParts();
   let r;
   try{ r = midiFile(min, homeInfo().name); }catch(e){ console.error(e); toast('Couldn’t make the MIDI file.'); return; }
-  const what = [p.drums && 'drums', p.bass && 'bass', 'chords', p.click && 'click'].filter(Boolean).join(', ');
+  const what = [p.drums && 'drums', p.bass && 'bass', p.arp && 'arp', 'chords', p.click && 'click'].filter(Boolean).join(', ');
   const note = `MIDI: ${what}, ${r.bars} bars.` + (p.loop ? ' The drum loop is a recording, so it has no notes: try Sound ▸ Machine.' : !p.bass ? ' Turn on Bass for a bass track.' : '');
   try{
     const f = r.file, fits = navigator.canShare && navigator.canShare({ files:[f] });

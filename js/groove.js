@@ -1,9 +1,10 @@
 // The groove: the drum loop (or the click alone), its clock, and the bar scheduler (drop-outs, rate steps, clicks).
 import { S, droneAt, progCode, progEvery, progChord, washWanted, chordOf, tuning } from './state.js';
-import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, bassDest, newBassBus, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop, fxRun } from './audio.js';
+import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, bassDest, newBassBus, arpDest, newArpBus, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop, fxRun } from './audio.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn, rampString } from './timeline.js';
 import { loadKit, scheduleBeat, beatOf } from './machine.js';
 import { lineFor, scheduleBass, PC } from './bass.js';
+import { arpFor, scheduleArp } from './arp.js';
 import { syncBegin, syncSample, syncOffset, syncKeep } from './sync.js';
 
 // t0 is bar 0's downbeat in ctx time; tl (the timeline) turns bars and cells into seconds from t0 and back.
@@ -47,6 +48,18 @@ export function bassRefresh(){
   const tl = clock.tl, from = Math.max(0, tl.at(ctx.currentTime - clock.t0).bar + 1);
   newBassBus(clock.t0 + tl.barStart(from));
   if(bassOn() && from < scheduled) scheduleBass(liveB(tl), tl, from, scheduled);
+  arpRefresh();
+}
+// The arpeggio (arp.js): Groove's own, on the same chords as the bass; the drone's Pure tuning when the Synth plays Pure.
+const arpOn = tl => G === S && S.mode === 'groove' && !!arpFor(S, tl.meter);
+const liveA = tl => ({ c:ctx, dest:arpDest(), t0:clock.t0, arp:arpFor(S, tl.meter), swing: tl.setup.beat ? beatOf(tl.setup.beat).swing : 50, rest:barIsRest,
+  pure: washWanted() && S.dsrc === 'synth' && S.stemp !== 'even', chordAt: liveB(tl).chordAt, hz: liveB(tl).hz });
+// The pattern, rate, range or chords changed mid-session: as the bass, from the next bar line.
+export function arpRefresh(){
+  if(!clock.live || !clock.tl || G !== S) return;
+  const tl = clock.tl, from = Math.max(0, tl.at(ctx.currentTime - clock.t0).bar + 1);
+  newArpBus(clock.t0 + tl.barStart(from));
+  if(arpOn(tl) && from < scheduled) scheduleArp(liveA(tl), tl, from, scheduled);
 }
 // The machine (or the beat) changed mid-session: load it if it's new, then play it from the next bar line.
 export async function machineChange(){
@@ -219,6 +232,7 @@ function scheduleAhead(){
       fxPanBar(b, t, tl.barSecOf(b), tl.meter.beats.length);       // and the drone's pan reaches its side on the line
       if(tl.setup.beat) scheduleBeat(liveM(tl), tl, b, b + 1);
       if(bassOn()) scheduleBass(liveB(tl), tl, b, b + 1);
+      if(arpOn(tl)) scheduleArp(liveA(tl), tl, b, b + 1);
       droneBar(b);
       scheduled++;
     }

@@ -5,7 +5,7 @@ import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf,
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
-import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, bassRefresh, walk, machineChange } from './groove.js';
+import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, bassRefresh, arpRefresh, walk, machineChange } from './groove.js';
 import { loadKit, kitOf, beatOf } from './machine.js';
 import { deal, genreOf } from './shuffle.js';
 import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow, openSub } from './ui.js';
@@ -393,7 +393,7 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 //      asked for; stopWhy = why the next stop happens (a timer, or you). ----
 let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
-  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; }
+  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; if(S.arp !== 'off') o.arp = S.arp + '.' + S.arate + '.' + S.aoct; }
   if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; }
   return o; };
 function trackStop(){
@@ -673,6 +673,9 @@ bind('wvol', 'input', () => { if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
 // Setup ▸ Bass: a new line plays from the next bar line (the groove goes on); the level glides.
 $('bline').addEventListener('change', () => { S.bass = $('bline').value; conform(); update(); if(running && runMode === 'groove') bassRefresh(); });
 bind('bvol', 'input', () => { if(ctx) fadeTo(bus.bass.gain, +S.bvol, .05); });
+// Setup ▸ Drone ▸ Motion ▸ Arpeggio: a new pattern, rate or range plays from the next bar line; the level glides.
+for(const id of ['apat', 'arate', 'aoct']) $(id).addEventListener('change', () => { S[id === 'apat' ? 'arp' : id] = $(id).value; conform(); update(); if(running && runMode === 'groove') arpRefresh(); });
+bind('avol', 'input', () => { if(ctx) fadeTo(bus.arp.gain, +S.avol, .05); });
 bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); bassRefresh(); } } });   // (a key walk starts over from the new key)
 // The Drone menu (Wash · Synth · Off): a new source crossfades in over 1.5 s, the moves already scheduled follow it.
 $('wash').addEventListener('change', () => {

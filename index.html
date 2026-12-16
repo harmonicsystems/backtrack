@@ -452,6 +452,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .fields.two{grid-template-columns:1fr 1fr}
 .fields.three{grid-template-columns:repeat(3,1fr)}
 .fields.movesrow{grid-template-columns:1.5fr 1fr 1fr}
+.fields.arprow{grid-template-columns:1.5fr 1fr 1fr}
+.fields.arprow > *{min-width:0}
 .fields.movesrow > *{min-width:0}
 .fields.movesrow:has(#pbarsf[hidden]) #progf{grid-column:span 2}
 .field label{display:block; font-size:var(--fs-sm); font-weight:600; margin-bottom:var(--sp-1)}
@@ -736,7 +738,7 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip){display:none}
 .dtabs{width:100%}
 .dpanel{background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:var(--radius-lg); padding:12px}
 .dpanel[hidden], .desk [hidden]{display:none}
-.dmix{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; padding:10px 6px}
+.dmix{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; padding:10px 6px}
 .dch{display:grid; justify-items:center; gap:6px; min-width:0; --lc:var(--primary)}
 .dchn{font-size:14px}
 .dchv{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); margin-top:-4px}
@@ -747,8 +749,8 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip){display:none}
 .dfader:focus-visible{outline:2px solid var(--primary); outline-offset:2px}
 .dfader.on{background:var(--bg-raised)}
 .dch.off .dfill{opacity:.3} .dch.off .dcap{border-style:dashed} .dch.off .dchn{color:var(--text-muted)}
-.dms{display:flex; gap:4px}
-.dms button{width:30px; height:30px; border-radius:7px; border:var(--border-w) solid var(--border-color); background:var(--bg); font:600 12px var(--font-body); color:var(--text); padding:0; cursor:pointer}
+.dms{display:flex; gap:4px; width:100%; justify-content:center}
+.dms button{flex:0 1 30px; min-width:0; height:30px; border-radius:7px; border:var(--border-w) solid var(--border-color); background:var(--bg); font:600 12px var(--font-body); color:var(--text); padding:0; cursor:pointer}
 .dms .dm[aria-pressed="true"]{background:var(--rec); border-color:var(--rec); color:#fff}
 .dms .ds[aria-pressed="true"]{background:#C99A2E; border-color:#C99A2E; color:#1A1300}
 .dsel select{width:100%; font-size:16px; padding:8px 22px 8px 8px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); color:var(--text);
@@ -1271,6 +1273,13 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     </section>
 
     <section class="panel" id="panel-dmo" role="tabpanel" hidden>
+      <div class="fields three arprow">
+        <div class="field"><label for="apat">Arpeggio</label><select id="apat"><option value="off">Off</option></select></div>
+        <div class="field"><label for="arate">Notes</label><select id="arate"></select></div>
+        <div class="field"><label for="aoct">Range</label><select id="aoct"></select></div>
+      </div>
+      <label class="slider"><span>Arp</span><span class="track"><input type="range" id="avol" min="0" max="1" step="0.05" value="0.5"></span><output id="avolout">50</output></label>
+      <div class="schint" id="arpnote"></div>
       <div class="field"><span class="flabel">Pan <span class="fxon">a side on each</span></span><div class="chips" id="fxp" role="group" aria-label="Pan the drone, a side on each"></div>
         <label class="slider"><span>Width</span><span class="track"><input type="range" id="fxpw" min="10" max="100" step="5" value="60" aria-label="Pan width"></span><output id="fxpwout">60</output></label></div>
       <button class="btn synthbtn tapebtn" data-opens="tape"></button>

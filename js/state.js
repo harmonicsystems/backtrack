@@ -3,6 +3,7 @@ import { FXDEFAULTS, COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.
 import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { lineOf } from './bass.js';
+import { arpOf, ARATES } from './arp.js';
 import { NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
 
 // The grooves, slowest to fastest: bpm, the genres that live there, the classical term.
@@ -325,7 +326,7 @@ export function progNote(g = S){
 // len: a session length ('0', minutes, 'l8' loops, 'c20' cycles). count: what the beats view writes in its cells.
 // beat / kit: a drum machine's beat on the click's timeline (machine.js; '' = none) and the machine that plays it.
 // tobpm / tokey: where a session with a length arrives (Setup ▸ Practice ▸ Tempo ramp ▸ Over the session): '' keeps.
-export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off'};
+export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off', arp:'off', arate:'8', aoct:'1'};
 // Classical terms by tempo, matching the grooves' column (60 Largo · 72 Adagio · 88/96 Andante · 108 Moderato · 120/128 Allegro).
 export const TERMS = [[40,'Largo'],[66,'Adagio'],[76,'Andante'],[108,'Moderato'],[120,'Allegro'],[156,'Vivace'],[176,'Presto'],[200,'Prestissimo']];
 export function termFor(bpm){ let i = 0; while(i + 1 < TERMS.length && bpm >= TERMS[i + 1][0]) i++; return { name:TERMS[i][1], lo:TERMS[i][0], hi: i + 1 < TERMS.length ? TERMS[i + 1][0] - 1 : 240 }; }
@@ -474,7 +475,7 @@ export function synthToken(t){
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', bvol:'0.7', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', bvol:'0.7', avol:'0.5', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
 
 // Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
@@ -593,6 +594,9 @@ export const termLine = (term, r = ramp()) => { const d = r ? Math.sign(r.step) 
 export function conform(){
   if(!KITS.some(k => k.id === S.kit)) S.kit = '808';
   if(S.bass !== 'off' && S.bass !== 'beat' && !lineOf(S.bass)) S.bass = 'off';
+  if(S.arp !== 'off' && !arpOf(S.arp)) S.arp = 'off';
+  if(!ARATES.some(r => r[0] === S.arate)) S.arate = '8';
+  if(S.aoct !== '2') S.aoct = '1';
   if(S.sound === 'drums'){
     S.meter = '4'; S.group = ''; S.beat = '';
     if(!TEMPOS.includes(S.bpm)) S.bpm = TEMPOS.reduce((a, b) => Math.abs(b - S.bpm) < Math.abs(a - S.bpm) ? b : a);
@@ -710,6 +714,7 @@ export function presetString(mode = S.mode){
   if(S.tobpm || S.tokey) t.push('a' + S.tobpm + (S.tokey ? '.' + S.tokey : ''));   // where the session arrives: a60.E, a60, a.E
   if(S.count !== 'off') t.push('n' + S.count[0]);
   if(S.bass !== 'off') t.push('l' + S.bass);                       // the bass line: lbeat (the beat's own), lplain, lfunk …
+  if(S.arp !== 'off') t.push('ar' + S.arp + (S.arate === '8' ? '' : '.' + S.arate) + (S.aoct === '2' ? '.o2' : ''));   // the arpeggio: arup, arud.16, aralb.3.o2
   t.push(...fxTokens());
   return t.join('/');
 }
@@ -825,6 +830,7 @@ export function applyPreset(str){
     else if(t[0]==='r'){ const g = /^(-?\d{1,2})\.(\d{1,2})\.(\d{2,3})$/.exec(v);
       if(g && +g[1] && Math.abs(+g[1]) <= 20 && +g[2] >= 1 && +g[2] <= 64 && +g[3] >= 40 && +g[3] <= 240) S.ramp = `${+g[1]}-${+g[2]}-${+g[3]}`; }
     else if(t[0]==='t'){ const l = lenFrom(v, 99, 'l'); if(l) S.len = l; }
+    else if(/^ar[a-z]/.test(t)){ const g = /^ar([a-z]+)(?:\.(3|16))?(\.o2)?$/.exec(t); if(g && arpOf(g[1])){ S.arp = g[1]; S.arate = g[2] || '8'; S.aoct = g[3] ? '2' : '1'; } }   // (before Arrive's a…)
     else if(t[0]==='a'){ const g = /^(\d{2,3})?(?:\.([A-G]b?))?$/.exec(v); if(g && v){ S.tobpm = g[1] || ''; S.tokey = g[2] || ''; } }   // where it arrives (conform checks)
     else if(t==='nn') S.count = 'num'; else if(t==='ns') S.count = 'syl';
     else if(t[0]==='l' && (v === 'beat' || lineOf(v))) S.bass = v;
@@ -840,7 +846,7 @@ const STORE = 'backtrack';
 export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
-  try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol,
+  try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
                                                     wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
@@ -860,12 +866,12 @@ export function switchMode(mode){
 //      first time, adopts each setting it hasn't saved yet, once. Anything saved wins. (The View adds its own: viewer.js.)
 //      a432 tuning (a446.3 matched) · dv/wv/cv/nv volumes in % · ts12 Tune's speed · th cents hidden ----
 // `mix` (2026-12-15, David: a saved link "did not sound the same"): the levels and the tuning are the link's own, not a
-// starting point. A link with `mix` sets all six levels and A from its tokens (a missing one is its default), whatever
+// starting point. A link with `mix` sets all seven levels and A from its tokens (a missing one is its default), whatever
 // this phone has saved; a link without it (older ones) still only seeds them. The other &d= settings stay starting points.
 export function deviceTokens(){
   const t = ['mix'];
   if(S.a4 !== '440') t.push('a' + S.a4);
-  for(const [k, c, d] of [['dvol','dv',.9],['bvol','bv',.7],['wvol','wv',.6],['cvol','cv',1],['nvol','nv',.6],['ndvol','nd',.3]]) if(Math.abs(+S[k] - d) > 1e-6) t.push(c + Math.round(+S[k] * 100));
+  for(const [k, c, d] of [['dvol','dv',.9],['bvol','bv',.7],['avol','av',.5],['wvol','wv',.6],['cvol','cv',1],['nvol','nv',.6],['ndvol','nd',.3]]) if(Math.abs(+S[k] - d) > 1e-6) t.push(c + Math.round(+S[k] * 100));
   if(S.tspeed !== '8') t.push('ts' + S.tspeed);
   if(S.tcents !== 'show') t.push('th');
   if(S.tspec !== 'off') t.push('tg');
@@ -873,7 +879,7 @@ export function deviceTokens(){
   if(S.acc !== 'key') t.push('n' + S.acc[0]);
   return t;
 }
-const LEVELS = { dv:'dvol', bv:'bvol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }, LEVEL0 = { dvol:'0.9', bvol:'0.7', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3' };
+const LEVELS = { dv:'dvol', bv:'bvol', av:'avol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }, LEVEL0 = { dvol:'0.9', bvol:'0.7', avol:'0.5', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3' };
 export let LINK_MIX = false;                            // this launch's link set the levels (desk.js drops its mutes then)
 function seedDevice(saved){
   const d = new URLSearchParams(location.search).get('d'); if(!d) return;
@@ -882,7 +888,7 @@ function seedDevice(saved){
   for(const t of ts){
     let m;
     if((m = /^a(\d{3}(?:\.\d)?)$/.exec(t)) && tuningOk(m[1])){ if(mix || saved.a4 == null){ S.a4 = m[1]; if(!TUNINGS.includes(m[1])) S.a4mine = m[1]; } }
-    else if((m = /^(dv|bv|wv|cv|nv|nd)(\d{1,3})$/.exec(t))){ const k = LEVELS[m[1]]; if(mix || saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
+    else if((m = /^(dv|bv|av|wv|cv|nv|nd)(\d{1,3})$/.exec(t))){ const k = LEVELS[m[1]]; if(mix || saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
     else if((m = /^ts(4|8|12)$/.exec(t))){ if(saved.tspeed == null) S.tspeed = m[1]; }
     else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
     else if(t === 'tg'){ if(saved.tspec == null) S.tspec = 'on'; }
@@ -893,7 +899,7 @@ function seedDevice(saved){
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  for(const k of ['bars','countin','fine','dvol','bvol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','a4mine','kstep','acc','sync','snudge','shuf','shufmin']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','bvol','avol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','a4mine','kstep','acc','sync','snudge','shuf','shufmin']) if(saved[k] != null) S[k] = String(saved[k]);
   if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns

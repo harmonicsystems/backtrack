@@ -5,7 +5,7 @@
 // Three parts:
 //   · a transport strip pinned to the bottom: ‹ key ›, Setup, − bpm +, then Tuning, Shuffle and its genre, play/stop
 //     (it takes the place of the quick row and the thumb row);
-//   · Mixer: a channel strip per layer (Click, Beat, Bass, Drone), a fader with mute and solo, and the layer's menu;
+//   · Mixer: a channel strip per layer (Click, Beat, Bass, Drone, Arp), a fader with mute and solo, and the layer's menu;
 //   · two XY pads: Tape (across = wow + flutter, up = hiss + saturation + age) and the Drone's sound (across = the
 //     Synth's Notes, fuller to the right; up = its Tone, brighter to the top).
 // As in Layers, every control mirrors a Setup control (sets its value or clicks it and fires the same event), so the
@@ -107,6 +107,7 @@ const CHANNELS = [
   { id:'beat', name:'Beat', level:'dvol', sel:'mbeat', when: machine, color:'var(--rec)', note: () => clickMode() ? 'Click only' : 'Drum loop' },
   { id:'bass', name:'Bass', level:'bvol', sel:'bline', color:'#9A6B2E' },
   { id:'drone', name:'Drone', level:'wvol', sel:'wash', color:'var(--primary)' },
+  { id:'arp', name:'Arp', level:'avol', sel:'apat', color:'#5B7FA6' },
 ];
 const silenced = id => store.solo ? store.solo !== id : store.muted.includes(id);
 
