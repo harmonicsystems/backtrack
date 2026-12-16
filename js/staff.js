@@ -71,6 +71,14 @@ export function staffInfo(bar, R = null){
   return I;
 }
 
+// The chord in bar `bar` whether or not the drone plays (the Desk's Focus and its chord line: the bass and the arpeggio
+// follow the progression with the drone off too). { name, num, key } as chordAt gives it, in the key the bar is in.
+export function chordNow(bar, R = null){
+  const home = (CHROMA.indexOf(S.key) + walkOff(bar, R) + 120) % 12;
+  const id = CHROMA[(home - modeShift(S) + 12) % 12], K = { id, ...keyWritten(id) };
+  return chordAt(bar, R, K, home);
+}
+
 // ---- drawing ----
 // Smooth path through points (Catmull-Rom as Béziers), in staff spaces: x right, y up from (ox, oy).
 function curve(g, pts, ox, oy, s){
