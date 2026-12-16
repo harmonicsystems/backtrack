@@ -15,7 +15,7 @@
 // level to 0 and remember what it was (kept on the phone, in `backtrack-desk`).
 import { $, openSheet, openSub, vowelWords } from './ui.js';
 import { NOTES, TONES, levelsOf } from './synth.js';
-import { VOWELS, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R } from './vowel.js';
+import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R } from './vowel.js';
 
 import { track } from './usage.js';
 import { LINK_MIX, S, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes } from './state.js';
@@ -299,8 +299,8 @@ function synthSpectrum(){
 }
 function vowelPanel(){
   const box = el('div', 'dpanel dvpanel'); box.dataset.pane = 'vowel';
-  const sel = mirrorSel('gvowel', 'Vowel', 'dsel dsrc');
-  const head = el('div', 'dphead'); head.append(sel.node);
+  const sel = mirrorSel('gvowel', 'Vowel', 'dsel dsrc'), voice = mirrorSel('gvoice', 'Voice', 'dsel dsrc');
+  const head = el('div', 'dphead'); head.append(sel.node, voice.node);
   const setV = (id, f) => {   // through Setup: the menu for a named vowel, the hidden field for a place on the pad
     if(id){ if($('gvowel').value !== id || S.vowel !== id){ $('gvowel').value = id; fire($('gvowel'), 'change'); } }
     else { const v = `${Math.round(f[0] / 5) * 5}.${Math.round(f[1] / 5) * 5}`; if(S.vowel !== 'x' || S.vf !== v){ $('vxy').value = v; fire($('vxy'), 'change'); } }
@@ -310,11 +310,15 @@ function vowelPanel(){
     if(n.d < SNAP) setV(n.v[0]); else setV(null, fromPad(x, y));
   }, () => { const sp = vowelSpec({ ...S, mode:'groove' }); return sp ? padOf(sp.f[0], sp.f[1]) : null; });
   const cv = el('canvas', 'dvgrid'); cv.setAttribute('aria-hidden', 'true'); xy.node.prepend(cv);
-  for(const v of VOWELS){ const [x, y] = padOf(v[4], v[5]), l = el('span', 'dvlab'); l.dataset.v = v[0];
-    l.append(el('b', null, v[2]), el('small', null, v[3])); l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; xy.node.append(l); }
+  for(const v of VOWELS){ const l = el('span', 'dvlab'); l.dataset.v = v[0]; l.append(el('b', null, v[2]), el('small', null, v[3])); xy.node.append(l); }
+  let placed = '';
+  const place = () => {   // the vowels where the voice puts them (the chart spans each voice's vowels, so they move little)
+    if(placed === S.voice) return; placed = S.voice;
+    for(const l of xy.node.querySelectorAll('.dvlab')){ const F = formants(vowelOf(l.dataset.v), S.voice), [x, y] = padOf(F[0], F[1]);
+      l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; } };
   const spec = el('canvas', 'dvspec'); spec.setAttribute('role', 'img');
   const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
-  const note = el('p', 'dvnote', 'Averages for men’s voices (Hillenbrand, 1995); a bass voice sits lower. Move the dot until it sounds like your own vowel.');
+  const note = el('p', 'dvnote', '');
   const axes = el('p', 'dvax', 'front ← → back · close ↑ ↓ open');
   box.append(head, axes, xy.node, spec, read, note);
   let sig = '';
@@ -322,7 +326,7 @@ function vowelPanel(){
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
   const draw = () => {
     if(box.hidden || !box.isConnected || box.offsetParent === null) return;
-    const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' }), k = [R.f0.toFixed(2), R.synth, S.snotes, S.stone, JSON.stringify(sp), document.documentElement.dataset.theme || '', box.clientWidth].join('|');
+    const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' }), k = [R.f0.toFixed(2), R.synth, S.snotes, S.stone, JSON.stringify(sp), S.voice, document.documentElement.dataset.theme || '', box.clientWidth].join('|');
     if(k === sig) return; sig = k;
     const muted = cssVar(box, '--text-muted'), line = cssVar(box, '--border-color'), acc = cssVar(box, '--ch-drone') || cssVar(box, '--primary'), txt = cssVar(box, '--text');
     // the chart's harmonic lines
@@ -351,7 +355,10 @@ function vowelPanel(){
         g.fillStyle = txt; g.font = `600 ${10 * d}px system-ui, sans-serif`; sp.f.forEach((f, i) => g.fillText('F' + (i + 1), X(f) - 6 * d, top - 5 * d)); }
       spec.setAttribute('aria-label', sp ? `The mouth's curve over the drone: peaks at ${sp.f.join(', ')} hertz` : 'The drone with no vowel'); }
   };
-  const sync = () => { sel.sync(); xy.sync();
+  const sync = () => { sel.sync(); voice.sync(); place(); xy.sync();
+    const vo = voiceOf(S.voice), nt = (vo[3] === 1 ? `${vo[1]}: the ${vo[2]}’s averages` : `${vo[1]}: the ${vo[2]}’s averages ×${vo[3]} (a guess)`)
+      + ' from Hillenbrand (1995). Move the dot until it sounds like your own vowel.';
+    if(note.textContent !== nt) note.textContent = nt;
     for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('on', l.dataset.v === S.vowel);
     const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' });
     const near = f => { const n = Math.max(1, Math.round(f / R.f0)); return n; };

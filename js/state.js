@@ -4,7 +4,7 @@ import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from '
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { lineOf } from './bass.js';
 import { arpOf, ARATES } from './arp.js';
-import { vowelOf, F1R, F2R } from './vowel.js';
+import { vowelOf, F1W, F2W, VOICES, useVoice } from './vowel.js';
 import { NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
 
 // The grooves, slowest to fastest: bpm, the genres that live there, the classical term.
@@ -476,7 +476,7 @@ export function synthToken(t){
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', bvol:'0.7', avol:'0.5', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', bvol:'0.7', avol:'0.5', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', voice:'bass', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
 
 // Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
@@ -600,7 +600,8 @@ export function conform(){
   if(S.aoct !== '2') S.aoct = '1';
   // the vowel: a named one, or a place on the pad (F1.F2 in Hz, within the pad's chart); anything else is off
   { const m = /^(\d{3,4})\.(\d{3,4})$/.exec(S.vf || ''), cl = (v, r) => Math.round(Math.max(r[0], Math.min(r[1], v)));
-    S.vf = m ? cl(+m[1], F1R) + '.' + cl(+m[2], F2R) : '';
+    S.vf = m ? cl(+m[1], F1W) + '.' + cl(+m[2], F2W) : '';
+    if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice);   // the phone's own voice: the vowels' formants and the Root's octave
     if(S.vowel !== '0' && !vowelOf(S.vowel) && !(S.vowel === 'x' && S.vf)) S.vowel = '0'; }
   if(S.sound === 'drums'){
     S.meter = '4'; S.group = ''; S.beat = '';
@@ -854,7 +855,7 @@ export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
-                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
+                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, voice:S.voice, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
@@ -884,6 +885,7 @@ export function deviceTokens(){
   if(S.tspec !== 'off') t.push('tg');
   if(S.kstep === '5') t.push('k4');
   if(S.acc !== 'key') t.push('n' + S.acc[0]);
+  if(S.voice !== 'bass') t.push('vo' + S.voice);
   return t;
 }
 const LEVELS = { dv:'dvol', bv:'bvol', av:'avol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }, LEVEL0 = { dvol:'0.9', bvol:'0.7', avol:'0.5', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3' };
@@ -900,19 +902,21 @@ function seedDevice(saved){
     else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
     else if(t === 'tg'){ if(saved.tspec == null) S.tspec = 'on'; }
     else if(t === 'k4'){ if(saved.kstep == null) S.kstep = '5'; }
+    else if((m = /^vo([a-z]+)$/.exec(t)) && VOICES.some(v => v[0] === m[1])){ if(saved.voice == null) S.voice = m[1]; }
     else if((m = /^n([sfb])$/.exec(t))){ if(saved.acc == null) S.acc = { s:'sharp', f:'flat', b:'both' }[m[1]]; }
   }
 }
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  for(const k of ['bars','countin','fine','dvol','bvol','avol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','a4mine','kstep','acc','sync','snudge','shuf','shufmin']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','bvol','avol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','a4mine','kstep','acc','voice','sync','snudge','shuf','shufmin']) if(saved[k] != null) S[k] = String(saved[k]);
   if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns
   if(!applyPreset(new URLSearchParams(location.search).get('p')) && !applyPreset(location.hash) && !applyPreset(saved.preset || '')){
     S.bpm = 96; S.key = 'C'; conform();
   }
+  if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice);
 }
 
 // ---- Programming (2026-11-26, David: "scheduled programming … the same Groove setting that changes as the day
