@@ -9,6 +9,7 @@ import { renderRate } from './audio.js';
 import { setupOf, makeTimeline } from './timeline.js';
 import { backing, mixWav, serial, washVoices } from './render.js';
 import { renderNoise } from './noise.js';
+import { FXDEFAULTS } from './fx.js';
 export { shareFile } from './render.js';
 
 const LEAD = .2, TOP = .891;                      // a moment of silence before the first sound; −1 dBFS
@@ -28,6 +29,7 @@ function takeOf(sr){
     lscale:S.lscale, lspan:S.lspan, tlad: tune ? S.tlad : 'off', tlbars:S.tlbars, tdrums:S.tdrums,
     pattern:S.pattern, bsound:S.bsound, bcue:S.bcue, swell:S.swell, dsrc:S.dsrc, snotes:S.snotes, stone:S.stone, soct:S.soct, stemp:S.stemp,
     bass: tune || breathe ? 'off' : S.bass, bvol:+S.bvol,
+    ...Object.fromEntries(Object.keys(FXDEFAULTS).map(k => [k, S[k]])),   // the effects, the drone's pan and tape (fx.js fxSpec: Groove only)
     barIndex:0, alignSec:LEAD, sr };
 }
 // Where the file ends and how long its fade is. With a count-in, bar 0's downbeat (alignSec) comes one bar later.
