@@ -11,6 +11,7 @@ import { firstHit } from './groove.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn } from './timeline.js';
 import { loadKit, scheduleBeat, beatOf } from './machine.js';
 import { lineFor, scheduleBass, PC } from './bass.js';
+import { makeFx, fxSpec, fxOn } from './fx.js';
 
 const isIOS = 'standalone' in navigator;
 
@@ -94,11 +95,24 @@ export async function backing(oc, take, total){
   if(take.mode === 'breathe') return breathBacking(oc, take, total);
   const tl = makeTimeline(setupOf(take)), s = tl.setup, A = take.alignSec, B = take.barIndex, T0 = A - tl.barStart(B), tAt = b => T0 + tl.barStart(b);
   const lastBar = tl.at(Math.max(0, total - T0)).bar + 1;
+  // the effects (fx.js), as live: the drums and a machine's beat through compression, echo and reverb, the drone through
+  // its tape, pan and reverb, tape on the whole track over both; the click and the bass stay dry. Groove only (fxSpec).
+  const spec = fxSpec(take), fx = fxOn(spec) || (spec && spec.pan !== '0') ? makeFx(oc, oc.destination) : null;
+  const drumsTo = fx ? fx.drums : oc.destination, droneTo = fx ? fx.drone : oc.destination;
+  if(fx){
+    const quarterOf = b => tl.pulseSecOf(b) * (tl.meter.compound ? 2 : 1);   // (groove.js's: the echo's time)
+    fx.set(spec, true); fx.tempo(quarterOf(0), 0, true); fx.run(true, true);
+    for(let b = take.countin ? -1 : 0; b <= lastBar; b++){
+      const t = tAt(b);
+      if(b > 0) fx.tempo(quarterOf(b), t);                     // the echo keeps time through ramps and glides
+      fx.panBar(b, t, tl.barSecOf(b), tl.meter.beats.length);  // the pan reaches its side on each bar line
+    }
+  }
   // drums, from the right place in the loop, with the take's drop-outs. A routine's glide switches loops at bar
   // lines: one source per run of bars on the same loop, each starting at its own bar, crossfaded over the 12 ms
   // before the line (as live: groove.js switchLoop).
   if(s.sound === 'drums' && take.dvol > 0){
-    const g = oc.createGain(); g.gain.value = take.dvol; g.connect(oc.destination);
+    const g = oc.createGain(); g.gain.value = take.dvol; g.connect(drumsTo);
     const tau0 = Math.max(0, tAt(0)), p = tl.at(tau0 - T0), XF = .012;
     let b = Math.max(0, p.bar), from = tau0, frac = p.frac, lead = 0;   // lead: the crossfade's seconds before the bar line
     while(b <= lastBar){
@@ -127,7 +141,7 @@ export async function backing(oc, take, total){
   scheduleClicks({ t0:T0, min:0, max:total, click:(t, f, l) => clickAt(oc, cg, t, f, l) }, tl, from, lastBar + 1);
   // a drum machine's beat (machine.js), at the drums' level of the day
   if(s.beat && take.dvol > 0){
-    const kit = await loadKit(s.kit, getUrlBuf), mg = oc.createGain(); mg.gain.value = take.dvol; mg.connect(oc.destination);
+    const kit = await loadKit(s.kit, getUrlBuf), mg = oc.createGain(); mg.gain.value = take.dvol; mg.connect(drumsTo);
     scheduleBeat({ c:oc, dest:mg, t0:T0, kit, open:[], min:0, max:total }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
   }
   // the bass line (bass.js), on the chords of the take's progression, at the bass level of the day
@@ -139,7 +153,7 @@ export async function backing(oc, take, total){
       hz: m => 440 * Math.pow(2, (m - 69) / 12) * (take.washRate || 1) }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
   }
   // the drone, crossfaded into itself like the live player
-  if(take.wash === 'on' && take.wvol > 0){ const g = oc.createGain(); g.gain.value = take.wvol; g.connect(oc.destination); await washVoices(oc, take, total, g, { tl, T0 }); }
+  if(take.wash === 'on' && take.wvol > 0){ const g = oc.createGain(); g.gain.value = take.wvol; g.connect(droneTo); await washVoices(oc, take, total, g, { tl, T0 }); }
 }
 // ---- export: 16-bit WAV files, built in parts (no single giant buffer), then shared or downloaded ----
 function wavHeader(chs, sr, bytes){
