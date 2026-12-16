@@ -16,6 +16,7 @@ import { renderRate, outEqApply, outAnalyser } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
 import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
 import { tapeGrain } from './tapegrain.js';
+import { VOWELS, vowelOf, vowelSpec, nearest, padOf } from './vowel.js';
 import { grid, place } from './grid.js';
 
 export const $ = id => document.getElementById(id);
@@ -60,6 +61,8 @@ export function initControls(){
   $('shufg').innerHTML = '<button class="btn" data-g="">Off</button>' + GENRES.map(g => `<button class="btn" data-g="${g.id}">${g.name}</button>`).join('');
   $('bline').innerHTML = '<option value="off">Off · you play it</option><option value="beat">By beat</option>'
     + `<optgroup label="Lines">${BASSLINES.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}</optgroup>`;
+  const vgroup = (name, ids) => `<optgroup label="${name}">${ids.map(id => { const v = vowelOf(id); return `<option value="${id}">${v[1]} · ${v[3]}</option>`; }).join('')}</optgroup>`;
+  $('gvowel').innerHTML = '<option value="0">Off</option>' + vgroup('Front', ['ee', 'ih', 'ay', 'eh', 'ae']) + vgroup('Central', ['uh']) + vgroup('Back', ['ah', 'aw', 'oh', 'uu', 'oo']);
   $('apat').innerHTML = '<option value="off">Off</option>' + ARPS.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
   $('arate').innerHTML = ARATES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('aoct').innerHTML = AOCTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -184,8 +187,24 @@ function tuningMenus(){
     if(o.value !== S.a4mine){ o.value = S.a4mine; o.textContent = `A = ${S.a4mine} · matched`; }
   }
 }
+// Setup ▸ Drone ▸ Vowel: the menu, with a line for a place on the Desk's pad when that's what plays, and its formants.
+export const vowelWords = () => {
+  const sp = vowelSpec({ ...S, mode:'groove' });
+  if(!sp) return { line:'Off: the drone as it is. A vowel puts a mouth around it: formants that pick out its harmonics.', tag:'' };
+  const [f1, f2, f3] = sp.f, v = vowelOf(S.vowel), near = v ? null : nearest(...padOf(f1, f2)).v;
+  return { line: (v ? `/${v[2]}/ as in ${v[3]}: ` : `Between vowels, nearest /${near[2]}/ (${near[3]}): `) + `F1 ${f1} · F2 ${f2} · F3 ${f3} Hz`,
+           tag: 'vowel ' + (v ? v[1] : 'near ' + near[1]) };
+};
+function renderVowel(){
+  const sel = $('gvowel'); let x = sel.querySelector('option[value="x"]');
+  if(S.vowel === 'x' && !x){ x = document.createElement('option'); x.value = 'x'; sel.append(x); }
+  if(S.vowel !== 'x' && x){ x.remove(); x = null; }
+  if(x){ const [f1, f2] = S.vf.split('.'); x.textContent = `From the pad: ${f1} · ${f2} Hz`; }
+  if(sel.value !== S.vowel) sel.value = S.vowel;
+  const t = vowelWords().line; if($('gvnote').textContent !== t) $('gvnote').textContent = t;
+}
 export function render(){
-  renderFx(); renderMotion(); renderTape(); renderShuffle(); renderBass();
+  renderFx(); renderMotion(); renderVowel(); renderTape(); renderShuffle(); renderBass();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
   if(document.body.dataset.mode !== S.mode){ document.body.dataset.mode = S.mode; syncTabs(); }
@@ -410,7 +429,7 @@ function renderGlance(){
     // Drone: the key, the Wash's level
     const dOn = S.wash === 'on', ps = progShort();
     gput('gv-drone', gcell(gbadge(k), dOn ? (ps || (synth ? droneWord().toLowerCase() : 'wash')) + (S.a4 === '440' ? '' : ` · A ${S.a4}`) : 'no drone') + (dOn ? gcell(gbar(+S.wvol), `${synth ? 'synth' : 'wash'} ${pct(+S.wvol)}`) : '')
-      + gtags([dOn && synth && ps && droneWord().toLowerCase(), arpOf(S.arp) && `arp ${arpOf(S.arp).name.toLowerCase()}`, dOn && PANTAG[S.fxp], dOn && S.fxt === 'd' && 'tape', S.kstep === '5' && 'keys by 4ths', ACCTAG[S.acc]]));
+      + gtags([dOn && synth && ps && droneWord().toLowerCase(), arpOf(S.arp) && `arp ${arpOf(S.arp).name.toLowerCase()}`, dOn && PANTAG[S.fxp], dOn && S.fxt === 'd' && 'tape', dOn && vowelWords().tag, S.kstep === '5' && 'keys by 4ths', ACCTAG[S.acc]]));
     // Practice: loop bars with the drop-out drawn (filled bars on, hollow off), the session length, the ramp
     const [on, off] = S.drop.split('-').map(Number), r = ramp();
     const sq = on ? `<i class="gsq">${'<i></i>'.repeat(on)}${'<i class="off"></i>'.repeat(off)}</i>` : '';

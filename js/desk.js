@@ -7,15 +7,18 @@
 //     (it takes the place of the quick row and the thumb row);
 //   · Mixer: a channel strip per layer (Click, Beat, Bass, Drone, Arp), a fader with mute and solo, and the layer's menu;
 //   · two XY pads: Tape (across = wow + flutter, up = hiss + saturation + age) and the Drone's sound (across = the
-//     Synth's Notes, fuller to the right; up = its Tone, brighter to the top).
+//     Synth's Notes, fuller to the right; up = its Tone, brighter to the top);
+//   · the Vowel pad (2026-12-16): a vowel chart that puts formants on the drone (vowel.js), with the drone's harmonics
+//     under the mouth's curve.
 // As in Layers, every control mirrors a Setup control (sets its value or clicks it and fires the same event), so the
 // app's own handlers do the work and nothing here writes S. Mute and solo are the one thing of its own: they set a
 // level to 0 and remember what it was (kept on the phone, in `backtrack-desk`).
-import { $, openSheet, openSub } from './ui.js';
-import { NOTES, TONES } from './synth.js';
+import { $, openSheet, openSub, vowelWords } from './ui.js';
+import { NOTES, TONES, levelsOf } from './synth.js';
+import { VOWELS, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R } from './vowel.js';
 
 import { track } from './usage.js';
-import { LINK_MIX, S, describe, progOffs, progEvery, progCode } from './state.js';
+import { LINK_MIX, S, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes } from './state.js';
 import { chordNow } from './staff.js';
 import { clock } from './groove.js';
 import { heardPos } from './clock.js';
@@ -195,7 +198,7 @@ function channel(c){
 // ---- XY pads ----
 // A pad: a box with a dot. onAt(x, y, phase) gets 0…1 from left and from the bottom; dot() says where to draw it (or null).
 function pad(label, cls, onAt, dot){
-  const p = el('div', 'dpad ' + cls); p.id = 'pad-' + cls.slice(1); p.setAttribute('role', 'group');   // the id names its touches in the usage log p.setAttribute('aria-label', label);
+  const p = el('div', 'dpad ' + cls); p.id = 'pad-' + cls.slice(1); p.setAttribute('role', 'group'); p.setAttribute('aria-label', label);   // the id names its touches in the usage log
   const d = el('span', 'ddot'); p.append(d);
   let drag = false, raf = 0, last = null;
   const at = e => { const r = p.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((r.bottom - e.clientY) / r.height, 0, 1)]; };
@@ -270,6 +273,92 @@ function dronePanel(){
     const syn = $('wash').value === 'synth';
     read.textContent = !syn ? 'Touch the pad to play the Synth (the Wash has one sound).'
       : `${opt('snp')} · ${(TONES.find(t => t[0] === tone()) || [, 'your own tone'])[1]}${$('snp').value === 'custom' ? ' (your own notes: touch to pick a set)' : ''}`; };
+  return { node:box, sync };
+}
+
+// ---- the Vowel pad (2026-12-16, David: "Vowel on its own would be helpful for understanding and practice before adding
+//      to the drone"). A vowel chart: front vowels left, back right, close at the top, open at the bottom, so across is F2
+//      and up is F1 (both logarithmic, vowel.js padOf). The eleven vowels sit where the averages put them; a drag moves the
+//      mouth anywhere between, and lets go on a vowel's name when it ends near one. Behind the chart, faint lines where the
+//      Synth's root has a harmonic (across for F2, up for F1): where the dot meets them, a formant lands on a harmonic.
+//      Under it, the source and the filter: the drone's harmonics as stems, scaled by the mouth's curve. ----
+const SNAP = .045;
+const cssVar = (e, k) => getComputedStyle(e).getPropertyValue(k).trim();
+// The drone's root now (the chord sounding, or the key's home when stopped), and whether its harmonics are known
+// (the Synth's are; the Wash is a recording).
+function droneRoot(){
+  const run = document.body.dataset.running === 'true' && clock.tl;
+  const bar = run ? Math.max(0, clock.tl.at(heardPos(performance.now())).bar) : 0, d = droneAt(bar, S, run ? clock.tl.routine : null);
+  return S.dsrc === 'synth' ? { f0: synthF(d), synth: true } : { f0: FREQ[d.key] * d.rate * tuning(), synth: false };
+}
+// The Synth's spectrum on its root: each note n with its tone's harmonics k sounds harmonic n·k.
+function synthSpectrum(){
+  const nl = levelsOf(playedNotes(S)), tl = levelsOf(S.stone), a = new Float32Array(64);
+  for(let n = 1; n <= 16; n++) for(let k = 1; k <= 16; k++) if(n * k <= 64) a[n * k - 1] += nl[n - 1] * tl[k - 1];
+  return a;
+}
+function vowelPanel(){
+  const box = el('div', 'dpanel dvpanel'); box.dataset.pane = 'vowel';
+  const sel = mirrorSel('gvowel', 'Vowel', 'dsel dsrc');
+  const head = el('div', 'dphead'); head.append(sel.node);
+  const setV = (id, f) => {   // through Setup: the menu for a named vowel, the hidden field for a place on the pad
+    if(id){ if($('gvowel').value !== id || S.vowel !== id){ $('gvowel').value = id; fire($('gvowel'), 'change'); } }
+    else { const v = `${Math.round(f[0] / 5) * 5}.${Math.round(f[1] / 5) * 5}`; if(S.vowel !== 'x' || S.vf !== v){ $('vxy').value = v; fire($('vxy'), 'change'); } }
+  };
+  const xy = pad('Vowel: across from front to back vowels (F2), up from open to close (F1)', 'dvowel', (x, y) => {
+    const n = nearest(x, y);
+    if(n.d < SNAP) setV(n.v[0]); else setV(null, fromPad(x, y));
+  }, () => { const sp = vowelSpec({ ...S, mode:'groove' }); return sp ? padOf(sp.f[0], sp.f[1]) : null; });
+  const cv = el('canvas', 'dvgrid'); cv.setAttribute('aria-hidden', 'true'); xy.node.prepend(cv);
+  for(const v of VOWELS){ const [x, y] = padOf(v[4], v[5]), l = el('span', 'dvlab'); l.dataset.v = v[0];
+    l.append(el('b', null, v[2]), el('small', null, v[3])); l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; xy.node.append(l); }
+  const spec = el('canvas', 'dvspec'); spec.setAttribute('role', 'img');
+  const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
+  const note = el('p', 'dvnote', 'Averages for men’s voices (Hillenbrand, 1995); a bass voice sits lower. Move the dot until it sounds like your own vowel.');
+  const axes = el('p', 'dvax', 'front ← → back · close ↑ ↓ open');
+  box.append(head, axes, xy.node, spec, read, note);
+  let sig = '';
+  const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
+    if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
+  const draw = () => {
+    if(box.hidden || !box.isConnected || box.offsetParent === null) return;
+    const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' }), k = [R.f0.toFixed(2), R.synth, S.snotes, S.stone, JSON.stringify(sp), document.documentElement.dataset.theme || '', box.clientWidth].join('|');
+    if(k === sig) return; sig = k;
+    const muted = cssVar(box, '--text-muted'), line = cssVar(box, '--border-color'), acc = cssVar(box, '--ch-drone') || cssVar(box, '--primary'), txt = cssVar(box, '--text');
+    // the chart's harmonic lines
+    { const [w, h, d] = size(cv), g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+      if(R.synth){ g.strokeStyle = line; g.lineWidth = d; g.fillStyle = muted; g.font = `${10 * d}px system-ui, sans-serif`;
+        let lx = -1e9;   // (a harmonic's number only where there's room for it)
+        for(let n = 1; n * R.f0 <= F2R[1]; n++){ const f = n * R.f0;
+          if(f >= F2R[0]){ const x = padOf(F1R[0], f)[0] * w; g.globalAlpha = .55; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.globalAlpha = .8;
+            if(Math.abs(x - lx) > 18 * d){ g.fillText(n, x + 2 * d, h - 4 * d); lx = x; } }
+          if(f >= F1R[0] && f <= F1R[1]){ const y = (1 - padOf(f, F2R[0])[1]) * h; g.globalAlpha = .55; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.globalAlpha = .8; g.fillText(n, w - 16 * d, y - 3 * d); } }
+        g.globalAlpha = 1; } }
+    // the source and the filter: 50 Hz … 4 kHz across, harmonics as stems, the mouth's curve over them
+    { const [w, h, d] = size(spec), g = spec.getContext('2d'); g.clearRect(0, 0, w, h);
+      const lo = 50, hi = 4000, X = f => Math.log(f / lo) / Math.log(hi / lo) * w, top = 16 * d, bot = h - 14 * d, Y = db => top + (bot - top) * Math.min(1, Math.max(0, -db / 42));
+      const src = R.synth ? synthSpectrum() : null, hz = [];
+      for(let i = 0; i <= 160; i++) hz.push(lo * Math.pow(hi / lo, i / 160));
+      const curve = sp ? vowelResponse(sp, hz) : hz.map(() => 0), peak = sp ? Math.max(...curve) : 0;
+      g.fillStyle = muted; g.font = `${10 * d}px system-ui, sans-serif`;
+      for(const f of [100, 250, 500, 1000, 2000]){ const x = X(f); g.fillRect(x, bot + 2 * d, d, 3 * d); g.fillText(f >= 1000 ? f / 1000 + 'k' : f, x + 2 * d, h - 2 * d); }
+      if(src){ const smax = Math.max(...src) || 1; let best = -1e9, n = 0;
+        for(let m = 1; m <= 64; m++){ const f = m * R.f0; if(f > hi || !src[m - 1]) continue; if(f < lo) continue;
+          const db = 20 * Math.log10(src[m - 1] / smax) + (sp ? vowelResponse(sp, [f])[0] - peak : 0); if(db > best){ best = db; n = m; }
+          g.fillStyle = acc; g.globalAlpha = .9; const x = X(f); g.fillRect(x - d, Y(db), 2 * d, bot - Y(db)); }
+        g.globalAlpha = 1; spec.dataset.top = n; }
+      if(sp){ g.strokeStyle = txt; g.lineWidth = 1.5 * d; g.setLineDash([4 * d, 3 * d]); g.beginPath(); hz.forEach((f, i) => { const y = Y(curve[i] - peak); i ? g.lineTo(X(f), y) : g.moveTo(X(f), y); }); g.stroke(); g.setLineDash([]);
+        g.fillStyle = txt; g.font = `600 ${10 * d}px system-ui, sans-serif`; sp.f.forEach((f, i) => g.fillText('F' + (i + 1), X(f) - 6 * d, top - 5 * d)); }
+      spec.setAttribute('aria-label', sp ? `The mouth's curve over the drone: peaks at ${sp.f.join(', ')} hertz` : 'The drone with no vowel'); }
+  };
+  const sync = () => { sel.sync(); xy.sync();
+    for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('on', l.dataset.v === S.vowel);
+    const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' });
+    const near = f => { const n = Math.max(1, Math.round(f / R.f0)); return n; };
+    const t = !sp ? 'Off. Touch the chart to give the drone a vowel.' : vowelWords().line
+      + (R.synth ? ` · F1 near harmonic ${near(sp.f[0])}, F2 near ${near(sp.f[1])}` : '');
+    if(read.textContent !== t) read.textContent = t;
+    draw(); };
   return { node:box, sync };
 }
 
@@ -382,14 +471,14 @@ export function initDesk(){
   const panels = el('div', 'dpanels');
   const mix = el('div', 'dpanel dmix'); mix.dataset.pane = 'mix';
   const chans = CHANNELS.map(channel); mix.append(...chans.map(c => c.node));
-  const tape = tapePanel(), drone = dronePanel();
-  panels.append(mix, tape.node, drone.node);
-  const TABS = [['mix', 'Mixer'], ['tape', 'Tape'], ['drone', 'Drone']];
+  const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel();
+  panels.append(mix, tape.node, drone.node, vowel.node);
+  const TABS = [['mix', 'Mixer'], ['tape', 'Tape'], ['drone', 'Drone'], ['vowel', 'Vowel']];
   const showTab = t => { store.tab = t; keepStore();
     for(const b of tabs.children) b.setAttribute('aria-pressed', b.dataset.t === t);
     for(const p of panels.children) p.hidden = p.dataset.pane !== t; };
   for(const [t, n] of TABS){ const b = el('button', null, n); b.type = 'button'; b.dataset.t = t;
-    b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); }); tabs.append(b); }
+    b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); soon(); }); tabs.append(b); }
   const head = headLine(), dline = chordLine('desk-chords'), focus = focusView(), fhead = headLine();
   focus.node.prepend(fhead.node);
   root.append(head.node, dline.node, tabs, panels);
@@ -410,7 +499,7 @@ export function initDesk(){
     else { const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); } };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, head.sync, fhead.sync, ws.sync, chords, loop];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, head.sync, fhead.sync, ws.sync, chords, loop];
   let raf = 0;
   function refresh(){ raf = 0; for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };

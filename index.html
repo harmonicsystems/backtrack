@@ -460,6 +460,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .fields.arprow{grid-template-columns:1.5fr 1fr 1fr}
 .fields.arprow > *{min-width:0}
 .fields.movesrow > *{min-width:0}
+.fields.vrow{grid-template-columns:1fr 1.5fr; align-items:end}
+.fields.vrow > *{min-width:0}
+.vrow .schint{margin:0 0 4px; line-height:1.3}
 .fields.movesrow:has(#pbarsf[hidden]) #progf{grid-column:span 2}
 .field label{display:block; font-size:var(--fs-sm); font-weight:600; margin-bottom:var(--sp-1)}
 /* Note names (S.acc): a small menu in the Key label's line, so no panel grows. The select is invisible over its short
@@ -828,6 +831,15 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
 .dgx{display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); font-size:10px; color:var(--text-muted); text-align:center; line-height:1.2}
 .dgx span{overflow:hidden; text-overflow:ellipsis}
 .dgy{display:grid; grid-template-rows:repeat(6, minmax(0, 1fr)); font-size:11px; color:var(--text-muted); align-items:center; text-align:right}
+.dvowel{height:min(34dvh, 280px); min-height:190px; background-image:none}
+.dvgrid{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+.dvowel .ddot{width:22px; height:22px; margin:-11px 0 0 -11px; background:var(--ch-drone); box-shadow:0 0 0 7px color-mix(in srgb, var(--ch-drone) 22%, transparent)}
+.dvlab{position:absolute; transform:translate(-50%, -50%); display:grid; justify-items:center; line-height:1; pointer-events:none; color:var(--text)}
+.dvlab b{font:600 17px var(--font-body)} .dvlab small{font-size:9px; color:var(--text-muted); margin-top:1px}
+.dvlab.on b{color:var(--ch-drone)}
+.dvax{margin:-4px 0 6px; font-size:12px; color:var(--text-muted)}
+.dvspec{display:block; width:100%; height:86px; margin-top:8px}
+.dvnote{margin:4px 0 0; font-size:12px; color:var(--text-muted)}
 .dread{margin:8px 0 0; font-size:13px; color:var(--text-muted); min-height:1.4em}
 .dmore{margin-top:4px}
 .dstrip{position:sticky; bottom:0; z-index:5; margin:var(--sp-2) calc(-1 * var(--sp-1)) 0; padding:10px 10px max(10px, env(safe-area-inset-bottom)); background:var(--surface); border-radius:18px 18px 0 0;
@@ -1121,6 +1133,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="schint" id="prognote" hidden></div>
       <button class="btn synthbtn" id="gchords" data-opens="chords" hidden></button>
       <div class="srow mrow"><label class="slider"><span>Drone</span><span class="track"><input type="range" id="wvol" min="0" max="1" step="0.05" value="0.6"></span><output id="wvolout">60</output></label><button class="btn fxbtn" id="gmo" data-opens="dmo"></button></div>
+      <div class="fields vrow"><div class="field"><label for="gvowel">Vowel</label><select id="gvowel" aria-describedby="gvnote"></select></div><p class="schint" id="gvnote"></p><input type="hidden" id="vxy"></div>
       <div class="dend">
         <button class="btn synthbtn" id="gsynth" data-opens="synth" hidden></button>
         <div class="tones" role="group" aria-label="Reference tones">
