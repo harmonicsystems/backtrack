@@ -62,29 +62,38 @@ function pitch(ch, chord, next){
 }
 const SOFT = { r:.6, o:.6 };
 
+// Bar b of the line as notes: [{ at, len, m (midi), lv }], at and len in fractions of the bar (swing included), from
+// the bar's chord { pc, iv } and the next bar's. In a meter other than 4/4 (M = the timeline's meter) the root on each
+// felt beat. Shared by the voice below (live and offline) and the MIDI file (midi.js).
+export function barNotes(L, b, chord, next, M, swing = 50){
+  const out = [];
+  if(!(M.top === 4 && !M.compound)){                                 // 3/4, 6/8, 7/8 …: the root on each felt beat
+    let q = 0;
+    for(const n of M.beats){ out.push({ at: q / M.top, len: n * .85 / M.top, m: midiOf(chord.pc), lv: q ? .85 : 1 }); q += n; }
+    return out;
+  }
+  const len = L.steps.length, off = len > 16 ? (b % 2) * 16 : 0, sw = (swing - 50) / 50;
+  const at = i => (i + (i % 2 ? sw : 0)) / 16;
+  for(let i = 0; i < 16; i++){
+    const ch = L.steps[off + i], m = pitch(ch, chord, next); if(m == null) continue;
+    let j = i + 1; while(j < 16 + len && L.steps[(off + j) % len] === '.') j++;   // the gap to the next note (into the next bar)
+    out.push({ at: at(i), len: (at(j) - at(i)) * L.gate, m, lv: SOFT[ch] || (i === 0 ? 1 : .85) });
+  }
+  return out;
+}
+
 // Put the line's notes for bars [fromBar, toBar) on a clock.
 // T = { c: the context, dest, t0: bar 0 on that clock, line (lineFor's), chordAt(bar) → { pc, iv }, hz(midi) (the
-// phone's tuning), swing (% as machine.js's), rest(bar) → silent bar?, min?, max? }. The count-in is silent; in a
-// meter other than 4/4 the line plays the root on each felt beat.
+// phone's tuning), swing (% as machine.js's), rest(bar) → silent bar?, min?, max? }. The count-in is silent.
 export function scheduleBass(T, tl, fromBar, toBar){
   const L = T.line; if(!L) return;
-  const M = tl.meter, four = M.top === 4 && !M.compound;
   for(let b = Math.max(0, fromBar); b < toBar; b++){
     if(T.rest && T.rest(b)) continue;
-    const t = T.t0 + tl.barStart(b), chord = T.chordAt(b), next = T.chordAt(b + 1);
-    if(!four){                                                       // 3/4, 6/8, 7/8 …: the root on each felt beat
-      let q = 0;
-      for(const n of M.beats){ const p = tl.pulseSecOf(b); note(T, t + q * p, n * p * .85, T.hz(midiOf(chord.pc)), q ? .85 : 1); q += n; }
-      continue;
-    }
-    const len = L.steps.length, off = len > 16 ? (b % 2) * 16 : 0, step = tl.barSecOf(b) / 16, sw = ((T.swing || 50) - 50) / 50 * step;
-    const at = i => i * step + (i % 2 ? sw : 0);
-    for(let i = 0; i < 16; i++){
-      const ch = L.steps[off + i], m = pitch(ch, chord, next); if(m == null) continue;
-      let j = i + 1; while(j < 16 + len && L.steps[(off + j) % len] === '.') j++;   // the gap to the next note (into the next bar)
-      const tt = t + at(i), dur = Math.max(.05, (at(j) - at(i)) * L.gate);
+    const t = T.t0 + tl.barStart(b), bs = tl.barSecOf(b);
+    for(const n of barNotes(L, b, T.chordAt(b), T.chordAt(b + 1), tl.meter, T.swing || 50)){
+      const tt = t + n.at * bs;
       if((T.min != null && tt < T.min) || (T.max != null && tt >= T.max)) continue;
-      note(T, tt, dur, T.hz(m), (SOFT[ch] || (i === 0 ? 1 : .85)));
+      note(T, tt, Math.max(.05, n.len * bs), T.hz(n.m), n.lv);
     }
   }
 }

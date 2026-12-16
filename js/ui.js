@@ -10,6 +10,7 @@ import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { GENRES, EVERY, genreOf, dealInfo } from './shuffle.js';
 import { LINES as BASSLINES, BEAT_LINE, lineOf, lineFor } from './bass.js';
+import { midiFile, midiParts } from './midi.js';
 import { renderRate, outEqApply, outAnalyser } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
 import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
@@ -569,6 +570,7 @@ function audWhat(){
 }
 function audSync(){
   const b = $('audsave'), h = $('audhint');
+  $('midisave').hidden = S.mode !== 'groove';
   if(aud && aud.key !== audKey()) aud = null;                      // the setup changed: that file is for another one
   if(aud && aud.file){ b.textContent = 'Share audio file'; b.disabled = false; h.textContent = `Ready, ${mbOf(aud.file.size)}: to Files, AirDrop or another app.`; return; }
   if(aud){ b.textContent = `Making… ${Math.round(aud.pct * 100)}%`; b.disabled = true; h.textContent = 'Keep BackTrack open while it’s made.'; return; }
@@ -592,7 +594,23 @@ async function audTap(){
     if(aud === mine){ mine.file = file; audSync(); }
   }catch(e){ if(aud === mine){ aud = null; audSync(); toast('Couldn’t make the audio file.'); } }
 }
+// ---- Save as MIDI (Groove): the same length as the audio file, made at once (midi.js) and shared straight from the tap ----
+async function midiTap(){
+  if(S.mode !== 'groove') return;
+  const min = +$('audlen').value, p = midiParts();
+  let r;
+  try{ r = midiFile(min, homeInfo().name); }catch(e){ console.error(e); toast('Couldn’t make the MIDI file.'); return; }
+  const what = [p.drums && 'drums', p.bass && 'bass', 'chords', p.click && 'click'].filter(Boolean).join(', ');
+  const note = `MIDI: ${what}, ${r.bars} bars.` + (p.loop ? ' The drum loop is a recording, so it has no notes: try Sound ▸ Machine.' : !p.bass ? ' Turn on Bass for a bass track.' : '');
+  try{
+    const f = r.file, fits = navigator.canShare && navigator.canShare({ files:[f] });
+    if(fits) await navigator.share({ files:[f], title:f.name });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
+    toast(note, { ms:6000 });
+  }catch(e){ if(!e || e.name !== 'AbortError') toast('Couldn’t share the MIDI file.'); }
+}
 export function initAudioFile(){
+  $('midisave').addEventListener('click', midiTap);
   try{ const v = localStorage.getItem(AUDLEN); if(v && $('audlen').querySelector(`option[value="${v}"]`)) $('audlen').value = v; }catch(e){}
   $('audlen').addEventListener('change', () => { try{ localStorage.setItem(AUDLEN, $('audlen').value); }catch(e){} audSync(); });
   $('audsave').addEventListener('click', audTap);

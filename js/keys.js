@@ -33,7 +33,7 @@ function leftRoot(root, rh){ let m = 48 + root; if(rh.length && Math.min(...rh) 
 // (voice-led through its four inversions); a 9th: the right hand rootless (3 5 7 9, as pianists voice it), the root
 // in the left. Open: left hand root and 5th, right hand the 3rd and the 7th (and the 9th) above it, or the root above a
 // triad's 3rd.
-function voicing(root, q, voice){
+export function voicing(root, q, voice){
   const iv = chordOf(q)[2], dg = m => degOf(root, q, pcOf(m));
   let L = [], Rh = [];
   if(voice === 'root'){ const r = 60 + root; Rh = iv.map(i => r + i); }
