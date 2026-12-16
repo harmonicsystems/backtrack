@@ -660,7 +660,7 @@ export const face = {
     put(word, noiseName()); put(barno, String(min)); put(bword, noiseName()); put(bno, String(min));
   },   // a progression's "on F" / "next: C"
   running(on){
-    document.querySelectorAll('[data-tone]').forEach(b => b.disabled = false);   // (re-)enabled whenever the session starts or stops
+    document.querySelectorAll('[data-tone], #qref').forEach(b => b.disabled = false);   // (re-)enabled whenever the session starts or stops
     const tune = S.mode === 'tune';
     go.setAttribute('aria-label', (on ? 'Stop' : 'Start') + (tune ? ' listening' : '')); go.dataset.running = String(on); document.body.dataset.running = String(on);
     $('sheetgo').setAttribute('aria-label', on ? 'Stop' : 'Start');
@@ -694,7 +694,7 @@ export const face = {
   },
   held(on){
     go.setAttribute('aria-label', on ? 'Resume' : 'Stop' + (S.mode === 'tune' ? ' listening' : ''));
-    document.querySelectorAll('[data-tone]').forEach(b => b.disabled = on);   // a tone would resume the paused session
+    document.querySelectorAll('[data-tone], #qref').forEach(b => b.disabled = on);   // a tone would resume the paused session
     put(hint, on ? 'Tap the circle to resume' : S.mode === 'tune' ? 'Tap the circle to stop listening' : 'Tap the circle to stop');
     if(on){ put(word, 'Paused'); put(bword, 'Paused'); }
   },
