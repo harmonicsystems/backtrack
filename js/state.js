@@ -4,6 +4,7 @@ import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from '
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { lineOf } from './bass.js';
 import { arpOf, ARATES } from './arp.js';
+import { vowelOf, F1R, F2R } from './vowel.js';
 import { NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
 
 // The grooves, slowest to fastest: bpm, the genres that live there, the classical term.
@@ -326,7 +327,7 @@ export function progNote(g = S){
 // len: a session length ('0', minutes, 'l8' loops, 'c20' cycles). count: what the beats view writes in its cells.
 // beat / kit: a drum machine's beat on the click's timeline (machine.js; '' = none) and the machine that plays it.
 // tobpm / tokey: where a session with a length arrives (Setup ▸ Practice ▸ Tempo ramp ▸ Over the session): '' keeps.
-export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off', arp:'off', arate:'8', aoct:'1'};
+export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off', arp:'off', arate:'8', aoct:'1', vowel:'0', vf:''};
 // Classical terms by tempo, matching the grooves' column (60 Largo · 72 Adagio · 88/96 Andante · 108 Moderato · 120/128 Allegro).
 export const TERMS = [[40,'Largo'],[66,'Adagio'],[76,'Andante'],[108,'Moderato'],[120,'Allegro'],[156,'Vivace'],[176,'Presto'],[200,'Prestissimo']];
 export function termFor(bpm){ let i = 0; while(i + 1 < TERMS.length && bpm >= TERMS[i + 1][0]) i++; return { name:TERMS[i][1], lo:TERMS[i][0], hi: i + 1 < TERMS.length ? TERMS[i + 1][0] - 1 : 240 }; }
@@ -597,6 +598,10 @@ export function conform(){
   if(S.arp !== 'off' && !arpOf(S.arp)) S.arp = 'off';
   if(!ARATES.some(r => r[0] === S.arate)) S.arate = '8';
   if(S.aoct !== '2') S.aoct = '1';
+  // the vowel: a named one, or a place on the pad (F1.F2 in Hz, within the pad's chart); anything else is off
+  { const m = /^(\d{3,4})\.(\d{3,4})$/.exec(S.vf || ''), cl = (v, r) => Math.round(Math.max(r[0], Math.min(r[1], v)));
+    S.vf = m ? cl(+m[1], F1R) + '.' + cl(+m[2], F2R) : '';
+    if(S.vowel !== '0' && !vowelOf(S.vowel) && !(S.vowel === 'x' && S.vf)) S.vowel = '0'; }
   if(S.sound === 'drums'){
     S.meter = '4'; S.group = ''; S.beat = '';
     if(!TEMPOS.includes(S.bpm)) S.bpm = TEMPOS.reduce((a, b) => Math.abs(b - S.bpm) < Math.abs(a - S.bpm) ? b : a);
@@ -715,6 +720,7 @@ export function presetString(mode = S.mode){
   if(S.count !== 'off') t.push('n' + S.count[0]);
   if(S.bass !== 'off') t.push('l' + S.bass);                       // the bass line: lbeat (the beat's own), lplain, lfunk …
   if(S.arp !== 'off') t.push('ar' + S.arp + (S.arate === '8' ? '' : '.' + S.arate) + (S.aoct === '2' ? '.o2' : ''));   // the arpeggio: arup, arud.16, aralb.3.o2
+  if(S.vowel !== '0') t.push('v' + (S.vowel === 'x' ? 'x' + S.vf : S.vowel));   // the vowel on the drone: vah, vee, vx520.1400 (F1.F2 from the pad)
   t.push(...fxTokens());
   return t.join('/');
 }
@@ -834,6 +840,7 @@ export function applyPreset(str){
     else if(t[0]==='a'){ const g = /^(\d{2,3})?(?:\.([A-G]b?))?$/.exec(v); if(g && v){ S.tobpm = g[1] || ''; S.tokey = g[2] || ''; } }   // where it arrives (conform checks)
     else if(t==='nn') S.count = 'num'; else if(t==='ns') S.count = 'syl';
     else if(t[0]==='l' && (v === 'beat' || lineOf(v))) S.bass = v;
+    else if(t[0]==='v'){ const g = /^x(\d{3,4}\.\d{3,4})$/.exec(v); if(vowelOf(v)) S.vowel = v; else if(g){ S.vowel = 'x'; S.vf = g[1]; } }
   }
   if(S.beat && !kSeen) S.click = 'off';                  // a drum machine plays without the click unless the link says
   conform();

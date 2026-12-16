@@ -2,6 +2,7 @@
 import { S, FREQ, washWanted, droneVol, tuning, synthSpec, synthVoicing, droneAt, progChord } from './state.js';
 import { makeBank } from './synth.js';
 import { makeFx, fxSpec } from './fx.js';
+import { makeVowel, vowelSpec } from './vowel.js';
 import { makeOutEq } from './outeq.js';
 
 export let ctx = null;
@@ -55,7 +56,10 @@ export function ensureCtx(){
     bus.swellLP.type = 'lowpass'; bus.swellLP.Q.value = .5; bus.swellLP.frequency.value = 20000;
     // the backing's effects (fx.js): the drums and the drone pass through them on the way to the session's fade
     fx = makeFx(ctx, bus.session); bus.drums.disconnect(); bus.drums.connect(fx.drums);
-    bus.wash.connect(bus.swellLP).connect(bus.swellAmp).connect(fx.drone);
+    // the vowel (vowel.js): formants on the drone, the Wash's or the Synth's, before the swell (a breath's brightness)
+    vow = makeVowel(ctx, true); vow.set(vowelSpec(S), true);
+    if(!vowTimer) vowTimer = setInterval(() => { if(vow) vow.match(); }, 250); vowKey = JSON.stringify(vowelSpec(S));
+    bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(fx.drone);
     bus.arp = ctx.createGain(); bus.arp.connect(fx.drone);          // the arpeggio (arp.js) shares the drone's space: its reverb, pan and tape
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
     bus.drums.gain.value = +S.dvol; bus.wash.gain.value = droneVol(); bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol; bus.bass.gain.value = +S.bvol; bus.arp.gain.value = +S.avol;
@@ -127,6 +131,13 @@ export function fxApply(){
   const s = fxSpec(S), k = keyOf(s);
   if(k === fxKey && fx.built) return fx.level(S.dvol);
   fxKey = k; fx.built = true; fx.set(s);
+}
+// The vowel on the drone: glides to the new formants when they change (a drag on the Desk's pad, the Vowel menu).
+let vow = null, vowKey = '', vowTimer = 0;
+export function vowelApply(){
+  if(!vow) return;
+  const s = vowelSpec(S), k = JSON.stringify(s);
+  if(k !== vowKey){ vowKey = k; vow.set(s); }
 }
 export function fxTempo(quarter, at){ if(fx) fx.tempo(quarter, at); }
 // The drone's pan, in time with the groove's bars (groove.js), and back to the middle when it stops.

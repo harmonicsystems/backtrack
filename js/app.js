@@ -1,7 +1,7 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, LAYERS, DESK, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames } from './state.js';
-import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply } from './audio.js';
+import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
@@ -67,7 +67,7 @@ function mediaMeta(){
 }
 let guideKey = '';
 function update(){
-  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); noteChange();
+  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); vowelApply(); noteChange();
   const gk = [S.key, S.tinst, S.tlines, S.treg, S.acc].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
   if(!running) tuneIdle();
 }
@@ -393,7 +393,7 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 //      asked for; stopWhy = why the next stop happens (a timer, or you). ----
 let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
-  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; if(S.arp !== 'off') o.arp = S.arp + '.' + S.arate + '.' + S.aoct; }
+  if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; if(S.arp !== 'off') o.arp = S.arp + '.' + S.arate + '.' + S.aoct; if(S.vowel !== '0') o.vowel = S.vowel === 'x' ? S.vf : S.vowel; }
   if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; }
   return o; };
 function trackStop(){
@@ -675,6 +675,9 @@ bind('wvol', 'input', () => { if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
 $('bline').addEventListener('change', () => { S.bass = $('bline').value; conform(); update(); if(running && runMode === 'groove') bassRefresh(); });
 bind('bvol', 'input', () => { if(ctx) fadeTo(bus.bass.gain, +S.bvol, .05); });
 // Setup ▸ Drone ▸ Motion ▸ Arpeggio: a new pattern, rate or range plays from the next bar line; the level glides.
+// the vowel on the drone: the menu, or a place on the Desk's pad (F1.F2 in Hz, through the hidden #vxy)
+$('gvowel').addEventListener('change', () => { S.vowel = $('gvowel').value; conform(); update(); });
+$('vxy').addEventListener('change', () => { const v = $('vxy').value; if(/^\d{3,4}\.\d{3,4}$/.test(v)){ S.vowel = 'x'; S.vf = v; } else S.vowel = v || '0'; conform(); update(); });
 for(const id of ['apat', 'arate', 'aoct']) $(id).addEventListener('change', () => { S[id === 'apat' ? 'arp' : id] = $(id).value; conform(); update(); if(running && runMode === 'groove') arpRefresh(); });
 bind('avol', 'input', () => { if(ctx) fadeTo(bus.arp.gain, +S.avol, .05); });
 bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); bassRefresh(); } } });   // (a key walk starts over from the new key)
