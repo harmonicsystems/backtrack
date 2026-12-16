@@ -617,6 +617,7 @@ function quickShow(){
   $('qbpmdn').disabled = S.bpm <= list[0]; $('qbpmup').disabled = S.bpm >= list[list.length - 1];
   // the full-screen view's twin of the row: same labels, same state
   $('bqkey').textContent = $('qkey').textContent; $('bqbpm').firstChild.textContent = S.bpm;
+  $('bqref').textContent = $('qrefv').textContent; document.querySelector('#bquick .qref').classList.toggle('on', $('qref').classList.contains('on'));
   document.querySelectorAll('#bquick [data-q]').forEach(b => { const m = $(b.dataset.q); b.disabled = m.disabled; b.setAttribute('aria-label', m.getAttribute('aria-label')); });
   if(document.body.dataset.still) kick();   // the still picture follows a new key or tempo
 }
@@ -856,6 +857,31 @@ for(const [sel, inp] of [['len', 'lenat'], ['blen', 'blenat'], ['nlen', 'nlenat'
 bind('count', 'change');
 // A tone needs a running context, and resuming it would un-pause a held session, so tones wait while paused.
 document.querySelectorAll('[data-tone]').forEach(b => b.addEventListener('click', () => { if(!held) tone(rootFreq() * +b.dataset.tone, .12, 2.2); }));
+// The quick row's Root (also the full-screen bar's and the Desk's): the root of the chord sounding now, a reference to
+// find it by voice or instrument. Playing, it's the drone's own root this bar (a progression's chord, a ladder's step, a
+// walk's key: exactly the drone's pitch, octave aside); stopped, the key's home note. Folded into G2…F♯3, a bass voice's
+// middle, with the tones' own 2nd and 3rd harmonics so a phone's speaker carries it.
+let refShow = 0;
+function refNow(){
+  const live = running && runMode === 'groove' && clock.live && clock.tl && ctx;
+  const b = live ? Math.max(-1, clock.tl.at(ctx.currentTime - clock.t0).bar) : -1;
+  const d = live ? droneAt(b, S, walk()) : null;
+  let f = d ? FREQ[d.key] * d.rate * tuning() : FREQ[S.key] * tuning();
+  while(f < 97.5) f *= 2; while(f >= 195) f /= 2;
+  const note = d ? d.note : S.key;
+  const name = !d ? keyLabel(S.key) : walk() ? keyLabel(note) : progCode() === 'ld' ? ladNote(S, ladderOff(b), ladderDown(b)) : chordLabel(note, S, '');
+  const chord = d && progCode() !== 'off' && progCode() !== 'ld' ? (walk() ? keyLabel(note) + chordSuffix(progChord(b)) : chordLabel(note, S, progChord(b))) : '';
+  return { f, name, chord, bar: live ? b : null };
+}
+$('qref').addEventListener('click', () => {
+  if(held) return;                                          // a tone would resume a paused session (as the Drone panel's)
+  const r = refNow();
+  tone(r.f, .14, 2.6);
+  const lab = $('qrefv'); lab.textContent = r.name; $('qref').classList.add('on');
+  clearTimeout(refShow); refShow = setTimeout(() => { lab.textContent = ''; $('qref').classList.remove('on'); quickShow(); }, 2600);
+  quickShow();
+  track('ref', { note: r.name, ...(r.chord ? { chord: r.chord } : {}), hz: Math.round(r.f * 10) / 10, playing: r.bar !== null });
+});
 
 // ---- Setup ▸ Programming ----
 $('pgon').addEventListener('click', e => {

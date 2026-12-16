@@ -140,6 +140,11 @@ body:not([data-mode="groove"]) .quick{display:none}
 .qbtn:disabled{opacity:.35; cursor:default}
 .qval{min-width:4.2ch; text-align:center; font-weight:600; font-variant-numeric:tabular-nums}
 .qval small{font-size:11px; font-weight:400; color:var(--text-muted); margin-left:3px}
+.qbtn.qref{border-left:var(--border-w) solid var(--border-color); border-radius:0 999px 999px 0; font-size:15px; font-weight:600}
+.qbtn.qref svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; vertical-align:middle}
+.qbtn.qref .qrefv:empty{display:none} .qbtn.qref:has(.qrefv:not(:empty)) svg{display:none}
+.qbtn.qref.on{color:var(--primary)}
+@media (max-width: 360px){ .quick{gap:var(--sp-2)} .quick .qbtn{width:34px} }
 /* the thumb row: big, round, one-handed */
 .thumbs{display:flex; justify-content:center; gap:clamp(8px, 2.6vw, var(--sp-3)); margin-top:var(--sp-2); transition:opacity .4s ease}
 body[data-running="true"] .thumbs .thumb{opacity:.55}
@@ -789,6 +794,7 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip){display:none}
 .dsep{width:1px; height:30px; background:var(--border-color)}
 .dbtn{width:44px; height:44px; border:0; border-radius:10px; background:var(--bg-raised); color:var(--text); font:600 20px var(--font-body); padding:0; cursor:pointer; touch-action:manipulation; display:grid; place-items:center}
 .dbtn:disabled{opacity:.35; cursor:default}
+.dref, .dstrip .dshuf{flex:none} .dref{font-size:16px} .dref span:empty{display:none} .dref:has(span:not(:empty)) svg{display:none} .dref.on{color:var(--primary)}
 .dbtn svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
 .dval{min-width:3.4ch; text-align:center; font-weight:700; font-size:20px; font-variant-numeric:tabular-nums; display:grid; line-height:1.05}
 .dval small{font-size:11px; font-weight:500; color:var(--text-muted)}
@@ -902,8 +908,8 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <div class="tline" id="tline" aria-hidden="true" data-idle="true"><canvas id="tlinec"></canvas><span class="tidle">Sing or play, and your line appears here</span></div>
     <button class="guidebtn meta" id="guidebtn" aria-label="Open Setup"><span class="title" id="ptitle" style="display:inline-block">96 bpm</span> · <span id="partist" style="display:inline-block">Wash in C</span></button>
     <div class="hint" id="hint" aria-hidden="true">Tap the circle to stop</div>
-    <div class="quick" id="quick" role="group" aria-label="Key and tempo">
-      <span class="qgroup"><button class="qbtn" id="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="qkey" aria-live="polite">C</span><button class="qbtn" id="qkeyup" aria-label="Key up a half step">›</button></span>
+    <div class="quick" id="quick" role="group" aria-label="Key, tempo and root">
+      <span class="qgroup"><button class="qbtn" id="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="qkey" aria-live="polite">C</span><button class="qbtn" id="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" id="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="qrefv" aria-live="polite"></span></button></span>
       <span class="qgroup"><button class="qbtn" id="qbpmdn" aria-label="Slower">−</button><span class="qval" id="qbpm" aria-live="polite">96<small>bpm</small></span><button class="qbtn" id="qbpmup" aria-label="Faster">+</button></span>
     </div>
   </div>
@@ -1481,7 +1487,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <button class="lbtn" data-l="hide">Hide</button>
     <button class="lbtn" data-l="show" id="lb-show">Lab</button>
   </div>
-  <div class="bquick" id="bquick" role="group" aria-label="Key, tempo and shuffle"><span class="qgroup"><button class="qbtn" data-q="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="bqkey">C</span><button class="qbtn" data-q="qkeyup" aria-label="Key up a half step">›</button></span><span class="qgroup"><button class="qbtn" data-q="qbpmdn" aria-label="Slower">−</button><span class="qval" id="bqbpm">96<small>bpm</small></span><button class="qbtn" data-q="qbpmup" aria-label="Faster">+</button></span><span class="qgroup bshuf"><button class="qbtn" data-q="shufbtn" aria-label="Shuffle: next deal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg></button><span class="shufpick"><span class="shufshow" aria-hidden="true">Genre</span><select class="shufsel" id="bshufsel" aria-label="Shuffle genre"></select></span></span></div>
+  <div class="bquick" id="bquick" role="group" aria-label="Key, tempo and shuffle"><span class="qgroup"><button class="qbtn" data-q="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="bqkey">C</span><button class="qbtn" data-q="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" data-q="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="bqref"></span></button></span><span class="qgroup"><button class="qbtn" data-q="qbpmdn" aria-label="Slower">−</button><span class="qval" id="bqbpm">96<small>bpm</small></span><button class="qbtn" data-q="qbpmup" aria-label="Faster">+</button></span><span class="qgroup bshuf"><button class="qbtn" data-q="shufbtn" aria-label="Shuffle: next deal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg></button><span class="shufpick"><span class="shufshow" aria-hidden="true">Genre</span><select class="shufsel" id="bshufsel" aria-label="Shuffle genre"></select></span></span></div>
   <div class="bottom"><span class="vpick" id="vpick"><button data-d="-1" aria-label="Previous view">‹</button><span id="vname" aria-live="polite">Grid</span><button data-d="1" aria-label="Next view">›</button></span><span class="labdiag" id="labdiag"></span><span id="bhint">Tap anywhere to stop</span><span class="bstill"><button class="btn" id="bsetup">Setup</button><button class="btn" id="bclose" aria-label="Close full screen">✕</button></span></div>
 </div>
 </div>
