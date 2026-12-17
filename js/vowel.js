@@ -111,24 +111,24 @@ export function nearest(x, y){
 //   glide: locus → vowel (s, from the vowel's onset) · late: the voice's return after the onset (/t/'s aspiration)
 //   noise: [centre Hz, Q, level against the drone, from, to (s, against the vowel's onset)]
 export const CONS = {
-  d: { ipa:'d', L:[250, 1700, 2600], pre:.055, amp:.12, glide:.04, noise:[3300, 1.2, .2, 0, .012] },
-  t: { ipa:'t', L:[250, 1700, 2600], pre:.06, amp:.02, glide:.05, late:.045, noise:[3600, 1, .4, 0, .055] },
+  d: { ipa:'d', L:[250, 1700, 2600], pre:.055, amp:.18, glide:.04, noise:[3300, 1.2, .1, 0, .015] },
+  t: { ipa:'t', L:[250, 1700, 2600], pre:.06, amp:.05, glide:.05, late:.045, noise:[3600, 1, .2, 0, .055] },
   r: { ipa:'ɹ', L:[330, 1150, 1550], pre:.06, amp:.55, glide:.11 },
   m: { ipa:'m', L:[260, 900, 2200], pre:.08, amp:.28, glide:.05 },
-  f: { ipa:'f', L:[260, 900, 2200], pre:.1, amp:.03, glide:.05, noise:[4500, .6, .25, -.1, 0] },
-  s: { ipa:'s', L:[260, 1700, 2600], pre:.11, amp:.03, glide:.05, noise:[6000, 2, .5, -.11, 0] },
+  f: { ipa:'f', L:[260, 900, 2200], pre:.1, amp:.08, glide:.05, noise:[4500, .6, .15, -.1, 0] },
+  s: { ipa:'s', L:[260, 1700, 2600], pre:.11, amp:.08, glide:.05, noise:[6000, 2, .3, -.11, 0] },
   l: { ipa:'l', L:[350, 1000, 2700], pre:.07, amp:.45, glide:.08 },
   // for your own syllables (2026-12-17, David's warm-ups: ma me mi mo mu, nah): the same sources, the same guesses
   n: { ipa:'n', L:[250, 1700, 2600], pre:.08, amp:.28, glide:.05 },
-  b: { ipa:'b', L:[250, 900, 2200], pre:.055, amp:.12, glide:.04, noise:[1500, .8, .12, 0, .01] },
-  p: { ipa:'p', L:[250, 900, 2200], pre:.06, amp:.02, glide:.05, late:.045, noise:[1500, .7, .35, 0, .055] },
-  g: { ipa:'g', L:[250, 1900, 2200], pre:.055, amp:.12, glide:.05, noise:[2300, 2, .25, 0, .015] },
-  k: { ipa:'k', L:[250, 1900, 2200], pre:.06, amp:.02, glide:.05, late:.05, noise:[2400, 1.5, .45, 0, .06] },
+  b: { ipa:'b', L:[250, 900, 2200], pre:.055, amp:.18, glide:.04, noise:[1500, .8, .06, 0, .012] },
+  p: { ipa:'p', L:[250, 900, 2200], pre:.06, amp:.05, glide:.05, late:.045, noise:[1500, .7, .18, 0, .055] },
+  g: { ipa:'g', L:[250, 1900, 2200], pre:.055, amp:.18, glide:.05, noise:[2300, 2, .12, 0, .018] },
+  k: { ipa:'k', L:[250, 1900, 2200], pre:.06, amp:.05, glide:.05, late:.05, noise:[2400, 1.5, .22, 0, .06] },
   v: { ipa:'v', L:[260, 900, 2200], pre:.09, amp:.25, glide:.05, noise:[4500, .6, .12, -.09, 0] },
   z: { ipa:'z', L:[260, 1700, 2600], pre:.1, amp:.25, glide:.05, noise:[6000, 2, .3, -.1, 0] },
   w: { ipa:'w', L:[300, 700, 2200], pre:.06, amp:.55, glide:.11 },
   y: { ipa:'j', L:[280, 2200, 3000], pre:.06, amp:.6, glide:.11 },
-  h: { ipa:'h', L:null, pre:.08, amp:.02, glide:.01, noise:[1500, .5, .3, -.08, 0] },   // no locus: the mouth is already the vowel's
+  h: { ipa:'h', L:null, pre:.08, amp:.05, glide:.01, noise:[1500, .5, .2, -.08, 0] },   // no locus: the mouth is already the vowel's
 };
 // A syllable's vowel, spelled as warm-ups write it (the Italian way): a ah, e ay (Re, me), i ee, o oh, u oo; or spelled
 // out: ee ih ay eh ah aw oh oo uh (ai = ay). The longest spelling wins (nah is n + ah, nay n + ay). Do Re Mi … read the same.
@@ -241,9 +241,9 @@ export function makeVowel(c, live, level = .12){
         if(cn.noise){ const [fc, q, lv, a, b] = cn.noise, s = Math.max(c.currentTime, at + a * k), e = Math.max(s + .004, at + b * k);
           nf.frequency.setValueAtTime(fc, Math.max(c.currentTime, s - .01)); nf.Q.setValueAtTime(q, Math.max(c.currentTime, s - .01));
           // the noise's level against the drone: white noise through this band is about .58·√(band / Nyquist) loud
-          ng.gain.setTargetAtTime(lv / (.58 * Math.sqrt(Math.min(1, fc / q / (c.sampleRate / 2)))), s, .004); ng.gain.setTargetAtTime(0, e, .008); }
+          ng.gain.setTargetAtTime(lv / (.58 * Math.sqrt(Math.min(1, fc / q / (c.sampleRate / 2)))), s, cn.late || a < 0 ? .012 : .006); ng.gain.setTargetAtTime(0, e, .015); }   // eased in and out (v108: the bursts' attack was too sharp)
         to(F, at, cn.glide * k / 3);                                       // the release: locus → vowel, ~95 % there after `glide`
-        env.gain.setTargetAtTime(1, at + (cn.late || 0) * k, .008);
+        env.gain.setTargetAtTime(1, at + (cn.late || 0) * k, .015);
       } else { to(F, at, .02); env.gain.setTargetAtTime(1, at, .008); }
     },
     hold(syl, voice = VOICE){ const p = sylParts(syl); if(p) this.set({ f: formants(vowelOf(p.v), voice) }); },
