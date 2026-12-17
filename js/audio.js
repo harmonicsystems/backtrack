@@ -137,8 +137,13 @@ let vow = null, vowKey = '', vowTimer = 0;
 export function vowelApply(){
   if(!vow) return;
   const s = vowelSpec(S), k = JSON.stringify(s);
-  if(k !== vowKey){ vowKey = k; vow.set(s); }
+  if(k === vowKey) return false;
+  vowKey = k; vow.hush(); vow.set(s); return true;                  // (a change: groove.js sings the syllables again, sylRefresh)
 }
+// Solfège on the drone: a syllable whose vowel lands at `at` (groove.js, bar by bar), the vowel now, or nothing scheduled.
+export function vowelSay(syl, at, room){ if(vow && vowelSpec(S)) vow.say(syl, at, room, S.voice); }
+export function vowelHold(syl){ if(vow && vowelSpec(S)) vow.hold(syl, S.voice); }
+export function vowelHush(){ if(vow){ vow.hush(); const s = vowelSpec(S); if(s && !s.sol) vow.set(s); } }
 export function fxTempo(quarter, at){ if(fx) fx.tempo(quarter, at); }
 // The drone's pan, in time with the groove's bars (groove.js), and back to the middle when it stops.
 export function fxPanBar(b, at, barSec, beats){ if(fx) fx.panBar(b, at, barSec, beats); }

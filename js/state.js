@@ -250,7 +250,17 @@ export function stepSyl(bar, g = S){
   const offs = progOffs(g), i = bar < 0 ? 0 : Math.floor(bar / progEvery(g)) % offs.length, off = offs[i];
   return SOL_NUM[(((walksDown(g) ? -off : off) % 12) + 12) % 12];
 }
-const SOL_NUM = ['Do','Ra','Re','Me','Mi','Fa','Fi','Sol','Le','La','Te','Ti'];   // as the numerals: I ♭II II ♭III III IV ♯IV V ♭VI VI ♭VII VII
+const SOL_NUM = ['Do','Ra','Re','Me','Mi','Fa','Fi','Sol','Le','La','Te','Ti'];
+// Solfège on the drone (Vowel ▸ Solfège): the syllable bar b sings, and where a new one starts. A step's syllable
+// (stepSyl: a ladder's, or a chord root's), Do with no progression. A syllable starts on the session's first bar and on
+// every bar whose drone or syllable differs from the bar before (a chord held four bars is sung once). R: the walk.
+export const sylOf = (bar, g = S) => stepSyl(bar, g) || 'Do';
+export function sylOnset(bar, g = S, R = null, first = 0){
+  if(bar < first) return '';
+  const s = sylOf(bar, g); if(bar === first) return s;
+  const a = droneAt(bar, g, R), p = droneAt(bar - 1, g, R);
+  return a.key !== p.key || Math.abs(a.rate - p.rate) > 1e-6 || s !== sylOf(bar - 1, g) ? s : '';
+}   // as the numerals: I ♭II II ♭III III IV ♯IV V ♭VI VI ♭VII VII
 // A ladder's notes, spelled for its key: sharps from the sharp keys (A major: C♯, not D♭), flats from the rest.
 // A minor ladder or a mode reads its parent major's signature (G minor: B♭, not A♯; E Phrygian: no sharps).
 const SHARPN = { Db:'C♯', Eb:'D♯', Gb:'F♯', Ab:'G♯', Bb:'A♯' };
@@ -602,7 +612,7 @@ export function conform(){
   { const m = /^(\d{3,4})\.(\d{3,4})$/.exec(S.vf || ''), cl = (v, r) => Math.round(Math.max(r[0], Math.min(r[1], v)));
     S.vf = m ? cl(+m[1], F1W) + '.' + cl(+m[2], F2W) : '';
     if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice);   // the phone's own voice: the vowels' formants and the Root's octave
-    if(S.vowel !== '0' && !vowelOf(S.vowel) && !(S.vowel === 'x' && S.vf)) S.vowel = '0'; }
+    if(S.vowel !== '0' && S.vowel !== 'sol' && !vowelOf(S.vowel) && !(S.vowel === 'x' && S.vf)) S.vowel = '0'; }
   if(S.sound === 'drums'){
     S.meter = '4'; S.group = ''; S.beat = '';
     if(!TEMPOS.includes(S.bpm)) S.bpm = TEMPOS.reduce((a, b) => Math.abs(b - S.bpm) < Math.abs(a - S.bpm) ? b : a);
@@ -841,7 +851,7 @@ export function applyPreset(str){
     else if(t[0]==='a'){ const g = /^(\d{2,3})?(?:\.([A-G]b?))?$/.exec(v); if(g && v){ S.tobpm = g[1] || ''; S.tokey = g[2] || ''; } }   // where it arrives (conform checks)
     else if(t==='nn') S.count = 'num'; else if(t==='ns') S.count = 'syl';
     else if(t[0]==='l' && (v === 'beat' || lineOf(v))) S.bass = v;
-    else if(t[0]==='v'){ const g = /^x(\d{3,4}\.\d{3,4})$/.exec(v); if(vowelOf(v)) S.vowel = v; else if(g){ S.vowel = 'x'; S.vf = g[1]; } }
+    else if(t[0]==='v'){ const g = /^x(\d{3,4}\.\d{3,4})$/.exec(v); if(vowelOf(v) || v === 'sol') S.vowel = v; else if(g){ S.vowel = 'x'; S.vf = g[1]; } }
   }
   if(S.beat && !kSeen) S.click = 'off';                  // a drum machine plays without the click unless the link says
   conform();
