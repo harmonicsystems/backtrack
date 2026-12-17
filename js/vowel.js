@@ -76,6 +76,8 @@ const BW = [90, 110, 170], BODY = .12, TAU = .05;
 export function vowelSpec(g){
   if(!g || g.mode !== 'groove' || !g.vowel || g.vowel === '0') return null;
   if(g.vowel === 'sol') return { f: formants(vowelOf('oh'), g.voice), name:'sol', sol:true, voice: g.voice || 'bass' };   // Solfège: the syllables set it, bar by bar
+  if(g.vowel === 'pat'){ const p = sylParts(patOf(g.vpat)[0]);           // your own syllables: the first one's vowel until they start
+    return { f: formants(vowelOf(p ? p.v : 'ah'), g.voice), name:'pat', sol:true, pat:true, syls: patOf(g.vpat).join(' '), per: g.vper === 's' ? 's' : 'b', voice: g.voice || 'bass' }; }
   let f1, f2, f3;
   const v = vowelOf(g.vowel);
   if(v) [f1, f2, f3] = formants(v, g.voice);
@@ -116,17 +118,35 @@ export const CONS = {
   f: { ipa:'f', L:[260, 900, 2200], pre:.1, amp:.03, glide:.05, noise:[4500, .6, .25, -.1, 0] },
   s: { ipa:'s', L:[260, 1700, 2600], pre:.11, amp:.03, glide:.05, noise:[6000, 2, .5, -.11, 0] },
   l: { ipa:'l', L:[350, 1000, 2700], pre:.07, amp:.45, glide:.08 },
+  // for your own syllables (2026-12-17, David's warm-ups: ma me mi mo mu, nah): the same sources, the same guesses
+  n: { ipa:'n', L:[250, 1700, 2600], pre:.08, amp:.28, glide:.05 },
+  b: { ipa:'b', L:[250, 900, 2200], pre:.055, amp:.12, glide:.04, noise:[1500, .8, .12, 0, .01] },
+  p: { ipa:'p', L:[250, 900, 2200], pre:.06, amp:.02, glide:.05, late:.045, noise:[1500, .7, .35, 0, .055] },
+  g: { ipa:'g', L:[250, 1900, 2200], pre:.055, amp:.12, glide:.05, noise:[2300, 2, .25, 0, .015] },
+  k: { ipa:'k', L:[250, 1900, 2200], pre:.06, amp:.02, glide:.05, late:.05, noise:[2400, 1.5, .45, 0, .06] },
+  v: { ipa:'v', L:[260, 900, 2200], pre:.09, amp:.25, glide:.05, noise:[4500, .6, .12, -.09, 0] },
+  z: { ipa:'z', L:[260, 1700, 2600], pre:.1, amp:.25, glide:.05, noise:[6000, 2, .3, -.1, 0] },
+  w: { ipa:'w', L:[300, 700, 2200], pre:.06, amp:.55, glide:.11 },
+  y: { ipa:'j', L:[280, 2200, 3000], pre:.06, amp:.6, glide:.11 },
+  h: { ipa:'h', L:null, pre:.08, amp:.02, glide:.01, noise:[1500, .5, .3, -.08, 0] },   // no locus: the mouth is already the vowel's
 };
-// A syllable's last vowel letter as a vowel here: Do and Sol /o/, Re Me Se Le Te /e/ (say), Mi Ti Di … /i/, Fa La Ra /ɑ/.
-const SYLV = { o:'oh', e:'ay', i:'ee', a:'ah' };
-// 'Sol' → { c: CONS.s, v:'oh' }; anything unknown → a vowel alone (or null).
+// A syllable's vowel, spelled as warm-ups write it (the Italian way): a ah, e ay (Re, me), i ee, o oh, u oo; or spelled
+// out: ee ih ay eh ah aw oh oo uh (ai = ay). The longest spelling wins (nah is n + ah, nay n + ay). Do Re Mi … read the same.
+const SPELL = [['ee','ee'], ['ih','ih'], ['ay','ay'], ['ai','ay'], ['eh','eh'], ['ah','ah'], ['aw','aw'], ['oh','oh'], ['oo','oo'], ['uh','uh'],
+  ['a','ah'], ['e','ay'], ['i','ee'], ['o','oh'], ['u','oo']];
+// 'Sol' → { c: CONS.s, v:'oh' }, 'nah' → { c: CONS.n, v:'ah' }; a cluster it doesn't know takes its first letter (bra: b);
+// an unknown consonant → the vowel alone; no vowel → null. What follows the vowel (Sol's l) isn't sung.
 export function sylParts(syl){
-  const m = /^([a-z]*?)([aeio])/i.exec(syl || ''); if(!m) return null;
-  return { c: CONS[m[1].toLowerCase()] || null, v: SYLV[m[2].toLowerCase()], syl };
+  const m = /^([b-df-hj-np-tv-z]*)([aeiou].*)$/i.exec(syl || ''); if(!m) return null;
+  const cs = m[1].toLowerCase(), rest = m[2].toLowerCase(), sp = SPELL.find(([w]) => rest.startsWith(w));
+  return { c: CONS[cs] || CONS[cs[0]] || null, v: sp[1], syl };
 }
+// Your own syllables (Vowel ▸ Your syllables): up to 16 words of letters, each with a vowel ('ma me mi mo mu').
+export const PATMAX = 16;
+export const patOf = s => String(s || '').toLowerCase().split(/[^a-z]+/).filter(w => w && w.length <= 6 && sylParts(w)).slice(0, PATMAX);
 // The men's ah, against which a voice's loci are scaled (each formant by the voice's own ah).
 const AH = [768, 1333, 2522];
-const locusOf = (c, voice) => { const a = formants(vowelOf('ah'), voice); return c.L.map((x, k) => Math.round(x * a[k] / AH[k])); };
+const locusOf = (c, voice, F) => { if(!c.L) return F; const a = formants(vowelOf('ah'), voice); return c.L.map((x, k) => Math.round(x * a[k] / AH[k])); };
 
 // Each resonance's level: the cascade's gain at its own peak (a unity-gain two-pole resonator per formant).
 const res = (F, B, f) => F * F / Math.sqrt((F * F - f * f) ** 2 + (f * B) ** 2);
@@ -216,7 +236,7 @@ export function makeVowel(c, live, level = .12){
         wet.gain.setTargetAtTime(g, t, tau); dry.gain.setTargetAtTime(0, t, tau); };
       if(cn){
         const t0 = Math.max(c.currentTime, t1 - .015);
-        to(locusOf(cn, voice), t0, .008);                                  // into the consonant: the formants to its locus
+        to(locusOf(cn, voice, F), t0, .008);                                  // into the consonant: the formants to its locus
         env.gain.setTargetAtTime(cn.amp, t0, .008);                        // and the voice dims (a nasal, a liquid) or stops
         if(cn.noise){ const [fc, q, lv, a, b] = cn.noise, s = Math.max(c.currentTime, at + a * k), e = Math.max(s + .004, at + b * k);
           nf.frequency.setValueAtTime(fc, Math.max(c.currentTime, s - .01)); nf.Q.setValueAtTime(q, Math.max(c.currentTime, s - .01));

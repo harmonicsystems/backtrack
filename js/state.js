@@ -4,7 +4,7 @@ import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from '
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { lineOf } from './bass.js';
 import { arpOf, ARATES } from './arp.js';
-import { vowelOf, F1W, F2W, VOICES, useVoice } from './vowel.js';
+import { vowelOf, F1W, F2W, VOICES, useVoice, patOf } from './vowel.js';
 import { NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
 
 // The grooves, slowest to fastest: bpm, the genres that live there, the classical term.
@@ -260,6 +260,44 @@ export function sylOnset(bar, g = S, R = null, first = 0){
   const s = sylOf(bar, g); if(bar === first) return s;
   const a = droneAt(bar, g, R), p = droneAt(bar - 1, g, R);
   return a.key !== p.key || Math.abs(a.rate - p.rate) > 1e-6 || s !== sylOf(bar - 1, g) ? s : '';
+}
+// Your own syllables (Vowel ▸ Your syllables, 2026-12-17, David: "ma me mi mo mu" a beat, "nah" on every step of a scale).
+// A beat: one syllable a felt beat, round and round from the session's first bar, whatever the drone does. A step: one
+// syllable wherever the drone moves (sylOnset's steps; every bar with no progression), the pattern going on one a step.
+// sylsIn(bar, …, tl) → [{ syl, at: seconds after the bar line, room: the time since the one before }] for groove.js and
+// render.js; sylAt(bar, …) the syllable sounding in a bar (for its vowel while held). Solfège is one at the bar line.
+let stepMemo = null;
+function stepIndex(bar, g, R, first){                                  // how many steps start before `bar`
+  const off = progCode(g) === 'off';
+  if(off) return bar - first;
+  const sig = [first, g.prog, g.pbars, g.pcust, g.key, g.lscale, g.lspan, g.tlad, g.mode, R ? JSON.stringify(R) : ''].join('|');
+  let m = stepMemo && stepMemo.sig === sig && stepMemo.bar <= bar ? stepMemo : { sig, bar:first, n:0 };
+  for(let b = m.bar; b < bar; b++) if(sylOnset(b, g, R, first)) m = { sig, bar:b + 1, n:m.n + 1 };
+  m = { sig, bar, n:m.n }; stepMemo = m; return m.n;
+}
+const stepStarts = (bar, g, R, first) => bar === first || progCode(g) === 'off' || !!sylOnset(bar, g, R, first);
+export function sylsIn(bar, g, R, first, tl){
+  if(bar < first || g.vowel === '0') return [];
+  if(g.vowel === 'sol'){ const syl = sylOnset(bar, g, R, first); return syl ? [{ syl, at:0, room: tl.barSecOf(Math.max(bar - 1, first)) }] : []; }
+  if(g.vowel !== 'pat') return [];
+  const P = patOf(g.vpat); if(!P.length) return [];
+  if(g.vper === 's'){
+    if(!stepStarts(bar, g, R, first)) return [];
+    return [{ syl: P[stepIndex(bar, g, R, first) % P.length], at:0, room: tl.barSecOf(Math.max(bar - 1, first)) }];
+  }
+  const M = tl.meter, nb = M.beats.length, ps = tl.pulseSecOf(bar), out = []; let q = 0;
+  for(let j = 0; j < nb; j++){
+    const room = (j ? M.beats[j - 1] : M.beats[nb - 1]) * (j ? ps : tl.pulseSecOf(Math.max(bar - 1, first)));
+    out.push({ syl: P[((bar - first) * nb + j) % P.length], at: q * ps, room }); q += M.beats[j];
+  }
+  return out;
+}
+export function sylAt(bar, g, R, first){
+  if(g.vowel !== 'pat') return sylOf(bar, g);
+  const P = patOf(g.vpat); if(!P.length) return 'ah';
+  if(bar < first) return P[0];
+  if(g.vper === 's'){ const n = stepIndex(bar, g, R, first) + (stepStarts(bar, g, R, first) ? 1 : 0); return P[Math.max(0, n - 1) % P.length]; }
+  return P[0];   // a beat: the bar's own first syllable is sung on its downbeat; holding one vowel till then is enough
 }   // as the numerals: I ♭II II ♭III III IV ♯IV V ♭VI VI ♭VII VII
 // A ladder's notes, spelled for its key: sharps from the sharp keys (A major: C♯, not D♭), flats from the rest.
 // A minor ladder or a mode reads its parent major's signature (G minor: B♭, not A♯; E Phrygian: no sharps).
@@ -337,7 +375,7 @@ export function progNote(g = S){
 // len: a session length ('0', minutes, 'l8' loops, 'c20' cycles). count: what the beats view writes in its cells.
 // beat / kit: a drum machine's beat on the click's timeline (machine.js; '' = none) and the machine that plays it.
 // tobpm / tokey: where a session with a length arrives (Setup ▸ Practice ▸ Tempo ramp ▸ Over the session): '' keeps.
-export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off', arp:'off', arate:'8', aoct:'1', vowel:'0', vf:''};
+export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off', arp:'off', arate:'8', aoct:'1', vowel:'0', vf:'', vpat:'ma me mi mo mu', vper:'b'};
 // Classical terms by tempo, matching the grooves' column (60 Largo · 72 Adagio · 88/96 Andante · 108 Moderato · 120/128 Allegro).
 export const TERMS = [[40,'Largo'],[66,'Adagio'],[76,'Andante'],[108,'Moderato'],[120,'Allegro'],[156,'Vivace'],[176,'Presto'],[200,'Prestissimo']];
 export function termFor(bpm){ let i = 0; while(i + 1 < TERMS.length && bpm >= TERMS[i + 1][0]) i++; return { name:TERMS[i][1], lo:TERMS[i][0], hi: i + 1 < TERMS.length ? TERMS[i + 1][0] - 1 : 240 }; }
@@ -612,7 +650,8 @@ export function conform(){
   { const m = /^(\d{3,4})\.(\d{3,4})$/.exec(S.vf || ''), cl = (v, r) => Math.round(Math.max(r[0], Math.min(r[1], v)));
     S.vf = m ? cl(+m[1], F1W) + '.' + cl(+m[2], F2W) : '';
     if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice);   // the phone's own voice: the vowels' formants and the Root's octave
-    if(S.vowel !== '0' && S.vowel !== 'sol' && !vowelOf(S.vowel) && !(S.vowel === 'x' && S.vf)) S.vowel = '0'; }
+    if(S.vowel !== '0' && S.vowel !== 'sol' && S.vowel !== 'pat' && !vowelOf(S.vowel) && !(S.vowel === 'x' && S.vf)) S.vowel = '0';
+    const pat = patOf(S.vpat); S.vpat = pat.length ? pat.join(' ') : DEFAULTS.vpat; if(S.vper !== 's') S.vper = 'b'; }
   if(S.sound === 'drums'){
     S.meter = '4'; S.group = ''; S.beat = '';
     if(!TEMPOS.includes(S.bpm)) S.bpm = TEMPOS.reduce((a, b) => Math.abs(b - S.bpm) < Math.abs(a - S.bpm) ? b : a);
@@ -731,7 +770,7 @@ export function presetString(mode = S.mode){
   if(S.count !== 'off') t.push('n' + S.count[0]);
   if(S.bass !== 'off') t.push('l' + S.bass);                       // the bass line: lbeat (the beat's own), lplain, lfunk …
   if(S.arp !== 'off') t.push('ar' + S.arp + (S.arate === '8' ? '' : '.' + S.arate) + (S.aoct === '2' ? '.o2' : ''));   // the arpeggio: arup, arud.16, aralb.3.o2
-  if(S.vowel !== '0') t.push('v' + (S.vowel === 'x' ? 'x' + S.vf : S.vowel));   // the vowel on the drone: vah, vee, vx520.1400 (F1.F2 from the pad)
+  if(S.vowel !== '0') t.push('v' + (S.vowel === 'x' ? 'x' + S.vf : S.vowel === 'pat' ? `pat.${S.vper}.${patOf(S.vpat).join('-')}` : S.vowel));   // vpat.b.ma-me-mi-mo-mu   // the vowel on the drone: vah, vee, vx520.1400 (F1.F2 from the pad)
   t.push(...fxTokens());
   return t.join('/');
 }
@@ -851,7 +890,8 @@ export function applyPreset(str){
     else if(t[0]==='a'){ const g = /^(\d{2,3})?(?:\.([A-G]b?))?$/.exec(v); if(g && v){ S.tobpm = g[1] || ''; S.tokey = g[2] || ''; } }   // where it arrives (conform checks)
     else if(t==='nn') S.count = 'num'; else if(t==='ns') S.count = 'syl';
     else if(t[0]==='l' && (v === 'beat' || lineOf(v))) S.bass = v;
-    else if(t[0]==='v'){ const g = /^x(\d{3,4}\.\d{3,4})$/.exec(v); if(vowelOf(v) || v === 'sol') S.vowel = v; else if(g){ S.vowel = 'x'; S.vf = g[1]; } }
+    else if(t[0]==='v'){ const g = /^x(\d{3,4}\.\d{3,4})$/.exec(v); const q = /^pat\.([bs])\.([a-z-]+)$/.exec(v);
+      if(vowelOf(v) || v === 'sol') S.vowel = v; else if(q && patOf(q[2].replace(/-/g, ' ')).length){ S.vowel = 'pat'; S.vper = q[1]; S.vpat = patOf(q[2].replace(/-/g, ' ')).join(' '); } else if(g){ S.vowel = 'x'; S.vf = g[1]; } }
   }
   if(S.beat && !kSeen) S.click = 'off';                  // a drum machine plays without the click unless the link says
   conform();

@@ -3,7 +3,7 @@
 // Breathe's swell, cues and hum), then written to a 16-bit WAV and shared or downloaded.
 // It reads a setup-shaped object (export.js takeOf(): the fields a take stored when BackTrack recorded), with bar
 // `barIndex` placed at `alignSec` seconds into the render.
-import { durs, droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec, chordOf, sylOf, sylOnset } from './state.js';
+import { durs, droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec, chordOf, sylAt, sylsIn } from './state.js';
 import { makeBank } from './synth.js';
 import { scheduleBreath } from './breath.js';
 import { getBuf, getUrlBuf, clickAt, moveFade, moveStart } from './audio.js';
@@ -166,10 +166,10 @@ export async function backing(oc, take, total){
   // the drone, crossfaded into itself like the live player
   if(take.wash === 'on' && take.wvol > 0){ const g = oc.createGain(); g.gain.value = take.wvol;
     const vs = vowelSpec(take); if(vs){ const v = makeVowel(oc, false, .15 * take.wvol); v.set(vs, true); g.connect(v.input); v.out.connect(droneTo);   // the vowel, as live
-      if(vs.sol){                                                     // Solfège: each step's syllable, as groove.js sings it live
-        const b0 = Math.max(0, tl.at(-T0).bar); v.hold(sylOf(b0, take), take.voice);
-        for(let b = b0; T0 + tl.barStart(b) < total; b++){ const syl = sylOnset(b, take, tl.routine, b0);
-          if(syl) v.say(syl, T0 + tl.barStart(b), tl.barSecOf(Math.max(b - 1, b0)), take.voice); } }
+      if(vs.sol){                                                     // sung syllables (solfège or your own), as groove.js sings them live
+        const b0 = Math.max(0, tl.at(-T0).bar); v.hold(sylAt(b0, take, tl.routine, b0), take.voice);
+        for(let b = b0; T0 + tl.barStart(b) < total; b++)
+          for(const x of sylsIn(b, take, tl.routine, b0, tl)) v.say(x.syl, T0 + tl.barStart(b) + x.at, x.room, take.voice); }
     } else g.connect(droneTo);
     await washVoices(oc, take, total, g, { tl, T0 }); }
 }

@@ -680,6 +680,11 @@ bind('bvol', 'input', () => { if(ctx) fadeTo(bus.bass.gain, +S.bvol, .05); });
 $('gvowel').addEventListener('change', () => { S.vowel = $('gvowel').value; conform(); update(); });
 // the voice (the phone's own): which voice's vowels, and the octave the Root button plays in
 $('gvoice').addEventListener('change', () => { S.voice = $('gvoice').value; conform(); update(); });
+// Your syllables: typed as words ("ma me mi mo mu"); taken when the field is left or Return is pressed; Esc puts them back
+$('gvper').addEventListener('change', () => { S.vper = $('gvper').value; conform(); update(); });
+$('gvpat').addEventListener('change', () => { S.vpat = $('gvpat').value; conform(); $('gvpat').value = S.vpat; update(); });
+$('gvpat').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); e.target.blur(); }
+  else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); e.target.value = S.vpat; e.target.blur(); } });
 $('vxy').addEventListener('change', () => { const v = $('vxy').value; if(/^\d{3,4}\.\d{3,4}$/.test(v)){ S.vowel = 'x'; S.vf = v; } else S.vowel = v || '0'; conform(); update(); });
 for(const id of ['apat', 'arate', 'aoct']) $(id).addEventListener('change', () => { S[id === 'apat' ? 'arp' : id] = $(id).value; conform(); update(); if(running && runMode === 'groove') arpRefresh(); });
 bind('avol', 'input', () => { if(ctx) fadeTo(bus.arp.gain, +S.avol, .05); });
