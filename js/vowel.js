@@ -75,6 +75,7 @@ const BW = [90, 110, 170], BODY = .12, TAU = .05;
 // S.vowel: '0' off, a vowel's id, or 'x' (a place on the pad: S.vf = 'F1.F2' in Hz).
 export function vowelSpec(g){
   if(!g || g.mode !== 'groove' || !g.vowel || g.vowel === '0') return null;
+  if(g.vowel === 'sol') return { f: formants(vowelOf('oh'), g.voice), name:'sol', sol:true, voice: g.voice || 'bass' };   // Solfège: the syllables set it, bar by bar
   let f1, f2, f3;
   const v = vowelOf(g.vowel);
   if(v) [f1, f2, f3] = formants(v, g.voice);
@@ -94,6 +95,38 @@ export function nearest(x, y){
   for(const v of VOWELS){ const F = formants(v, VOICE), [vx, vy] = padOf(F[0], F[1]), d = Math.hypot(vx - x, vy - y); if(d < bd){ bd = d; best = v; } }
   return { v: best, d: bd };
 }
+
+// ---- Solfège on the drone (Vowel ▸ Solfège, 2026-12-17, David: "formant transition times using solfège for onset
+// syllables … the positions should be programmed, not played"). Each step of a ladder or progression is sung as its
+// syllable: the consonant before the beat, the vowel landing on it (as singers place it), the formants gliding from the
+// consonant's locus into the vowel. A consonant on a drone is only a hint of one (the source never stops, nothing closes),
+// but its three cues are there: where the formants start (the locus: low for the lips, F2 near 1700 Hz for the tongue
+// tip, F3 dropped for /ɹ/), how long they take to reach the vowel (a stop's 40–50 ms, a liquid's 80–110), and what the
+// voice does meanwhile (a stop or a fricative silences it, a nasal or a liquid only dims it; /s/ /f/ and /t/'s release
+// add a band of noise). The loci and times are textbook values for men (Delattre, Liberman & Cooper 1955; Kent & Read,
+// The Acoustic Analysis of Speech), scaled with the Voice like the vowels: starting points for the ear.
+//   L locus F1 F2 F3 (Hz) · pre: how long before the vowel the consonant begins (s) · amp: the voice's level during it
+//   glide: locus → vowel (s, from the vowel's onset) · late: the voice's return after the onset (/t/'s aspiration)
+//   noise: [centre Hz, Q, level against the drone, from, to (s, against the vowel's onset)]
+export const CONS = {
+  d: { ipa:'d', L:[250, 1700, 2600], pre:.055, amp:.12, glide:.04, noise:[3300, 1.2, .2, 0, .012] },
+  t: { ipa:'t', L:[250, 1700, 2600], pre:.06, amp:.02, glide:.05, late:.045, noise:[3600, 1, .4, 0, .055] },
+  r: { ipa:'ɹ', L:[330, 1150, 1550], pre:.06, amp:.55, glide:.11 },
+  m: { ipa:'m', L:[260, 900, 2200], pre:.08, amp:.28, glide:.05 },
+  f: { ipa:'f', L:[260, 900, 2200], pre:.1, amp:.03, glide:.05, noise:[4500, .6, .25, -.1, 0] },
+  s: { ipa:'s', L:[260, 1700, 2600], pre:.11, amp:.03, glide:.05, noise:[6000, 2, .5, -.11, 0] },
+  l: { ipa:'l', L:[350, 1000, 2700], pre:.07, amp:.45, glide:.08 },
+};
+// A syllable's last vowel letter as a vowel here: Do and Sol /o/, Re Me Se Le Te /e/ (say), Mi Ti Di … /i/, Fa La Ra /ɑ/.
+const SYLV = { o:'oh', e:'ay', i:'ee', a:'ah' };
+// 'Sol' → { c: CONS.s, v:'oh' }; anything unknown → a vowel alone (or null).
+export function sylParts(syl){
+  const m = /^([a-z]*?)([aeio])/i.exec(syl || ''); if(!m) return null;
+  return { c: CONS[m[1].toLowerCase()] || null, v: SYLV[m[2].toLowerCase()], syl };
+}
+// The men's ah, against which a voice's loci are scaled (each formant by the voice's own ah).
+const AH = [768, 1333, 2522];
+const locusOf = (c, voice) => { const a = formants(vowelOf('ah'), voice); return c.L.map((x, k) => Math.round(x * a[k] / AH[k])); };
 
 // Each resonance's level: the cascade's gain at its own peak (a unity-gain two-pole resonator per formant).
 const res = (F, B, f) => F * F / Math.sqrt((F * F - f * f) ** 2 + (f * B) ** 2);
@@ -134,9 +167,19 @@ export function vowelResponse(spec, hzs, sr = 48000){
 // formant landing on one made the vowel up to 6 dB louder than the dry drone (measured on the Reed Shruti box). Live,
 // `trim` follows the ratio of what goes in to what comes out, so a vowel is as loud as the drone without it, whatever the
 // drone; a move on the pad is still heard as it is, and settles over about a second. A file keeps the fixed match.
-export function makeVowel(c, live){
+// say(syl, at, room, voice): a syllable whose vowel lands at `at` (the bar line), squeezed into `room` seconds if a step
+// is short; hold(syl, voice) puts a syllable's vowel on now; hush() drops what's scheduled and puts the voice back.
+// noise: the consonants' noise is measured against the drone (live: its level as heard; a file: `level`).
+export function makeVowel(c, live, level = .12){
   const input = c.createGain(), out = c.createGain(), dry = c.createGain(), wet = c.createGain(), body = c.createGain(), trim = c.createGain();
-  input.connect(dry).connect(out); wet.connect(trim).connect(out); input.connect(body).connect(wet); body.gain.value = BODY;
+  const env = c.createGain();                                           // the voice's level: a consonant dims or silences it
+  input.connect(dry).connect(env); wet.connect(trim).connect(env); env.connect(out); input.connect(body).connect(wet); body.gain.value = BODY;
+  // the consonants' noise: seeded white noise (the same every time) → a bandpass → its envelope → the drone's level
+  const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), nd = nb.getChannelData(0);
+  let seed = 0x5eed; for(let i = 0; i < nd.length; i++){ seed = (seed * 1664525 + 1013904223) >>> 0; nd[i] = seed / 2147483648 - 1; }
+  const nsrc = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(), nlev = c.createGain();
+  nsrc.buffer = nb; nsrc.loop = true; nf.type = 'bandpass'; ng.gain.value = 0; nlev.gain.value = level;
+  nsrc.connect(nf).connect(ng).connect(nlev).connect(out); nsrc.start();
   let aIn = null, aOut = null, bIn, bOut, on = false, t = 1;
   if(live){ aIn = c.createAnalyser(); aOut = c.createAnalyser(); aIn.fftSize = aOut.fftSize = 4096; input.connect(aIn); trim.connect(aOut);
     bIn = new Float32Array(4096); bOut = new Float32Array(4096); }
@@ -151,6 +194,7 @@ export function makeVowel(c, live){
       if(!aIn || !on || c.state !== 'running') return;
       const pi = power(aIn, bIn), po = power(aOut, bOut);
       if(pi < 1e-7 || po < 1e-9) return;                                   // nothing playing: leave it
+      nlev.gain.setTargetAtTime(Math.sqrt(pi), c.currentTime, .3);         // the consonants' noise follows the drone's level
       t = Math.max(.35, Math.min(2.8, t * Math.pow(pi / po, .25)));       // half the way there (in dB) each read
       trim.gain.setTargetAtTime(t, c.currentTime, .3);
     },
@@ -160,6 +204,34 @@ export function makeVowel(c, live){
       const f = spec.f, a = levels(f), g = makeup(f, a, c.sampleRate);
       bp.forEach((b, k) => { glide(b.f.frequency, f[k], at, now); glide(b.f.Q, f[k] / BW[k], at, now); glide(b.g.gain, SIGN[k] * a[k], at, now); });
       glide(dry.gain, 0, at, now); glide(wet.gain, g, at, now);
+    },
+    say(syl, at, room = 1, voice = VOICE){
+      const p = sylParts(syl); if(!p) return;
+      const F = formants(vowelOf(p.v), voice), cn = p.c, k = Math.min(1, .35 * room / Math.max(.05, cn ? cn.pre : .05));
+      const t1 = Math.max(c.currentTime, at - (cn ? cn.pre * k : 0));
+      const all = [...bp.flatMap(b => [b.f.frequency, b.f.Q, b.g.gain]), wet.gain, dry.gain, env.gain, ng.gain, nf.frequency, nf.Q];
+      all.forEach(q => q.cancelScheduledValues(Math.max(c.currentTime, t1 - .02)));
+      const to = (f, t, tau) => { const a = levels(f), g = makeup(f, a, c.sampleRate);
+        bp.forEach((b, j) => { b.f.frequency.setTargetAtTime(f[j], t, tau); b.f.Q.setTargetAtTime(f[j] / BW[j], t, tau); b.g.gain.setTargetAtTime(SIGN[j] * a[j], t, tau); });
+        wet.gain.setTargetAtTime(g, t, tau); dry.gain.setTargetAtTime(0, t, tau); };
+      if(cn){
+        const t0 = Math.max(c.currentTime, t1 - .015);
+        to(locusOf(cn, voice), t0, .008);                                  // into the consonant: the formants to its locus
+        env.gain.setTargetAtTime(cn.amp, t0, .008);                        // and the voice dims (a nasal, a liquid) or stops
+        if(cn.noise){ const [fc, q, lv, a, b] = cn.noise, s = Math.max(c.currentTime, at + a * k), e = Math.max(s + .004, at + b * k);
+          nf.frequency.setValueAtTime(fc, Math.max(c.currentTime, s - .01)); nf.Q.setValueAtTime(q, Math.max(c.currentTime, s - .01));
+          // the noise's level against the drone: white noise through this band is about .58·√(band / Nyquist) loud
+          ng.gain.setTargetAtTime(lv / (.58 * Math.sqrt(Math.min(1, fc / q / (c.sampleRate / 2)))), s, .004); ng.gain.setTargetAtTime(0, e, .008); }
+        to(F, at, cn.glide * k / 3);                                       // the release: locus → vowel, ~95 % there after `glide`
+        env.gain.setTargetAtTime(1, at + (cn.late || 0) * k, .008);
+      } else { to(F, at, .02); env.gain.setTargetAtTime(1, at, .008); }
+    },
+    hold(syl, voice = VOICE){ const p = sylParts(syl); if(p) this.set({ f: formants(vowelOf(p.v), voice) }); },
+    hush(){
+      const now = c.currentTime;
+      for(const q of [...bp.flatMap(b => [b.f.frequency, b.f.Q, b.g.gain]), wet.gain, dry.gain, env.gain, ng.gain, nf.frequency, nf.Q]){
+        if(q.cancelAndHoldAtTime) q.cancelAndHoldAtTime(now); else { q.cancelScheduledValues(now); q.setValueAtTime(q.value, now); } }
+      try{ env.gain.setTargetAtTime(1, now + 1 / c.sampleRate, .01); ng.gain.setTargetAtTime(0, now + 1 / c.sampleRate, .01); }catch(e){}
     },
   };
 }

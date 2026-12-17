@@ -3,7 +3,7 @@ import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString
          LINES, inst, writtenKey, tuneLabel, tuneHome, isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, CHORDS, chordOf, chordSuffix, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
-         programming, partAt, presetLabel } from './state.js';
+         programming, partAt, presetLabel, progCode } from './state.js';
 import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, harmonicInfo } from './synth.js';
 import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
@@ -63,7 +63,7 @@ export function initControls(){
     + `<optgroup label="Lines">${BASSLINES.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}</optgroup>`;
   const vgroup = (name, ids) => `<optgroup label="${name}">${ids.map(id => { const v = vowelOf(id); return `<option value="${id}">${v[1]} · ${v[3]}</option>`; }).join('')}</optgroup>`;
   $('gvoice').innerHTML = VOICES.map(v => `<option value="${v[0]}">${v[1]}${v[2] === 'men' && v[3] === 1 ? ' (men’s averages)' : v[2] === 'children' ? ' (children’s averages)' : ''}</option>`).join('');
-  $('gvowel').innerHTML = '<option value="0">Off</option>' + vgroup('Front', ['ee', 'ih', 'ay', 'eh', 'ae']) + vgroup('Central', ['uh']) + vgroup('Back', ['ah', 'aw', 'oh', 'uu', 'oo']);
+  $('gvowel').innerHTML = '<option value="0">Off</option><option value="sol">Solfège · each step sung</option>' + vgroup('Front', ['ee', 'ih', 'ay', 'eh', 'ae']) + vgroup('Central', ['uh']) + vgroup('Back', ['ah', 'aw', 'oh', 'uu', 'oo']);
   $('apat').innerHTML = '<option value="off">Off</option>' + ARPS.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
   $('arate').innerHTML = ARATES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('aoct').innerHTML = AOCTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -192,6 +192,8 @@ function tuningMenus(){
 export const vowelWords = () => {
   const sp = vowelSpec({ ...S, mode:'groove' });
   if(!sp) return { line:'Off: the drone as it is. A vowel puts a mouth around it: formants that pick out its harmonics.', tag:'' };
+  if(sp.sol) return { line: 'Each step sings its syllable: the consonant before the beat, the vowel on it (Re = /ɹ/ gliding into /e/).'
+    + (progCode(S) === 'off' ? ' Choose a ladder or chords in Moves for more than Do.' : ''), tag:'solfège' };
   const [f1, f2, f3] = sp.f, v = vowelOf(S.vowel), near = v ? null : nearest(...padOf(f1, f2)).v;
   const who = voiceOf(S.voice)[1].toLowerCase();
   return { line: (v ? `/${v[2]}/ as in ${v[3]}, ${who}: ` : `Between vowels, nearest /${near[2]}/ (${near[3]}): `) + `F1 ${f1} · F2 ${f2} · F3 ${f3} Hz`,

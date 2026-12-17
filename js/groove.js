@@ -1,6 +1,6 @@
 // The groove: the drum loop (or the click alone), its clock, and the bar scheduler (drop-outs, rate steps, clicks).
-import { S, droneAt, progCode, progEvery, progChord, washWanted, chordOf, tuning } from './state.js';
-import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, bassDest, newBassBus, arpDest, newArpBus, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop, fxRun } from './audio.js';
+import { S, droneAt, progCode, progEvery, progChord, washWanted, chordOf, tuning, sylOf, sylOnset } from './state.js';
+import { ctx, bus, getBuf, getUrlBuf, clickAt, clickDest, machDest, bassDest, newBassBus, arpDest, newArpBus, newClickBus, dropClickBus, washTo, washStart, washStop, movePending, droneNow, emit, fxTempo, fxPanBar, fxPanStop, fxRun, vowelSay, vowelHold, vowelHush } from './audio.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn, rampString } from './timeline.js';
 import { loadKit, scheduleBeat, beatOf } from './machine.js';
 import { lineFor, scheduleBass, PC } from './bass.js';
@@ -85,6 +85,7 @@ export function droneRefresh(){
   if(!clock.live || !clock.tl) return;
   const now = clock.tl.at(ctx.currentTime - clock.t0).bar;
   for(let b = Math.max(1, now + 1); b < scheduled; b++) droneBar(b);
+  sylRefresh();                                                   // the syllables are the steps' own
   bassRefresh();                                                  // the bass follows the same chords
 }
 const sameDrone = (a, b) => a.key === b.key && Math.abs(a.rate - b.rate) < 1e-6;
@@ -95,6 +96,26 @@ function droneBar(b){
   if(sameDrone(d, droneAt(b - 1, S, walk())) && (S.dsrc !== 'synth' || progChord(b) === progChord(b - 1))) return;
   droneIssued.add(b);
   washTo(d.key, d.rate, clock.t0 + clock.tl.barStart(b), clock.tl.barSecOf(b) * progEvery(S), b, walk());
+}
+
+// ---- Solfège on the drone (Vowel ▸ Solfège): each step sings its syllable, the vowel landing on the bar line and
+//      the consonant just before it (vowel.js say()). Groove only, with the drone playing. ----
+const sylIssued = new Set();
+const singing = () => G === S && S.mode === 'groove' && S.vowel === 'sol' && washWanted();
+function sylBar(b){
+  if(!singing() || sylIssued.has(b)) return;
+  const tl = clock.tl, syl = sylOnset(b, S, tl.routine, clock.firstBar); if(!syl) return;
+  sylIssued.add(b);
+  vowelSay(syl, clock.t0 + tl.barStart(b), tl.barSecOf(Math.max(b - 1, clock.firstBar)));
+}
+// The vowel setting, the voice, the key or the steps changed mid-session: the bar sounding takes its syllable's vowel,
+// and the bars already on the clock sing again.
+export function sylRefresh(){
+  sylIssued.clear();
+  if(!clock.live || !clock.tl || !singing()) return;
+  const now = Math.max(clock.firstBar - 1, clock.tl.at(ctx.currentTime - clock.t0).bar);
+  vowelHold(sylOf(Math.max(now, clock.firstBar), S));
+  for(let b = now + 1; b < scheduled; b++) sylBar(b);
 }
 
 // One looping source (or none: the click alone). Loop points come from the tempo, not the file edges.
@@ -142,7 +163,8 @@ export async function grooveStart(isCurrent, g = S, extra = null, sync = null){
   scheduleClicks({ t0: start, click: liveT().click }, tl, -clock.countBars, 0);   // the count-in: one bar of the meter's pulses
   // a settings restart keeps the drone flowing: if a progression left it elsewhere (or on home's root, but minor where
   // home is major), it comes back to the first step with the first bar line
-  droneIssued.clear(); clock.live = true;                          // (live before the drone is touched: its hooks read the bar from the clock)
+  droneIssued.clear(); sylIssued.clear(); clock.live = true;
+  if(singing()){ vowelHush(); vowelHold(sylOf(fb, S)); }               // the count-in holds the first syllable's vowel                          // (live before the drone is touched: its hooks read the bar from the clock)
   const home = droneAt(fb - 1, S, tl.routine), now = droneNow();
   if(moving() && now){
     // a move still scheduled on the old bar lines would land in this count-in and stay for the whole first step
@@ -180,7 +202,7 @@ function switchLoop(b, t, now, buf, bpm){
 // Fade out over 40 ms instead of cutting (an instant stop mid-hit is an audible pop).
 export function grooveStop(){
   clearInterval(schedTimer); dropClickBus(); clock.live = false; clock.sync = null; G = S; prep = null; mT.open = [];
-  fxPanStop();
+  fxPanStop(); sylIssued.clear(); vowelHush();                     // nothing sung after the stop (a restart sings again)
   if(!src) return;
   const s = src, o = out, g = out.gain, now = ctx.currentTime; src = null; out = null;
   if(ctx.state !== 'running'){ try{ s.stop(); }catch(e){} o.disconnect(); return; }   // paused: already silent, and a fade would only play on the next resume
@@ -234,6 +256,7 @@ function scheduleAhead(){
       if(bassOn()) scheduleBass(liveB(tl), tl, b, b + 1);
       if(arpOn(tl)) scheduleArp(liveA(tl), tl, b, b + 1);
       droneBar(b);
+      sylBar(b);
       scheduled++;
     }
     const w = tl.at(now - clock.t0);                              // the current bar's tempo, for the lab
