@@ -875,6 +875,7 @@ body.desk[data-mode="groove"]:not(.lab) .beats .dstrip{display:grid}
 @media (max-width:380px){ .sheethead,.panel{padding-inline:var(--sp-3)} }
 /* Tap Clock (?tap): its own full screen inside #app (so Night and Turn apply), calm: no red, no score */
 body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="groove"]) #tapbtn, body[data-running="true"] #tapbtn{display:none}
+#feelbtn[hidden], body:not([data-mode="groove"]) #feelbtn, body[data-running="true"] #feelbtn{display:none}
 .tapclock{position:fixed; inset:0; z-index:30; overflow:auto; background:var(--bg); color:var(--text); padding:var(--sp-3) max(16px, calc((100% - 440px) / 2)); display:flex; flex-direction:column; gap:var(--sp-3); outline:none}
 .tapclock[hidden], .tapclock [hidden]{display:none !important}
 .tapclock header{display:flex; align-items:center; justify-content:space-between}
@@ -930,6 +931,49 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 .tapclock:is([data-phase="playing"], [data-phase="cal"]) .tcstrip{display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 18px; padding:8px 16px max(8px, env(safe-area-inset-bottom)); border-top:var(--border-w) solid var(--border-color); font-size:var(--fs-sm); color:var(--text-muted)}
 .tcstrip b{font-family:var(--font-mono); font-weight:500; color:var(--text)}
 .tapclock .tcstrip .tcstop{padding:4px 18px; min-height:32px}
+/* the voice study (?feel): the setup, then one trial at a time with only the note and the vowel (nothing that shows pitch) */
+.feel .fvset{display:grid; gap:var(--sp-3)}
+.feel .fvset p{margin:0}
+.feel .fvfield{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:var(--fs-sm); color:var(--text-muted)}
+.feel .fvfield input{font:inherit; font-size:16px; padding:6px 10px; border:var(--border-w) solid var(--border-color); border-radius:8px; background:var(--surface, transparent); color:var(--text)}
+.feel #fvpitches{flex:1 1 12em; min-width:0}
+.feel input[type=number]{width:5em}
+.feel .fvmodes{display:grid; gap:var(--sp-2)}
+.feel .fvmodes button{min-height:52px; font-size:var(--fs-md)}
+.feel kbd{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); margin-left:6px}
+.feel .fvlog{display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:var(--sp-2)}
+.feel .fvlog span{flex:1 1 100%}
+.feel .fvtrial{display:none; flex:1 1 auto; flex-direction:column; align-items:center; justify-content:center; gap:var(--sp-3); text-align:center}
+.feel .fvcount{margin:0; font-size:var(--fs-sm); color:var(--text-muted)}
+.feel .fvbig{display:grid; gap:4px}
+.feel .fvbig b{font-family:var(--font-display, inherit); font-size:clamp(56px, 18vw, 120px); line-height:1; font-weight:600}
+.feel .fvbig span{font-size:clamp(36px, 11vw, 72px); line-height:1.05}
+.feel .fvbig small{font-size:var(--fs-sm); color:var(--text-muted)}
+.feel .fvbar{width:min(100%, 360px); height:10px; border-radius:5px; background:var(--bg-raised); overflow:hidden}
+.feel .fvbar div{height:100%; width:0; background:var(--text-muted); border-radius:5px}
+.feel .fvcue{margin:0; min-height:1.4em; font-size:var(--fs-md)}
+.feel .fvrate{display:grid; gap:var(--sp-2); width:min(100%, 440px)}
+.feel .fvrow{display:grid; gap:4px; opacity:.55}
+.feel .fvrow[data-now]{opacity:1}
+.feel .fvrl{font-size:var(--fs-sm); color:var(--text-muted); text-align:left}
+.feel .fvdigits{display:grid; grid-template-columns:repeat(10, 1fr); gap:3px}
+.feel .fvdigits button{padding:0; min-height:40px; border-radius:8px; font-family:var(--font-mono)}
+.feel .fvdigits button[aria-pressed="true"]{background:var(--primary); color:var(--on-primary); border-color:var(--primary)}
+.feel .fvctl{display:flex; flex-wrap:wrap; justify-content:center; gap:var(--sp-2)}
+.feel:is([data-phase="listen"], [data-phase="hold"], [data-phase="rate"], [data-phase="gap"], [data-phase="paused"]) .fvset{display:none}
+.feel:is([data-phase="listen"], [data-phase="hold"], [data-phase="rate"], [data-phase="gap"], [data-phase="paused"]) .fvtrial{display:flex}
+.feel[data-phase="paused"] .fvbig, .feel[data-phase="paused"] .fvbar{opacity:.35}
+.feel{container-type:size}
+.feel .fvleft, .feel .fvright{display:flex; flex-direction:column; align-items:center; gap:var(--sp-3); width:100%}
+@container (max-height: 620px){ .feel .fvtrial{gap:var(--sp-2)} .feel .fvdigits button{min-height:34px} .feel .fvrate{gap:4px} }
+/* a short screen (a phone on its side, or Turn: the section's own box is the turned one): the note and the ratings side by side */
+@container (max-height: 520px){
+  .feel .fvtrial{display:none; flex-direction:row; align-items:center; gap:var(--sp-4, 24px)}
+  .feel .fvleft, .feel .fvright{flex:1 1 0; min-width:0}
+  .feel .fvbig b{font-size:clamp(40px, 24cqh, 110px)} .feel .fvbig span{font-size:clamp(28px, 14cqh, 64px)}
+  .feel .fvdigits button{min-height:34px}
+}
+.feel .fvmsg{margin:0; min-height:1.3em; font-size:var(--fs-sm); color:var(--text-muted); text-align:center}
 @media (prefers-reduced-motion: reduce){ .tcpulse{transition:none; transform:none !important} }
 </style>
 
@@ -982,6 +1026,10 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="7" width="16" height="9" rx="2"/><path d="M6 11h8"/><path d="M10 2v3"/></svg>
       Tap Clock
     </button>
+    <button class="thumb" id="feelbtn" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h2l2-5 3 10 3-8 2 3h2"/></svg>
+      Voice study
+    </button>
     <button class="thumb" id="shufbtn">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg>
       <span id="shuflabel">Shuffle</span>
@@ -989,6 +1037,29 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <span class="thumb shufpick"><span class="shufshow" aria-hidden="true">Genre</span><select class="shufsel" id="shufsel" aria-label="Shuffle genre"></select></span>
   </div>
 </main>
+<!-- The voice study (?feel only: feel.js shows the button above and drives this). It measures; nothing is recorded. -->
+<section class="tapclock feel" id="feel" hidden tabindex="-1" aria-label="Voice study">
+  <header><h2>Voice study</h2><button class="tcx" id="fvclose" aria-label="Close the voice study">✕</button></header>
+  <div class="fvset">
+    <p class="tcsub">Each trial: the drone on the note, then a bar for the hold. Sing the vowel on the note until the bar fills, then rate it 0–9: vibration, effort, feels good. The mic is measured, never recorded.</p>
+    <label class="fvfield">Pitches <input id="fvpitches" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="fvdesign"></label>
+    <div class="fvfield"><label>Trials <input id="fvlen" type="number" min="1" max="200" inputmode="numeric"></label><label>Hold, s <input id="fvhold" type="number" min="2" max="15" step="0.5" inputmode="decimal"></label></div>
+    <p class="tcsub" id="fvdesign"></p>
+    <p id="fvdone"></p>
+    <p>Which listening mode is on? A tap starts the block.</p>
+    <div class="fvmodes" id="fvmodes"></div>
+    <div class="fvlog"><span id="fvlogn"></span><button id="fvlast">Copy last</button><button id="fvall">Copy all</button><button id="fvexport">Export JSON</button></div>
+  </div>
+  <div class="fvtrial"><div class="fvleft">
+    <p class="fvcount" id="fvcount"></p>
+    <div class="fvbig" aria-live="polite"><b id="fvtarget"></b><span id="fvvowel"></span><small id="fvword"></small></div>
+    <div class="fvbar" aria-hidden="true"><div id="fvfill"></div></div>
+    <p class="fvcue" id="fvcue" aria-live="polite"></p></div><div class="fvright">
+    <div class="fvrate" id="fvrate" style="visibility:hidden"></div>
+    <div class="fvctl"><button id="fvdiscard">Discard <kbd>X</kbd></button><button id="fvpause">Pause (Esc)</button><button id="fvend" hidden>End block</button></div>
+  </div></div>
+  <p class="fvmsg" id="fvmsg" aria-live="polite"></p>
+</section>
 <!-- Tap Clock (?tap only: tap.js shows the button above and drives this). Nothing on it calls a tap wrong. -->
 <section class="tapclock" id="tapclock" hidden tabindex="-1" aria-label="Tap Clock">
   <header><h2>Tap Clock</h2><button class="tcx" id="tcclose" aria-label="Close Tap Clock">✕</button></header>
