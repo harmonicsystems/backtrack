@@ -457,6 +457,8 @@ export const LAB = new URLSearchParams(location.search).has('lab');
 export const XRAY = new URLSearchParams(location.search).has('xray');
 // Tap Clock (tap.js, a keyboard practice screen): off unless ?tap is in the address, carried along like ?lab.
 export const TAP = new URLSearchParams(location.search).has('tap');
+// The voice study (feel.js, a trial screen for singing a vowel on the drone): off unless ?feel is in the address, carried along like ?tap.
+export const STUDY = new URLSearchParams(location.search).has('feel');
 // the Layers screen (js/layers.js): with ?layers, or switched on for this phone in Setup ▸ Save ▸ Usage log (a home-screen
 // shortcut's address can't be edited; 2026-12-10, from David's touch data)
 export const LAYERS_ON = 'backtrack-layers-on';
