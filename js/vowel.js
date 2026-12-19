@@ -42,6 +42,17 @@ export const VOWELS = [
 //  Spanish: Madrid (Iberian) Spanish, Chládková, Escudero & Boersma (2011, JASA 130), Table I (geometric means of F1 and
 //   F2 over every context, men and women apart). They give no F3, so F3 is the nearest
 //   English vowel's (Hillenbrand), which the ear hears least of the three.
+// Six more (2026-12-19, David: "French, German, Dutch, and three other languages with distinct vowel characteristics"; the
+//  three are Korean, Turkish and Japanese, each with vowels English lacks: ɯ, ʌ against o, front rounded y ø, ɯ unrounded):
+//  French: Calliope (1989)'s reference values for read speech (men and women, to 50 Hz), as printed in Gendrot &
+//   Adda-Decker (Interspeech 2005) Table 3; F3 from their Table 5 (broadcast news, 15 men, 15 women).
+//  German: Pätzold & Simpson (1997), Kiel Corpus of Read Speech, Table 2 medians (11 men, 11 women); the long vowels and ɛ.
+//  Dutch: Adank, van Hout & Smits (2004, JASA 116), Northern Standard Dutch, 20 talkers; Table I at the vowel's middle,
+//   the long mid vowels eː øː oː (which glide) from Table II at a quarter of the way in, before the glide.
+//  Korean: Yang (1996, J. Phonetics 24), Seoul, men and women (as packaged in phonTools' y96); y and ø are older speakers'.
+//  Turkish: Malkoç (2009, Dil Dergisi 146), 10 men, 10 women, read words, midpoint.
+//  Japanese: Yazawa & Kondo (ICPhS 2019), Tokyo, 8 men, 8 women, the long vowels at the midpoint; no F3, so the nearest
+//   English vowel's, as for Spanish.
 export const LANGS = [
   { id:'sv', name:'Swedish', src:'SwehVd, Stockholm (Persson 2024)', vowels: [
     ['sv-i', 'sv iː', 'iː', 'sil', 308, 1923, 2966, 372, 2099, 3197],
@@ -59,6 +70,65 @@ export const LANGS = [
     ['es-a', 'es a', 'a', 'casa', 658, 1389, 2522, 801, 1691, 2815],
     ['es-o', 'es o', 'o', 'todo', 488, 1003, 2459, 568, 1155, 2828],
     ['es-u', 'es u', 'u', 'luna', 361, 799, 2343, 431, 921, 2735] ] },
+  { id:'fr', name:'French', src:'Calliope (1989), via Gendrot & Adda-Decker 2005', vowels: [
+    ['fr-i', 'fr i', 'i', 'si', 300, 2050, 2784, 350, 2400, 3130],
+    ['fr-y', 'fr y', 'y', 'su', 300, 1800, 2425, 350, 2050, 2745],
+    ['fr-e', 'fr e', 'e', 'thé', 350, 1950, 2545, 450, 2300, 2860],
+    ['fr-eh', 'fr ɛ', 'ɛ', 'lait', 450, 1700, 2490, 650, 2000, 2800],
+    ['fr-a', 'fr a', 'a', 'patte', 650, 1300, 2438, 750, 1550, 2735],
+    ['fr-oe', 'fr œ', 'œ', 'peur', 500, 1450, 2440, 550, 1650, 2715],
+    ['fr-eu', 'fr ø', 'ø', 'peu', 400, 1450, 2405, 450, 1650, 2687],
+    ['fr-aw', 'fr ɔ', 'ɔ', 'porte', 550, 1050, 2420, 600, 1200, 2743],
+    ['fr-o', 'fr o', 'o', 'peau', 400, 900, 2477, 450, 950, 2790],
+    ['fr-u', 'fr u', 'u', 'fou', 350, 850, 2470, 350, 850, 2742] ] },
+  { id:'de', name:'German', src:'Kiel Corpus (Pätzold & Simpson 1997)', vowels: [
+    ['de-i', 'de iː', 'iː', 'Lied', 290, 1986, 2493, 329, 2316, 2796],
+    ['de-y', 'de yː', 'yː', 'Tür', 310, 1505, 2205, 342, 1667, 2585],
+    ['de-e', 'de eː', 'eː', 'See', 372, 1879, 2486, 431, 2241, 2871],
+    ['de-eh', 'de ɛ', 'ɛ', 'Bett', 498, 1639, 2451, 592, 1944, 2867],
+    ['de-oe', 'de øː', 'øː', 'schön', 375, 1458, 2220, 434, 1646, 2573],
+    ['de-a', 'de aː', 'aː', 'Tal', 639, 1225, 2477, 779, 1347, 2785],
+    ['de-o', 'de oː', 'oː', 'Boot', 380, 907, 2415, 438, 953, 2835],
+    ['de-u', 'de uː', 'uː', 'gut', 309, 961, 2366, 350, 1048, 2760] ] },
+  { id:'nl', name:'Dutch', src:'Netherlands (Adank, van Hout & Smits 2004)', vowels: [
+    ['nl-i', 'nl i', 'i', 'ziek', 278, 2162, 2665, 294, 2524, 2911],
+    ['nl-ih', 'nl ɪ', 'ɪ', 'pit', 361, 1919, 2536, 399, 2276, 2883],
+    ['nl-e', 'nl eː', 'eː', 'zee', 415, 1887, 2545, 452, 2241, 2890],
+    ['nl-eh', 'nl ɛ', 'ɛ', 'pet', 475, 1739, 2492, 535, 1990, 2871],
+    ['nl-aa', 'nl aː', 'aː', 'maan', 670, 1425, 2485, 912, 1572, 2852],
+    ['nl-a', 'nl ɑ', 'ɑ', 'man', 578, 1172, 2435, 758, 1280, 2895],
+    ['nl-aw', 'nl ɔ', 'ɔ', 'pot', 402, 821, 2851, 419, 918, 3013],
+    ['nl-o', 'nl oː', 'oː', 'boot', 444, 1015, 2258, 485, 1078, 2489],
+    ['nl-u', 'nl u', 'u', 'boek', 259, 805, 2253, 286, 938, 2736],
+    ['nl-y', 'nl y', 'y', 'muur', 259, 1734, 2205, 305, 1918, 2635],
+    ['nl-yh', 'nl ʏ', 'ʏ', 'put', 366, 1595, 2345, 417, 1830, 2711],
+    ['nl-oe', 'nl øː', 'øː', 'neus', 407, 1544, 2254, 468, 1726, 2574] ] },
+  { id:'ko', name:'Korean', src:'Seoul (Yang 1996)', vowels: [
+    ['ko-i', 'ko i', 'i', '이', 341, 2219, 3047, 344, 2814, 3471],
+    ['ko-y', 'ko y', 'y', '위', 338, 2114, 2729, 373, 2704, 3222],
+    ['ko-e', 'ko e', 'e', '에', 490, 1968, 2644, 650, 2377, 3068],
+    ['ko-ae', 'ko ɛ', 'ɛ', '애', 591, 1849, 2597, 677, 2285, 3063],
+    ['ko-oe', 'ko ø', 'ø', '외', 459, 1817, 2468, 602, 2195, 3013],
+    ['ko-ii', 'ko ɯ', 'ɯ', '으', 405, 1488, 2497, 447, 1703, 2997],
+    ['ko-a', 'ko a', 'a', '아', 738, 1372, 2573, 986, 1794, 2957],
+    ['ko-uh', 'ko ʌ', 'ʌ', '어', 608, 1121, 2683, 765, 1371, 3009],
+    ['ko-o', 'ko o', 'o', '오', 448, 945, 2674, 499, 1029, 3068],
+    ['ko-u', 'ko u', 'u', '우', 369, 981, 2565, 422, 1021, 3024] ] },
+  { id:'tr', name:'Turkish', src:'Standard Turkish (Malkoç 2009)', vowels: [
+    ['tr-i', 'tr i', 'i', 'il', 306, 2111, 2897, 430, 2591, 3325],
+    ['tr-y', 'tr y', 'y', 'üç', 333, 1769, 2337, 424, 1938, 2742],
+    ['tr-e', 'tr e', 'e', 'el', 470, 1866, 2563, 578, 2205, 2961],
+    ['tr-oe', 'tr ø', 'ø', 'göl', 469, 1510, 2439, 543, 1636, 2764],
+    ['tr-ii', 'tr ɯ', 'ɯ', 'ılık', 396, 1500, 2479, 492, 1629, 2976],
+    ['tr-a', 'tr a', 'a', 'at', 642, 1128, 2714, 771, 1338, 2998],
+    ['tr-o', 'tr o', 'o', 'ok', 483, 860, 2733, 564, 959, 2976],
+    ['tr-u', 'tr u', 'u', 'uç', 379, 980, 2490, 452, 961, 2940] ] },
+  { id:'ja', name:'Japanese', src:'Tokyo (Yazawa & Kondo 2019)', vowels: [
+    ['ja-i', 'ja iː', 'iː', 'いい', 306, 2293, 3000, 355, 2794, 3372],
+    ['ja-e', 'ja eː', 'eː', 'ええ', 460, 2043, 2691, 555, 2378, 3047],
+    ['ja-a', 'ja aː', 'aː', 'ああ', 744, 1237, 2522, 889, 1474, 2815],
+    ['ja-o', 'ja oː', 'oː', 'おお', 455, 813, 2459, 535, 996, 2828],
+    ['ja-u', 'ja ɯː', 'ɯː', 'うう', 352, 1442, 2343, 459, 1653, 2735] ] },
 ];
 for(const L of LANGS) for(const v of L.vowels) v.lang = L.id;
 export const langOf = id => LANGS.find(L => L.id === id) || null;

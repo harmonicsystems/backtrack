@@ -736,10 +736,10 @@ body:not([data-mode="groove"]) .lstack{display:none}
 /* (2026-12-16) Two workspaces: Desk (the mixer, building the accompaniment) and Focus (the chord in the circle, playing
    along), switched in the nav. Neither shows the main circle or its guide line: the strip has the tempo and play, the
    head line names what plays, so nothing is said twice. Colours: one per layer, always with its name; Night keeps its reds. */
-:root{--ch-click:#626970; --ch-beat:#C74739; --ch-bass:#A27432; --ch-drone:#3475B9; --ch-arp:#6083A5}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC} }
-:root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC}
-:root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48}
+:root{--ch-click:#626970; --ch-beat:#C74739; --ch-bass:#A27432; --ch-drone:#3475B9; --ch-arp:#6083A5; --lg-nl:#C8641F; --lg-ko:#2A8463; --lg-tr:#AE3D84; --lg-ja:#7354BA}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3} }
+:root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3}
+:root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48; --lg-nl:#D4503C; --lg-ko:#A8382A; --lg-tr:#F08070; --lg-ja:#C24A3A}
 :root:not([data-turn]) body.desk[data-mode="groove"] .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
 body.desk[data-mode="groove"] :is(#quick, #thumbs, .stage, .guide, #code){display:none}
 body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
@@ -894,9 +894,12 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dvover{font-size:12px; flex:none} .dvover select{position:absolute; inset:-10px -8px -8px -10px; width:auto; height:auto; padding:0; opacity:0; font-size:16px; cursor:pointer; border:0}
 .dvowel[data-over] .dvlab:not([data-lang]){opacity:.5}
 .dvlab[data-lang="sv"]{--lang:var(--ch-bass)} .dvlab[data-lang="es"]{--lang:var(--ch-beat)}
+.dvlab[data-lang="fr"]{--lang:var(--ch-drone)} .dvlab[data-lang="de"]{--lang:var(--ch-click)} .dvlab[data-lang="nl"]{--lang:var(--lg-nl)}
+.dvlab[data-lang="ko"]{--lang:var(--lg-ko)} .dvlab[data-lang="tr"]{--lang:var(--lg-tr)} .dvlab[data-lang="ja"]{--lang:var(--lg-ja)}
 .dvlab[data-lang] b{color:var(--lang); font-size:15px; padding:0 3px; border:1.5px solid var(--lang); border-radius:6px; background:color-mix(in srgb, var(--bg) 70%, transparent)}
-.dvlab[data-lang] small{color:var(--lang); font-style:italic} .dvlab[data-lang="es"] b{border-style:dashed}
+.dvlab[data-lang] small{color:var(--lang); font-style:italic} .dvlab:is([data-lang="es"], [data-lang="de"], [data-lang="ko"]) b{border-style:dashed}
 .dvlab.nl{transform:translate(calc(-100% - 2px), -50%)} .dvlab.nr{transform:translate(2px, -50%)}
+.dvowel[data-many] .dvlab[data-lang]:not(.on) small{display:none} .dvowel[data-many] .dvlab[data-lang] b{font-size:13px; padding:0 2px}
 .dvlab[data-lang].on b{background:var(--lang); color:var(--bg)}
 .dvspec{display:block; width:100%; height:86px; margin-top:8px}
 .dvnote{margin:4px 0 0; font-size:12px; color:var(--text-muted)}

@@ -350,7 +350,9 @@ function vowelPanel(){
   // languages. Swedish and Spanish"): its vowels in its own colour, played like any named vowel (a tap near one snaps to it).
   // Kept on the phone with the Desk's tab; a language whose vowel is playing shows too.
   const over = el('select'); over.setAttribute('aria-label', 'Overlay another language’s vowels');
-  for(const [v, t] of [['', 'No overlay: English only'], ...LANGS.map(L => [L.id, `Overlay: ${L.name} (${L.src})`]), [LANGS.map(L => L.id).join(','), 'Overlay: ' + LANGS.map(L => L.name).join(' and ')]]){
+  // Eight languages since v117: one at a time, Swedish and Spanish together (as v116 offered), or all of them.
+  for(const [v, t] of [['', 'No overlay: English only'], ...LANGS.map(L => [L.id, `Overlay: ${L.name} (${L.src})`]),
+    ['sv,es', 'Overlay: Swedish and Spanish'], [LANGS.map(L => L.id).join(','), 'Overlay: all ' + LANGS.length + ' languages']]){
     const o = el('option', null, t); o.value = v; over.append(o); }
   const overShow = el('span', 'accshow'); overShow.setAttribute('aria-hidden', 'true');
   const overBox = el('span', 'accsel dvover'); overBox.append(overShow, over);
@@ -407,10 +409,11 @@ function vowelPanel(){
   const place = () => {   // the vowels where the voice puts them (the chart spans each voice's vowels, so they move little)
     const shown = langsShown(), k = S.voice + '|' + shown.join(','); if(placed === k) return; placed = k;
     showLangs(shown); sig = '';   // (the chart spans the languages shown too, so the harmonic lines move with it)
-    xy.node.toggleAttribute('data-over', !!shown.length);
+    xy.node.toggleAttribute('data-over', !!shown.length); xy.node.toggleAttribute('data-many', shown.length > 2);   // many: symbols only
     for(const l of xy.node.querySelectorAll('.dvlab[data-lang]')) l.hidden = !shown.includes(l.dataset.lang);
     const ov = String(store.vlang || ''); if(over.value !== ov) over.value = ov;
-    const w = ov ? ov.split(',').map(id => langOf(id).name).join(' + ') : 'overlay'; if(overShow.textContent !== w) overShow.textContent = w;
+    const ids = ov ? ov.split(',').filter(langOf) : [];
+    const w = !ids.length ? 'overlay' : ids.length === LANGS.length ? 'all languages' : ids.map(id => langOf(id).name).join(' + '); if(overShow.textContent !== w) overShow.textContent = w;
     for(const l of xy.node.querySelectorAll('.dvlab')){ const F = formants(vowelOf(l.dataset.v), S.voice), [x, y] = padOf(F[0], F[1]);
       l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; l.classList.remove('nl', 'nr'); }
     // Two of a language's vowels on almost the same spot (Swedish /iː/ and /yː/ differ mostly in F3) sit side by side,
