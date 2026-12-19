@@ -15,7 +15,7 @@
 <!-- night mode and the turned layout before the first paint (modules run after it; a bright flash in a dark room is the
      thing to avoid). They used to be one setting, so a phone that had Night keeps it turned until it says otherwise. -->
 <script>try{ const n = localStorage.getItem('backtrack-night'), t = localStorage.getItem('backtrack-turn');
-  if(n) document.documentElement.dataset.theme = 'night'; if(t === null ? n : t) document.documentElement.dataset.turn = 'on'; }catch(e){}</script>
+  if(navigator.standalone) document.documentElement.classList.add('homeapp'); if(n) document.documentElement.dataset.theme = 'night'; if(t === null ? n : t) document.documentElement.dataset.turn = 'on'; }catch(e){}</script>
 <link rel="modulepreload" href="js/timeline.js"><link rel="modulepreload" href="js/state.js"><link rel="modulepreload" href="js/audio.js"><link rel="modulepreload" href="js/grid.js"><link rel="modulepreload" href="js/groove.js"><link rel="modulepreload" href="js/ui.js"><link rel="modulepreload" href="js/clock.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -816,6 +816,7 @@ body.desk[data-mode="groove"] .dmore{display:block; position:relative}
 .dmitem[aria-pressed="true"]{background:var(--primary-soft); color:var(--primary-strong)}
 .dmitem[aria-pressed="true"]::after{content:" · on"; font-weight:400}
 body.desk[data-mode="groove"] .nav{opacity:1}
+.homeapp .nav{padding-top:calc(env(safe-area-inset-top) + 14px)}   /* a home-screen app: iOS blurs a band just under the status bar */
 body[data-space="focus"] .dstrip > .dtabs{display:none}
 .dstrip > .dhead{font-size:13px; -webkit-line-clamp:1; padding:0 4px}
 .dstrip > .dprog{margin-bottom:2px}
@@ -893,7 +894,7 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dvnote{margin:4px 0 0; font-size:12px; color:var(--text-muted)}
 .dread{margin:8px 0 0; font-size:13px; color:var(--text-muted); min-height:1.4em}
 .dmore{margin-top:4px}
-.dstrip{position:sticky; bottom:0; z-index:5; margin:var(--sp-2) calc(-1 * var(--sp-1)) 0; padding:10px 10px max(10px, env(safe-area-inset-bottom)); background:var(--surface); border-radius:18px 18px 0 0;
+.dstrip{position:sticky; bottom:0; z-index:5; margin:var(--sp-2) calc(-1 * var(--sp-1)) 0; padding:10px 10px max(10px, calc(env(safe-area-inset-bottom) - 12px)); container:dstrip / inline-size; grid-template-columns:minmax(0, 1fr); background:var(--surface); border-radius:18px 18px 0 0;
   box-shadow:0 -2px 16px rgba(0,0,0,.10); display:grid; gap:8px; user-select:none; -webkit-user-select:none}
 .drow{display:flex; align-items:center; justify-content:space-between; gap:6px}
 .dgrp{display:flex; align-items:center; gap:2px}
@@ -906,9 +907,12 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dval small{font-size:11px; font-weight:500; color:var(--text-muted)}
 .dkey{position:relative; display:grid; border-radius:8px} .dkey select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
 .dkey:focus-within{outline:2px solid var(--primary)} .dkey .dval{text-decoration:underline dotted var(--text-muted); text-underline-offset:4px}
-.dtune{flex:0 0 108px} .dsetup{width:auto; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center}
+.dtune{flex:0 0 108px} .dsetup{width:auto; min-width:44px; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center; overflow:hidden; white-space:nowrap}
 .dstrip .dgrp .dbtn{width:40px}
-@media (max-width:384px){ .dstrip .drow > :is(.dref, .dshuf){width:34px; min-width:34px; padding-inline:0} .dstrip .drow{gap:5px} .dstrip .dtune{flex-basis:82px} .dstrip .dtune select{padding-left:6px; padding-right:16px; background-position:calc(100% - 10px) 55%, calc(100% - 5px) 55%} .dstrip .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dtune{flex-basis:90px} .dshuf{width:38px} .dgo{width:46px; height:46px} .dmix{gap:2px; padding-inline:2px} } .dgenre{flex:1 1 auto; min-width:0}
+/* sized by the strip's own width, not the screen's: a home-screen shortcut can draw in the system font (wider than Inter) */
+@container dstrip (max-width:372px){ .drow{gap:4px} .dgrp .dbtn{width:36px} .dval{min-width:3ch} .dsetup{padding:0 8px} }
+@container dstrip (max-width:330px){ .drow > :is(.dref, .dshuf){width:34px; min-width:34px; padding-inline:0} .drow{gap:5px} .dtune{flex-basis:82px} .dtune select{padding-left:6px; padding-right:16px; background-position:calc(100% - 10px) 55%, calc(100% - 5px) 55%} .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dshuf{width:38px} .dgo{width:46px; height:46px} }
+@media (max-width:384px){ .dmix{gap:2px; padding-inline:2px} } .dgenre{flex:1 1 auto; min-width:0}
 .dgo{flex:none; width:52px; height:52px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; cursor:pointer}
 .dgo svg{width:22px; height:22px; fill:currentColor}
 .dgo .st, .dgo[data-run="true"] .pl{display:none}
