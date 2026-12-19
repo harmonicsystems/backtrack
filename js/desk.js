@@ -15,10 +15,10 @@
 // level to 0 and remember what it was (kept on the phone, in `backtrack-desk`).
 import { $, openSheet, openSub, vowelWords } from './ui.js';
 import { NOTES, TONES, levelsOf } from './synth.js';
-import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R } from './vowel.js';
+import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf } from './vowel.js';
 
 import { track } from './usage.js';
-import { LINK_MIX, S, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes } from './state.js';
+import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes } from './state.js';
 import { chordNow } from './staff.js';
 import { clock } from './groove.js';
 import { heardPos } from './clock.js';
@@ -305,12 +305,72 @@ function vowelPanel(){
     if(id){ if($('gvowel').value !== id || S.vowel !== id){ $('gvowel').value = id; fire($('gvowel'), 'change'); } }
     else { const v = `${Math.round(f[0] / 5) * 5}.${Math.round(f[1] / 5) * 5}`; if(S.vowel !== 'x' || S.vf !== v){ $('vxy').value = v; fire($('vxy'), 'change'); } }
   };
-  const xy = pad('Vowel: across from front to back vowels (F2), up from open to close (F1)', 'dvowel', (x, y) => {
+  // Your syllables as chips (2026-12-19, David: "an IPA picker to make specific vowel sounds for the patterns"): tap one,
+  // then a vowel on the chart gives it that vowel (its consonant kept), so the chart is the picker. Tap it again to finish.
+  let picked = null;
+  const syls = el('div', 'dvsyls'); syls.setAttribute('role', 'group'); syls.setAttribute('aria-label', 'Your syllables: pick one, then a vowel on the chart');
+  const pickNote = el('p', 'dvpick');
+  const setSyl = id => {
+    const P = patOf(S.vpat); if(picked == null || picked >= P.length) return;
+    const w = (/^[b-df-hj-np-tv-z]*/.exec(P[picked])[0] + id).slice(0, 6); if(w === P[picked]) return;
+    P[picked] = w; $('gvpat').value = P.join(' '); fire($('gvpat'), 'change');
+  };
+  const markPick = id => { for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('pick', l.dataset.v === id); };
+  const xy = pad('Vowel: across from front to back vowels (F2), up from open to close (F1)', 'dvowel', (x, y, phase) => {
     const n = nearest(x, y);
+    if(picked != null && S.vowel === 'pat'){ markPick(phase === 'end' ? null : n.v[0]); if(phase === 'end') setSyl(n.v[0]); return; }
     if(n.d < SNAP) setV(n.v[0]); else setV(null, fromPad(x, y));
-  }, () => { const sp = vowelSpec({ ...S, mode:'groove' }); return sp ? padOf(sp.f[0], sp.f[1]) : null; });
+  }, () => { if(live) return live; const sp = vowelSpec({ ...S, mode:'groove' }); return sp ? padOf(sp.f[0], sp.f[1]) : null; });
   const cv = el('canvas', 'dvgrid'); cv.setAttribute('aria-hidden', 'true'); xy.node.prepend(cv);
+  const trail = el('canvas', 'dvtrail'); trail.setAttribute('aria-hidden', 'true'); cv.after(trail);
   for(const v of VOWELS){ const l = el('span', 'dvlab'); l.dataset.v = v[0]; l.append(el('b', null, v[2]), el('small', null, v[3])); xy.node.append(l); }
+  const sung = el('span', 'dvsyl'); sung.setAttribute('aria-hidden', 'true'); sung.hidden = true; xy.node.append(sung);
+  // Watching the programmed syllables (2026-12-19, David: "indicate placement on XY grid for programmed vowel patterns so
+  // we can watch them"): while Solfège or your syllables play, the dot is where the mouth is now (vowel.js mouthAt, the
+  // same gesture the filter is given: into the consonant's locus, then the glide into the vowel), dimmed while the
+  // consonant hushes the voice, with the syllable beside it and the last 0.8 s as a trail.
+  let live = null, pts = [], nowSyl = null;
+  const clearLive = () => { if(!live && !pts.length) return; live = null; pts = []; nowSyl = null; sung.hidden = true; xy.node.querySelector('.ddot').style.opacity = '';
+    const g = trail.getContext('2d'); g.clearRect(0, 0, trail.width, trail.height); };
+  const frame = w => {
+    const sp = vowelSpec({ ...S, mode:'groove' }), tl = clock.tl;
+    if(!w || !sp || !sp.sol || !tl || box.offsetParent === null){ clearLive(); return; }
+    const first = clock.firstBar, R = tl.routine || null, pos = heardPos(performance.now()), evs = [];
+    for(let b = Math.max(first, w.bar - 1); b <= Math.max(first, w.bar + 1); b++)
+      for(const x of sylsIn(b, S, R, first, tl)) evs.push({ syl:x.syl, t:tl.barStart(b) + x.at, room:x.room });
+    const m = mouthAt(evs, pos, sylAt(Math.max(first, w.bar - 1), S, R, first), S.voice); if(!m.f) return;
+    live = padOf(m.f[0], m.f[1]).map(v => clamp(v, 0, 1)); xy.sync();   // (a locus past the chart sits on its edge)
+    const dot = xy.node.querySelector('.ddot'); dot.style.opacity = (.3 + .7 * m.amp).toFixed(2);
+    sung.hidden = false; if(sung.textContent !== m.syl) sung.textContent = m.syl;
+    sung.style.left = (live[0] * 100) + '%'; sung.style.top = ((1 - live[1]) * 100) + '%';
+    const p = sylParts(m.syl), v = p ? p.v : null;
+    if(nowSyl !== m.syl + '|' + m.i){ nowSyl = m.syl + '|' + m.i;
+      for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('on', l.dataset.v === v);
+      let hit = false; for(const c of syls.children) { const on = !hit && c.dataset.w === m.syl; if(on) hit = true; c.classList.toggle('now', on); } }
+    const t = performance.now(); pts.push([live[0], live[1], t]); while(pts.length && t - pts[0][2] > 800) pts.shift();
+    const [W, H, d] = size(trail), g = trail.getContext('2d'); g.clearRect(0, 0, W, H);
+    g.strokeStyle = cssVar(box, '--ch-drone') || cssVar(box, '--primary'); g.lineWidth = 3 * d; g.lineCap = 'round';
+    for(let i = 1; i < pts.length; i++){ g.globalAlpha = .6 * (1 - (t - pts[i][2]) / 800);
+      g.beginPath(); g.moveTo(pts[i - 1][0] * W, (1 - pts[i - 1][1]) * H); g.lineTo(pts[i][0] * W, (1 - pts[i][1]) * H); g.stroke(); }
+    g.globalAlpha = 1;
+  };
+  let sylSig = '';
+  const chips = () => {
+    const pat = S.vowel === 'pat', P = pat ? patOf(S.vpat) : [];
+    syls.hidden = pickNote.hidden = !pat; if(!pat){ picked = null; markPick(null); return; }
+    if(picked != null && picked >= P.length) picked = null;
+    const sig = P.join(' ') + '|' + picked;
+    if(sig !== sylSig){ sylSig = sig; syls.replaceChildren();
+      P.forEach((w, i) => { const b = el('button', 'dvchip'); b.type = 'button'; b.dataset.w = w;
+        const p = sylParts(w), v = p && vowelOf(p.v);
+        b.append(el('b', null, w), el('small', null, v ? '/' + v[2] + '/' : ''));
+        b.setAttribute('aria-pressed', picked === i); b.setAttribute('aria-label', `${w}${v ? ', vowel ' + v[3] : ''}`);
+        b.addEventListener('click', () => { picked = picked === i ? null : i; sylSig = ''; chips(); });
+        syls.append(b); });
+      nowSyl = null; }
+    const t = picked == null ? 'Tap a syllable, then a vowel on the chart to give it that vowel.' : `Touch a vowel on the chart for “${P[picked]}”. Tap it again when it’s right.`;
+    if(pickNote.textContent !== t) pickNote.textContent = t;
+  };
   let placed = '';
   const place = () => {   // the vowels where the voice puts them (the chart spans each voice's vowels, so they move little)
     if(placed === S.voice) return; placed = S.voice;
@@ -320,7 +380,7 @@ function vowelPanel(){
   const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
   const note = el('p', 'dvnote', '');
   const axes = el('p', 'dvax', 'front ← → back · close ↑ ↓ open');
-  box.append(head, axes, xy.node, spec, read, note);
+  box.append(head, syls, pickNote, axes, xy.node, spec, read, note);
   let sig = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
@@ -355,18 +415,20 @@ function vowelPanel(){
         g.fillStyle = txt; g.font = `600 ${10 * d}px system-ui, sans-serif`; sp.f.forEach((f, i) => g.fillText('F' + (i + 1), X(f) - 6 * d, top - 5 * d)); }
       spec.setAttribute('aria-label', sp ? `The mouth's curve over the drone: peaks at ${sp.f.join(', ')} hertz` : 'The drone with no vowel'); }
   };
-  const sync = () => { sel.sync(); voice.sync(); place(); xy.sync();
+  const sync = () => { sel.sync(); voice.sync(); place(); chips();
+    if(!(document.body.dataset.running === 'true' && clock.tl)) clearLive();
+    xy.sync();
     const vo = voiceOf(S.voice), nt = (vo[3] === 1 ? `${vo[1]}: the ${vo[2]}’s averages` : `${vo[1]}: the ${vo[2]}’s averages ×${vo[3]} (a guess)`)
       + ' from Hillenbrand (1995). Move the dot until it sounds like your own vowel.';
     if(note.textContent !== nt) note.textContent = nt;
-    for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('on', l.dataset.v === S.vowel);
+    if(!live) for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('on', l.dataset.v === S.vowel);
     const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' });
     const near = f => { const n = Math.max(1, Math.round(f / R.f0)); return n; };
     const t = !sp ? 'Off. Touch the chart to give the drone a vowel.' : vowelWords().line
       + (R.synth ? ` · F1 near harmonic ${near(sp.f[0])}, F2 near ${near(sp.f[1])}` : '');
     if(read.textContent !== t) read.textContent = t;
     draw(); };
-  return { node:box, sync };
+  return { node:box, sync, frame };
 }
 
 // ---- the chords: one round of the progression, worked out from the same functions the drone, the Staff and the bass use ----
@@ -502,7 +564,8 @@ export function initDesk(){
   // the chords and the dial: per frame while playing (Focus, or the Desk's chord line), else once per change
   const running = () => document.body.dataset.running === 'true' && S.mode === 'groove' && clock.tl;
   const now = () => { if(!running()) return { w:null, R:null }; const w = clock.tl.at(heardPos(performance.now())); return { w, R:clock.tl.routine || null }; };
-  const chords = () => { const { w, R } = now(); if(store.space === 'focus') focus.frame(w, R);
+  const chords = () => { const { w, R } = now(); if(store.space === 'desk' && store.tab === 'vowel') vowel.frame(w);
+    if(store.space === 'focus') focus.frame(w, R);
     else { const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); } };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };

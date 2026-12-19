@@ -131,8 +131,9 @@ export const CONS = {
   h: { ipa:'h', L:null, pre:.08, amp:.05, glide:.01, noise:[1500, .5, .2, -.08, 0] },   // no locus: the mouth is already the vowel's
 };
 // A syllable's vowel, spelled as warm-ups write it (the Italian way): a ah, e ay (Re, me), i ee, o oh, u oo; or spelled
-// out: ee ih ay eh ah aw oh oo uh (ai = ay). The longest spelling wins (nah is n + ah, nay n + ay). Do Re Mi … read the same.
-const SPELL = [['ee','ee'], ['ih','ih'], ['ay','ay'], ['ai','ay'], ['eh','eh'], ['ah','ah'], ['aw','aw'], ['oh','oh'], ['oo','oo'], ['uh','uh'],
+// out: ee ih ay eh ah aw oh oo uh (ai = ay), ae for /æ/ (bat) and uu for /ʊ/ (book), the two the short spellings can't
+// reach. The IPA letters work too (patOf turns them into these spellings: mɪ is mih, nʊ is nuu). The longest spelling wins (nah is n + ah, nay n + ay). Do Re Mi … read the same.
+const SPELL = [['ae','ae'], ['uu','uu'], ['ee','ee'], ['ih','ih'], ['ay','ay'], ['ai','ay'], ['eh','eh'], ['ah','ah'], ['aw','aw'], ['oh','oh'], ['oo','oo'], ['uh','uh'],
   ['a','ah'], ['e','ay'], ['i','ee'], ['o','oh'], ['u','oo']];
 // 'Sol' → { c: CONS.s, v:'oh' }, 'nah' → { c: CONS.n, v:'ah' }; a cluster it doesn't know takes its first letter (bra: b);
 // an unknown consonant → the vowel alone; no vowel → null. What follows the vowel (Sol's l) isn't sung.
@@ -143,10 +144,31 @@ export function sylParts(syl){
 }
 // Your own syllables (Vowel ▸ Your syllables): up to 16 words of letters, each with a vowel ('ma me mi mo mu').
 export const PATMAX = 16;
-export const patOf = s => String(s || '').toLowerCase().split(/[^a-z]+/).filter(w => w && w.length <= 6 && sylParts(w)).slice(0, PATMAX);
+// The IPA vowels as the spellings above (2026-12-19, the Desk's picker writes the spellings; a typed ɪ ɛ æ ɑ ʌ ɔ ʊ reads the same).
+const IPA = { 'ɪ':'ih', 'ɛ':'eh', 'æ':'ae', 'ɑ':'ah', 'ʌ':'uh', 'ɔ':'aw', 'ʊ':'uu', 'ɹ':'r' };
+export const patOf = s => String(s || '').toLowerCase().replace(/[ɪɛæɑʌɔʊɹ]/g, ch => IPA[ch]).split(/[^a-z]+/).filter(w => w && w.length <= 6 && sylParts(w)).slice(0, PATMAX);
 // The men's ah, against which a voice's loci are scaled (each formant by the voice's own ah).
 const AH = [768, 1333, 2522];
-const locusOf = (c, voice, F) => { if(!c.L) return F; const a = formants(vowelOf('ah'), voice); return c.L.map((x, k) => Math.round(x * a[k] / AH[k])); };
+export const locusOf = (c, voice, F) => { if(!c.L) return F; const a = formants(vowelOf('ah'), voice); return c.L.map((x, k) => Math.round(x * a[k] / AH[k])); };
+
+// Where the mouth is at a moment, for a picture of what's sung (the Desk's Vowel pad, 2026-12-19, David: "indicate
+// placement on the XY grid for programmed vowel patterns so we can watch them"). The same gesture say() schedules, as a
+// formula: evs = the syllables [{ syl, t, room }] in time order (t: the vowel's onset), held = the vowel sounding before
+// the first. → { f: F1 F2 F3, syl, i (which event, −1 = held), cons (in the consonant), amp (the voice's level, 0…1) }.
+export function mouthAt(evs, pos, held, voice = VOICE){
+  let i = -1, k = 1, cn = null;
+  for(let j = evs.length - 1; j >= 0; j--){ const p = sylParts(evs[j].syl); if(!p) continue;
+    const c = p.c, kk = Math.min(1, .35 * evs[j].room / Math.max(.05, c ? c.pre : .05));
+    if(pos >= evs[j].t - (c ? c.pre * kk : 0)){ i = j; k = kk; cn = c; break; } }
+  const heldP = sylParts(held);
+  if(i < 0) return { f: heldP ? formants(vowelOf(heldP.v), voice) : null, syl: held, i: -1, cons: false, amp: 1 };
+  const e = evs[i], p = sylParts(e.syl), F = formants(vowelOf(p.v), voice);
+  if(!cn) return { f: F, syl: e.syl, i, cons: false, amp: 1 };
+  const L = locusOf(cn, voice, F);
+  if(pos < e.t) return { f: L, syl: e.syl, i, cons: true, amp: cn.amp };
+  const a = Math.exp(-(pos - e.t) / Math.max(.003, cn.glide * k / 3)), back = pos < e.t + (cn.late || 0) * k;
+  return { f: F.map((x, j) => x + (L[j] - x) * a), syl: e.syl, i, cons: back, amp: back ? cn.amp : 1 - (1 - cn.amp) * Math.exp(-(pos - e.t - (cn.late || 0) * k) / .015) };
+}
 
 // Each resonance's level: the cascade's gain at its own peak (a unity-gain two-pole resonator per formant).
 const res = (F, B, f) => F * F / Math.sqrt((F * F - f * f) ** 2 + (f * B) ** 2);
