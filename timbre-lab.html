@@ -177,27 +177,33 @@ function graticule(g, W, Hh){   // the instrument's faint grid
 // ---- the orb: a silhouette from the harmonics, in three layers
 // perimeter = every harmonic (fine serrations from the high ones), body = the low ones only, core = the root's share
 const PH = Array.from({length:H}, (_, k) => k * 2.39996);   // fixed phases (golden angle), so a tone always has the same face
-function orbPath(g, cx, cy, R, a, kmax, t, amt){
+// each harmonic is a standing wave round the rim: its lobes swell and swap like a struck drumhead,
+// higher harmonics faster (about 0.9 Hz for the 2nd up to 4.5 Hz for the 16th), the whole orb slowly spinning
+let VT = 0;
+const NU = k => .6 + .25 * k;
+function orbPath(g, cx, cy, R, a, kmax, rot, amt, v){
   let up = 0; for(let k = 1; k < kmax; k++) up += a[k];
-  const N = 360, norm = Math.max(1, up); g.beginPath();
+  const N = 360, norm = Math.max(1, up), w = [];
+  for(let k = 1; k < kmax; k++) w[k] = a[k] * ((1 - v) + v * Math.cos(2 * Math.PI * NU(k) * VT + PH[k] * 1.7));
+  g.beginPath();
   for(let i = 0; i <= N; i++){ const th = i / N * 2 * Math.PI; let s = 0;
-    for(let k = 1; k < kmax; k++) if(a[k] > .002) s += a[k] * Math.cos((k + 1) * th + PH[k] + t * (k + 1) * .35);
+    for(let k = 1; k < kmax; k++) if(a[k] > .002) s += w[k] * Math.cos((k + 1) * (th + rot) + PH[k]);
     const r = R * (1 + amt * s / norm), x = cx + r * Math.cos(th - Math.PI / 2), y = cy + r * Math.sin(th - Math.PI / 2);
     i ? g.lineTo(x, y) : g.moveTo(x, y); }
   g.closePath(); }
 function drawOrb(g, cx, cy, R, a, t, live, small){
-  const f = feats(a), e = live;
+  const f = feats(a), e = live, v = .35 + .65 * e, amt = .2 + .08 * e;
   const br = 1 + e * .045 * Math.sin(T * 2 * Math.PI * .5);           // breathing while it sounds
   if(!small && e > .01){   // rings going out from it while it sounds
     for(let j = 0; j < 3; j++){ const p = ((T - burst) / 1.8 + j / 3) % 1; if(T - burst < j * .6) continue;
-      orbPath(g, cx, cy, R * br * (1.05 + p * .75), a, H, t, .16); g.strokeStyle = toneCol(f, .3 * (1 - p) * e); g.lineWidth = 1.5; g.stroke(); } }
+      orbPath(g, cx, cy, R * br * (1.05 + p * .75), a, H, t, .16, v); g.strokeStyle = toneCol(f, .3 * (1 - p) * e); g.lineWidth = 1.5; g.stroke(); } }
   // body
-  orbPath(g, cx, cy, R * br, a, 4, t, .2);
+  orbPath(g, cx, cy, R * br, a, 4, t, amt, v);
   const gr = g.createRadialGradient(cx - R * .3, cy - R * .35, R * .05, cx, cy, R * 1.2);
   gr.addColorStop(0, toneCol(f, .75, 18)); gr.addColorStop(.55, toneCol(f, .45)); gr.addColorStop(1, toneCol(f, .14, -6));
   g.fillStyle = gr; g.fill();
   // perimeter
-  orbPath(g, cx, cy, R * br, a, H, t, .2);
+  orbPath(g, cx, cy, R * br, a, H, t, amt, v);
   g.strokeStyle = toneCol(f, .95, -6); g.lineWidth = small ? 1.4 : 2.4; g.lineJoin = 'round'; g.stroke();
   // core: as big as the root's share of the sound; glows with the sound
   const tot = a.reduce((s, x) => s + x, 0) || 1, share = a[0] / tot;
@@ -211,7 +217,7 @@ function orb(g, W, Hh){
   graticule(g, W, Hh);
   const R = Math.min(W, Hh) * .3, e = ease();
   drawOrb(g, W / 2, Hh * .5, R, shown, orbT, e, false);
-  hint(playing ? 'Playing: the orb turns and breathes with the sound' : 'Stopped: the tone\'s face, still');
+  hint(playing ? 'Each harmonic vibrates round the rim, high ones faster' : 'Stopped: a slow shimmer. Play to set it vibrating');
 }
 
 // ---- ribbons in space: each harmonic a wave further back, what you hear in front
@@ -332,11 +338,11 @@ function frame(now){
   const k = 1 - Math.exp(-dt / .22);                 // a new tone morphs in over about half a second
   for(let i = 0; i < H; i++) shown[i] += (target[i] - shown[i]) * k;
   pv += ((playing ? 1 : 0) - pv) * (1 - Math.exp(-dt / .35));
-  if(!still.matches) orbT += dt * 2 * Math.PI * SPEED * ease();   // the orb turns only while it sounds
+  if(!still.matches){ orbT += dt * 2 * Math.PI * (.015 + .06 * ease()); VT += dt * (.3 + .7 * ease()); }   // slow spin; vibration quickens as it sounds
   const g = fit(big); DRAW[view](g, big.clientWidth, big.clientHeight);
   const w = $('wave'); wavestrip(fit(w), w.clientWidth, w.clientHeight);
   chipCv.forEach(cv => { const gg = fit(cv), W = cv.clientWidth, i = +cv.dataset.i, sel = cv.parentNode.getAttribute('aria-pressed') === 'true';
-    drawOrb(gg, W / 2, W / 2, W * .33, TLV[i], sel ? orbT : 0, 0, true); });
+    drawOrb(gg, W / 2, W / 2, W * .33, TLV[i], orbT + i, sel ? ease() : 0, true); });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
