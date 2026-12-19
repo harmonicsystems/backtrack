@@ -32,7 +32,38 @@ export const VOWELS = [
   ['uu', 'oo', 'ʊ', 'book', 469, 1122, 2434],
   ['oo', 'oo', 'u', 'boot', 378, 997, 2343],
 ];
-export const vowelOf = id => VOWELS.find(v => v[0] === id) || null;
+// Other languages' vowels (2026-12-19, David: "an overlay of different vowel shapes for different languages. Swedish and
+// Spanish would be excellent"), drawn over the English chart on the Desk's Vowel pad and played like any named vowel.
+// [id, short name, IPA, key word, men's F1 F2 F3, women's F1 F2 F3]. Their own measurements, not English's:
+//  Swedish: the nine long vowels of Central (Stockholm) Swedish, SwehVd (Persson 2024, Phonetica 81; data at
+//   github.com/hlplab/SwehVd-corpus): hVd words, the vowel's midpoint, the mean of each talker's mean (24 men, 24 women).
+//   Swedish /iː/ sits further back than /eː/ (its F2 lower, F3 higher), as Stockholm speakers say it; /iː/ and /yː/
+//   differ mostly in F3, which the pad doesn't move, so only the menu or a tap on the label gives /yː/ its own.
+//  Spanish: Madrid (Iberian) Spanish, Chládková, Escudero & Boersma (2011, JASA 130), Table I (geometric means of F1 and
+//   F2 over every context, men and women apart). They give no F3, so F3 is the nearest
+//   English vowel's (Hillenbrand), which the ear hears least of the three.
+export const LANGS = [
+  { id:'sv', name:'Swedish', src:'SwehVd, Stockholm (Persson 2024)', vowels: [
+    ['sv-i', 'sv iː', 'iː', 'sil', 308, 1923, 2966, 372, 2099, 3197],
+    ['sv-y', 'sv yː', 'yː', 'syl', 296, 1875, 2865, 354, 2015, 3300],
+    ['sv-e', 'sv eː', 'eː', 'hel', 362, 2236, 2714, 391, 2564, 3119],
+    ['sv-ae', 'sv ɛː', 'ɛː', 'häl', 696, 1589, 2483, 801, 1820, 2787],
+    ['sv-oe', 'sv øː', 'øː', 'hög', 553, 1335, 2373, 644, 1543, 2684],
+    ['sv-uu', 'sv ʉː', 'ʉː', 'ful', 331, 1583, 2336, 390, 1778, 2641],
+    ['sv-a', 'sv ɑː', 'ɑː', 'hal', 582, 862, 2681, 656, 1024, 2882],
+    ['sv-o', 'sv oː', 'oː', 'hål', 401, 637, 2707, 411, 675, 2940],
+    ['sv-u', 'sv uː', 'uː', 'bo', 353, 731, 2591, 399, 767, 2843] ] },
+  { id:'es', name:'Spanish', src:'Madrid (Chládková et al. 2011)', vowels: [
+    ['es-i', 'es i', 'i', 'sí', 327, 2195, 3000, 400, 2560, 3372],
+    ['es-e', 'es e', 'e', 'mesa', 464, 1832, 2691, 531, 2159, 3047],
+    ['es-a', 'es a', 'a', 'casa', 658, 1389, 2522, 801, 1691, 2815],
+    ['es-o', 'es o', 'o', 'todo', 488, 1003, 2459, 568, 1155, 2828],
+    ['es-u', 'es u', 'u', 'luna', 361, 799, 2343, 431, 921, 2735] ] },
+];
+for(const L of LANGS) for(const v of L.vowels) v.lang = L.id;
+export const langOf = id => LANGS.find(L => L.id === id) || null;
+const ALL = [...VOWELS, ...LANGS.flatMap(L => L.vowels)];
+export const vowelOf = id => ALL.find(v => v[0] === id) || null;
 // The same vowels for adult women and for children (10–12 years), from the same study's tables: F1 F2 F3 by vowel id.
 const WOMEN = { ee:[437, 2761, 3372], ih:[483, 2365, 3053], ay:[536, 2530, 3047], eh:[731, 2058, 2979], ae:[669, 2349, 2972], ah:[936, 1551, 2815],
   uh:[753, 1426, 2933], aw:[781, 1136, 2824], oh:[555, 1035, 2828], uu:[519, 1225, 2827], oo:[459, 1105, 2735] };
@@ -50,19 +81,27 @@ export const VOICES = [
 ];
 export const voiceOf = id => VOICES.find(v => v[0] === id) || VOICES[0];
 // A vowel's F1 F2 F3 in a voice.
+// (Another language's vowels have no children's measurements: a child's are the women's moved by how far Hillenbrand's
+// children sit from his women, formant by formant, on average over the eleven vowels.)
+const KIDS = [0, 1, 2].map(i => Object.keys(WOMEN).reduce((a, id) => a + CHILDREN[id][i] / WOMEN[id][i], 0) / Object.keys(WOMEN).length);
 export function formants(v, voice){
-  const [, , t, k] = voiceOf(voice), f = t === 'women' ? WOMEN[v[0]] : t === 'children' ? CHILDREN[v[0]] : v.slice(4, 7);
+  const [, , t, k] = voiceOf(voice);
+  const f = v.lang ? (t === 'men' ? v.slice(4, 7) : t === 'women' ? v.slice(7, 10) : v.slice(7, 10).map((x, i) => x * KIDS[i]))
+    : t === 'women' ? WOMEN[v[0]] : t === 'children' ? CHILDREN[v[0]] : v.slice(4, 7);
   return f.map(x => Math.round(x * k));
 }
 // The pad's space, as a vowel chart: front vowels (a high F2) on the left, back on the right; close (a low F1) at the top,
 // open at the bottom. Both axes are logarithmic, and span the chosen voice's vowels with the same margins whatever the
 // voice, so the chart keeps its shape and the numbers move (useVoice(), from state.js conform()). F1W/F2W hold every voice.
-export let F1R = [270, 940], F2R = [790, 2700], VOICE = 'bass';
-export const F1W = [200, 1300], F2W = [700, 3700];
+// With other languages shown (showLangs), the chart spans their vowels too (Swedish /oː/ sits behind every English one).
+export let F1R = [270, 940], F2R = [790, 2700], VOICE = 'bass', SHOWN = [];
+export const F1W = [200, 1300], F2W = [500, 3700];
 const r5 = x => Math.round(x / 5) * 5;
+export const shownVowels = () => [...VOWELS, ...LANGS.filter(L => SHOWN.includes(L.id)).flatMap(L => L.vowels)];
+export function showLangs(ids){ SHOWN = LANGS.map(L => L.id).filter(id => ids.includes(id)); useVoice(VOICE); }
 export function useVoice(id){
   VOICE = voiceOf(id)[0];
-  const f = VOWELS.map(v => formants(v, VOICE)), a = f.map(x => x[0]), b = f.map(x => x[1]);
+  const f = shownVowels().map(v => formants(v, VOICE)), a = f.map(x => x[0]), b = f.map(x => x[1]);
   F1R = [r5(Math.min(...a) * .79), r5(Math.max(...a) * 1.224)]; F2R = [r5(Math.min(...b) * .868), r5(Math.max(...b) * 1.163)];
 }
 useVoice('bass');
@@ -92,9 +131,9 @@ export function f3Of(f1, f2, voice = VOICE){
   return Math.round(s / w);
 }
 // The nearest named vowel to a place on the pad, and how far (in the pad's units).
-export function nearest(x, y){
+export function nearest(x, y, list = shownVowels()){
   let best = null, bd = 9;
-  for(const v of VOWELS){ const F = formants(v, VOICE), [vx, vy] = padOf(F[0], F[1]), d = Math.hypot(vx - x, vy - y); if(d < bd){ bd = d; best = v; } }
+  for(const v of list){ const F = formants(v, VOICE), [vx, vy] = padOf(F[0], F[1]), d = Math.hypot(vx - x, vy - y); if(d < bd){ bd = d; best = v; } }
   return { v: best, d: bd };
 }
 
