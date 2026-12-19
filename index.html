@@ -761,7 +761,7 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
 .focus{display:grid; justify-items:center; gap:var(--sp-2); user-select:none; -webkit-user-select:none}
 .focus[hidden]{display:none}
 .focus .dhead{justify-self:stretch}
-.fdial{position:relative; width:clamp(150px, min(80vw, 100dvh - 420px), 340px); container-type:inline-size; aspect-ratio:1; border:0; padding:0; background:none; border-radius:50%; cursor:pointer; color:var(--text); -webkit-tap-highlight-color:transparent; touch-action:manipulation}
+.fdial{position:relative; width:clamp(150px, min(80vw, 100dvh - 420px), 340px); max-height:100%; container-type:inline-size; aspect-ratio:1; border:0; padding:0; background:none; border-radius:50%; cursor:pointer; color:var(--text); -webkit-tap-highlight-color:transparent; touch-action:manipulation}
 .fdial svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible}
 .ftrack{fill:var(--surface); stroke:var(--border-color); stroke-width:3}
 .farc{fill:none; stroke:var(--ch-drone); stroke-width:5; stroke-linecap:round; stroke-dasharray:0 1000}
@@ -771,16 +771,33 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
 .fnum{font-size:clamp(13px, 7.5cqw, 24px); color:var(--text-muted); min-height:1.2em}
 .fdots{display:flex; gap:10px; margin-top:10px; min-height:9px} .fdots i{width:9px; height:9px; border-radius:50%; background:var(--border-color)} .fdots i.on{background:var(--ch-drone)}
 .fhint{font-size:12px; color:var(--text-muted); letter-spacing:.06em; text-transform:uppercase; min-height:1em}
+.fstage{display:grid; justify-items:center; align-items:center; width:100%; height:clamp(200px, 100dvh - 420px, 420px); touch-action:pan-y; -webkit-tap-highlight-color:transparent}
+.fstage > *{grid-area:1 / 1}
+.fstage [hidden]{display:none}
+.fviz{display:block; width:min(100%, 560px); height:100%; cursor:pointer; border-radius:var(--radius-lg); background:var(--surface); border:var(--border-w) solid var(--border-color); box-sizing:border-box}
+.fviz:focus-visible, .fdial:focus-visible{outline:2px solid var(--primary); outline-offset:3px}
+.fbar{display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; gap:8px; width:min(100%, 420px)}
+.fgrps{width:auto} .fgrps button{padding:7px 12px}
+.fpick{display:grid; grid-template-columns:40px minmax(0, 1fr) 40px; align-items:center; gap:4px}
+@media (max-width:360px){ .fgrps button{padding:7px 8px; font-size:14px} .fpname{font-size:14px} }
+.fpick .btn{min-height:40px; font-size:22px; line-height:1}
+.fpmid{display:grid; justify-items:center; gap:4px}
+.fpname{font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+.fpdots{display:flex; gap:6px} .fpdots i{width:6px; height:6px; border-radius:50%; background:var(--border-color)} .fpdots i.on{background:var(--text)}
 .fnext{margin:0; font-size:clamp(20px, 7vw, 30px); font-weight:700; min-height:1.3em; color:var(--text-muted); transition:color .15s}
 .fnext.soon{color:var(--text)}
 @media (prefers-reduced-motion: reduce){ .fnext{transition:none} }
 /* a phone on its side (stopped: playing, the full-screen view takes over): the circle on the left, the words beside it */
 @media (orientation:landscape) and (max-height:520px){
   .focus:not([hidden]){grid-template-columns:auto minmax(0, 1fr); align-items:center; column-gap:var(--sp-4); justify-items:start}
-  .focus .fdial{grid-row:1 / span 3; grid-column:1; width:clamp(150px, 100dvh - 190px, 300px)}
-  .focus .dhead, .focus .fnext, .focus .dprog{grid-column:2}
+  .focus .fstage{grid-row:1 / span 4; grid-column:1; width:auto; height:clamp(150px, 100dvh - 190px, 300px)}
+  .focus .fdial{width:clamp(150px, 100dvh - 190px, 300px)}
+  .focus .fviz{width:min(36vw, 340px)}
+  .focus .fbar{grid-template-columns:minmax(0, 1fr); justify-items:stretch; width:100%}
+  .focus .dhead, .focus .fnext, .focus .dprog, .focus .fbar{grid-column:2}
 }
 :root[data-turn] .focus .fdial{width:clamp(150px, min(42vh, 100vw - 190px), 300px)}
+:root[data-turn] .focus .fstage{height:clamp(150px, min(42vh, 100vw - 190px), 300px)}
 .desk, .dstrip, .desk > *, .dpanels > *, .dmix > *, .dch > *, .drow > *, .dgrp > *{min-width:0}
 .desk{display:grid; gap:var(--sp-2); user-select:none; -webkit-user-select:none}
 /* v113, the top in one line and the source at the bottom (David's "B, chords low"): Groove ▾ · Desk | Focus · ⋯ over
