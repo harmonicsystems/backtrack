@@ -848,7 +848,8 @@ export function openSub(name){
 }
 const TONE_NOTE = { pure:'A sine: the fundamental alone, nothing above it.', flute:'The fundamental and a breath of the next few harmonics.',
   reed:'Odd harmonics: hollow, like a clarinet or a shruti box’s reeds.', strings:'Every harmonic, falling away like a bowed string’s.',
-  organ:'A drawbar organ: 8′ 4′ 2⅔′ 2′ 1⅗′ 1⅓′ 1′.', glass:'Octaves and fifths high above: a bright, glassy shimmer.' };
+  organ:'A drawbar organ: 8′ 4′ 2⅔′ 2′ 1⅗′ 1⅓′ 1′.', glass:'Octaves and fifths high above: a bright, glassy shimmer.',
+  sung:'A held sung tone for your Voice (Drone ▸ Vowel): falling harmonics with the singer’s ring near 3 kHz. Add a vowel to shape it.' };
 const fundMidi = () => 69 + 12 * Math.log2(FREQ[S.key] * Math.pow(2, +S.soct - 2) / 440);   // harmonic 1, named at A = 440
 // "5 · E5, a pure major 3rd, 14¢ below a piano's"; in Even, how far the note moved to its piano key
 function harmonicText(n){
