@@ -15,7 +15,7 @@
 // level to 0 and remember what it was (kept on the phone, in `backtrack-desk`).
 import { $, openSheet, openSub, vowelWords } from './ui.js';
 import { NOTES, TONES, levelsOf } from './synth.js';
-import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf } from './vowel.js';
+import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf, LANGS, langOf, showLangs } from './vowel.js';
 
 import { track } from './usage.js';
 import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes } from './state.js';
@@ -338,13 +338,24 @@ function vowelPanel(){
   };
   const markPick = id => { for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('pick', l.dataset.v === id); };
   const xy = pad('Vowel: across from front to back vowels (F2), up from open to close (F1)', 'dvowel', (x, y, phase) => {
-    const n = nearest(x, y);
-    if(picked != null && S.vowel === 'pat'){ markPick(phase === 'end' ? null : n.v[0]); if(phase === 'end') setSyl(n.v[0]); return; }
+    const picking = picked != null && S.vowel === 'pat', n = nearest(x, y, picking ? VOWELS : undefined);   // (syllables are spelled in English vowels)
+    if(picking){ markPick(phase === 'end' ? null : n.v[0]); if(phase === 'end') setSyl(n.v[0]); return; }
     if(n.d < SNAP) setV(n.v[0]); else setV(null, fromPad(x, y));
   }, () => { if(live) return live; const sp = vowelSpec({ ...S, mode:'groove' }); return sp ? padOf(sp.f[0], sp.f[1]) : null; });
   const cv = el('canvas', 'dvgrid'); cv.setAttribute('aria-hidden', 'true'); xy.node.prepend(cv);
   const trail = el('canvas', 'dvtrail'); trail.setAttribute('aria-hidden', 'true'); cv.after(trail);
-  for(const v of VOWELS){ const l = el('span', 'dvlab'); l.dataset.v = v[0]; l.append(el('b', null, v[2]), el('small', null, v[3])); xy.node.append(l); }
+  for(const v of [...VOWELS, ...LANGS.flatMap(L => L.vowels)]){ const l = el('span', 'dvlab'); l.dataset.v = v[0];
+    if(v.lang){ l.dataset.lang = v.lang; l.hidden = true; } l.append(el('b', null, v[2]), el('small', null, v[3])); xy.node.append(l); }
+  // Another language over the English vowels (2026-12-19, David: "an overlay of different vowel shapes for different
+  // languages. Swedish and Spanish"): its vowels in its own colour, played like any named vowel (a tap near one snaps to it).
+  // Kept on the phone with the Desk's tab; a language whose vowel is playing shows too.
+  const over = el('select'); over.setAttribute('aria-label', 'Overlay another language’s vowels');
+  for(const [v, t] of [['', 'No overlay: English only'], ...LANGS.map(L => [L.id, `Overlay: ${L.name} (${L.src})`]), [LANGS.map(L => L.id).join(','), 'Overlay: ' + LANGS.map(L => L.name).join(' and ')]]){
+    const o = el('option', null, t); o.value = v; over.append(o); }
+  const overShow = el('span', 'accshow'); overShow.setAttribute('aria-hidden', 'true');
+  const overBox = el('span', 'accsel dvover'); overBox.append(overShow, over);
+  over.addEventListener('change', () => { store.vlang = over.value; keepStore(); track('desk', { what:'vlang', tab: over.value || 'none' }); sync(); });
+  const langsShown = () => { const a = String(store.vlang || '').split(',').filter(langOf), v = vowelOf(S.vowel); if(v && v.lang && !a.includes(v.lang)) a.push(v.lang); return a; };
   const sung = el('span', 'dvsyl'); sung.setAttribute('aria-hidden', 'true'); sung.hidden = true; xy.node.append(sung);
   // Watching the programmed syllables (2026-12-19, David: "indicate placement on XY grid for programmed vowel patterns so
   // we can watch them"): while Solfège or your syllables play, the dot is where the mouth is now (vowel.js mouthAt, the
@@ -394,13 +405,24 @@ function vowelPanel(){
   };
   let placed = '';
   const place = () => {   // the vowels where the voice puts them (the chart spans each voice's vowels, so they move little)
-    if(placed === S.voice) return; placed = S.voice;
+    const shown = langsShown(), k = S.voice + '|' + shown.join(','); if(placed === k) return; placed = k;
+    showLangs(shown); sig = '';   // (the chart spans the languages shown too, so the harmonic lines move with it)
+    xy.node.toggleAttribute('data-over', !!shown.length);
+    for(const l of xy.node.querySelectorAll('.dvlab[data-lang]')) l.hidden = !shown.includes(l.dataset.lang);
+    const ov = String(store.vlang || ''); if(over.value !== ov) over.value = ov;
+    const w = ov ? ov.split(',').map(id => langOf(id).name).join(' + ') : 'overlay'; if(overShow.textContent !== w) overShow.textContent = w;
     for(const l of xy.node.querySelectorAll('.dvlab')){ const F = formants(vowelOf(l.dataset.v), S.voice), [x, y] = padOf(F[0], F[1]);
-      l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; } };
+      l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; l.classList.remove('nl', 'nr'); }
+    // Two of a language's vowels on almost the same spot (Swedish /iː/ and /yː/ differ mostly in F3) sit side by side,
+    // meeting at the spot, so both can be read.
+    const ls = [...xy.node.querySelectorAll('.dvlab[data-lang]:not([hidden])')];
+    for(let i = 0; i < ls.length; i++) for(let j = i + 1; j < ls.length; j++){ const a = ls[i], b = ls[j];
+      if(Math.abs(parseFloat(a.style.left) - parseFloat(b.style.left)) < 6 && Math.abs(parseFloat(a.style.top) - parseFloat(b.style.top)) < 8){
+        const r = parseFloat(a.style.left) <= parseFloat(b.style.left); a.classList.add(r ? 'nl' : 'nr'); b.classList.add(r ? 'nr' : 'nl'); } } };
   const spec = el('canvas', 'dvspec'); spec.setAttribute('role', 'img');
   const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
   const note = el('p', 'dvnote', '');
-  const axes = el('p', 'dvax', 'front ← → back · close ↑ ↓ open');
+  const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'), overBox);
   box.append(head, syls, pickNote, axes, xy.node, spec, read, note);
   let sig = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
@@ -440,7 +462,8 @@ function vowelPanel(){
     if(!(document.body.dataset.running === 'true' && clock.tl)) clearLive();
     xy.sync();
     const vo = voiceOf(S.voice), nt = (vo[3] === 1 ? `${vo[1]}: the ${vo[2]}’s averages` : `${vo[1]}: the ${vo[2]}’s averages ×${vo[3]} (a guess)`)
-      + ' from Hillenbrand (1995). Move the dot until it sounds like your own vowel.';
+      + ' from Hillenbrand (1995)' + langsShown().map(id => `; ${langOf(id).name}: ${langOf(id).src}`).join('')
+      + (vo[2] === 'children' && langsShown().length ? ' (a child’s moved from the women’s)' : '') + '. Move the dot until it sounds like your own vowel.';
     if(note.textContent !== nt) note.textContent = nt;
     if(!live) for(const l of xy.node.querySelectorAll('.dvlab')) l.classList.toggle('on', l.dataset.v === S.vowel);
     const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' });
