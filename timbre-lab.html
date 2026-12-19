@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timbre lab</title>
+<meta name="description" content="Play with timbre: sixteen harmonic bars and seven tones, seen as an orb, ribbons in depth and a waterfall, heard as a low drone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#F6F5F1,#121417);--raised:light-dark(#ECEBE6,#181B1F);--surface:light-dark(#FDFDFB,#1A1C20);
+ --ink:light-dark(#212426,#E4E6EA);--muted:light-dark(#62676E,#9DA2AA);--line:light-dark(#DDDCD6,#2C3036);
+ --primary:light-dark(#326AB2,#6F9BD6);--soft:light-dark(#EAF0F6,#1B2638);--tone:#326AB2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.app{height:100dvh;max-width:600px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto;gap:8px;
+ padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+header h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.02em;font-weight:700}
+header h1 small{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+#read{text-align:right;font-size:12px;color:var(--muted);line-height:1.35}
+#read b{color:var(--ink);font-weight:500}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.tabs button{min-height:38px;border:0;border-radius:9px;background:none;font-size:15px;font-weight:500;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px #0000001a}
+.stage{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.stage .hint{position:absolute;left:12px;bottom:9px;font-size:12px;color:var(--muted);pointer-events:none}
+.strip{display:flex;align-items:center;gap:10px;height:60px;padding:0 6px 0 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.strip canvas{flex:1;height:46px;display:block}
+#play{flex:none;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--tone);background:var(--surface);color:var(--tone);display:grid;place-items:center;padding:0;transition:background .2s,color .2s}
+#play svg{width:20px;height:20px;fill:currentColor}
+#play[aria-pressed=true]{background:var(--tone);color:var(--surface)}
+#chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.chip{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:11.5px;color:var(--muted)}
+.chip canvas{width:30px;height:30px;display:block}
+.chip[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:600}
+#bars{height:88px;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
+.bar{position:relative;background:var(--raised);border-radius:4px;overflow:hidden}
+.bar i{position:absolute;left:0;right:0;bottom:0;border-radius:4px 4px 0 0}
+.bar span{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;color:var(--muted);pointer-events:none;font-family:'IBM Plex Mono',monospace}
+@media (max-height:700px){ #bars{height:72px} .strip{height:52px} .strip canvas{height:40px} #play{width:42px;height:42px} .chip canvas{width:26px;height:26px} }
+</style>
+</head>
+<body>
+<div class="app">
+ <header>
+  <h1><small>Timbre lab</small><span id="tname">Reed</span></h1>
+  <div id="read" class="mono"></div>
+ </header>
+ <div class="tabs" role="tablist" aria-label="Picture">
+  <button role="tab" data-v="orb" aria-selected="true">Orb</button>
+  <button role="tab" data-v="ribbons" aria-selected="false">Ribbons</button>
+  <button role="tab" data-v="fall" aria-selected="false">Waterfall</button>
+ </div>
+ <div class="stage"><canvas id="big" aria-label="The sound's picture"></canvas><span class="hint" id="hint"></span></div>
+ <div class="strip"><canvas id="wave" aria-hidden="true"></canvas>
+  <button id="play" aria-pressed="false" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="pico" d="M7 4l13 8-13 8z"/></svg></button></div>
+ <div id="chips" role="group" aria-label="Tones"></div>
+ <div id="bars" role="group" aria-label="Harmonics: drag to set each one's level"></div>
+</div>
+<script>
+{
+const H = 16, F0 = 110;
+const TONES = [
+ ['Pure','f'],['Flute','f521'],['Reed','f08050402020101'],['Strings','f854332221111111'],
+ ['Organ','fc893504'],['Glass','a608050600030003'],['Sung','f854332222222233']];
+const lv = h => Array.from({length:H}, (_, i) => (parseInt(h[i] || '0', 16) || 0) / 15);
+const TLV = TONES.map(t => lv(t[1]));
+const target = TLV[2].slice(), shown = target.slice();
+const $ = id => document.getElementById(id);
+const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
+const cssCache = {}; let cssDark = null;
+const css = n => { if(cssDark !== dark()){ cssDark = dark(); for(const k in cssCache) delete cssCache[k]; }
+  if(!cssCache[n]){ probe.style.color = `var(${n})`; cssCache[n] = getComputedStyle(probe).color; } return cssCache[n]; };
+
+// ---- what the harmonics are like: every tone, a preset or your own, gets its identity from these
+function feats(a){
+  let s = 0, n = 0, even = 0, up = 0, cnt = 0, top = 0;
+  a.forEach((x, k) => { s += x; n += x * (k + 1); if(k){ up += x; if((k + 1) % 2 === 0) even += x; } if(x > .02){ cnt++; top = k; } });
+  const c = s ? n / s : 1;
+  let gaps = 0; for(let k = 0; k <= top; k++) if(a[k] <= .02) gaps++;
+  return { c, cnt, top, even: up ? even / up : .5, up, gaps: top ? gaps / top : 0 };
+}
+// colour temperature: the brighter the sound (where its weight sits up the series), the warmer
+// cobalt for a pure tone, through violet and magenta to coral and amber; gaps between partials make it paler, glassier
+function toneHue(f){ let h = 222 + Math.min(1, Math.log(f.c) / Math.log(7)) * 175;   // warmer as it brightens
+  if(f.cnt > 1){ h -= 70 * Math.max(0, (.5 - f.even) * 2);                             // odd harmonics only: toward violet
+    h += (192 - h) * .85 * Math.max(0, (f.even - .5) * 2); }                            // even ones lead: toward ice blue
+  return h; }
+function toneCol(f, a = 1, dl = 0){ const sat = 64 - f.gaps * 22, l = (dark() ? 64 : 46) + f.gaps * 10 + dl; return `hsla(${toneHue(f)},${sat}%,${l}%,${a})`; }
+const kHue = k => 222 + Math.min(1, Math.log(k + 1) / Math.log(7)) * 175;
+const kCol = (k, a = 1) => `hsla(${kHue(k)},60%,${dark() ? 64 : 46}%,${a})`;
+const TF = TLV.map(feats);
+
+// ---- controls
+const chips = $('chips');
+chips.innerHTML = TONES.map((t, i) => `<button class="chip" data-i="${i}" aria-pressed="${i === 2}"><canvas data-i="${i}" aria-hidden="true"></canvas>${t[0]}</button>`).join('');
+const chipCv = [...chips.querySelectorAll('canvas')];
+const bars = $('bars');
+bars.innerHTML = target.map((_, k) => `<div class="bar"><i></i><span>${k + 1}</span></div>`).join('');
+const fills = [...bars.querySelectorAll('i')];
+function paintBars(){ fills.forEach((f, k) => { f.style.height = (target[k] * 100) + '%'; f.style.background = kCol(k, k === hot ? 1 : .85); }); }
+const hexOf = a => a.map(x => Math.round(x * 15).toString(16)).join('').replace(/0+$/, '');
+function nearest(a){ const n = v => { const m = Math.max(1e-6, ...v); return v.map(x => x / m); }, A = n(a);
+  let best = 0, bd = 1e9; TLV.forEach((t, i) => { const B = n(t); let d = 0; for(let k = 0; k < H; k++) d += (A[k] - B[k]) ** 2; if(d < bd){ bd = d; best = i; } }); return best; }
+function readout(){
+  const h = hexOf(target), i = TONES.findIndex(t => t[1] === h), f = feats(target);
+  chips.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', +c.dataset.i === i));
+  $('tname').textContent = i >= 0 ? TONES[i][0] : f.cnt ? 'Your own' : 'Silence';
+  const bright = f.c < 1.3 ? 'pure' : f.c < 2.2 ? 'soft' : f.c < 4 ? 'bright' : 'very bright';
+  const shape = f.cnt < 2 ? 'one partial' : f.even < .08 ? 'odd harmonics only' : f.even > .92 ? 'even harmonics only' : f.gaps > .3 ? 'gaps between partials' : 'every harmonic';
+  $('read').innerHTML = `<b>A2 · ${F0} Hz</b><br>${f.cnt} partial${f.cnt === 1 ? '' : 's'} · ${bright}<br>${i < 0 && f.cnt ? 'nearest ' + TONES[nearest(target)][0] + ' · ' : ''}${shape}`;
+  document.documentElement.style.setProperty('--tone', toneCol(f, 1, dark() ? 0 : -4));
+}
+chips.addEventListener('click', e => { const c = e.target.closest('.chip'); if(!c) return;
+  TLV[c.dataset.i].forEach((x, k) => target[k] = x); hot = -1; paintBars(); readout(); sound(true); });
+let painting = false, hot = -1, hotT = -9;
+function paintAt(e){ const r = bars.getBoundingClientRect();
+  const k = Math.max(0, Math.min(H - 1, Math.floor((e.clientX - r.left) / r.width * H)));
+  const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+  target[k] = Math.round(v * 15) / 15; hot = k; hotT = T; paintBars(); readout(); sound(); }
+bars.addEventListener('pointerdown', e => { painting = true; bars.setPointerCapture(e.pointerId); paintAt(e); });
+bars.addEventListener('pointermove', e => painting && paintAt(e));
+const endPaint = () => { painting = false; hotT = T; };
+bars.addEventListener('pointerup', endPaint); bars.addEventListener('pointercancel', endPaint);
+
+// ---- sound: one oscillator with these harmonics at A2, built on Play and closed on Stop
+let ac = null, osc = null, amp = null, pend = 0, playing = false;
+const level = () => .2 / Math.max(1, peak(target));     // the same loudness whatever the shape
+function wave(){ const re = new Float32Array(H + 1), im = new Float32Array(H + 1); target.forEach((x, k) => im[k + 1] = x); return ac.createPeriodicWave(re, im); }
+function sound(dip){
+  if(!ac) return;
+  if(dip){ const t = ac.currentTime; amp.gain.cancelScheduledValues(t); amp.gain.setTargetAtTime(0, t, .006);
+    clearTimeout(pend); pend = setTimeout(() => { pend = 0; if(!ac) return; osc.setPeriodicWave(wave()); amp.gain.setTargetAtTime(level(), ac.currentTime, .02); }, 30); return; }
+  if(pend) return; pend = setTimeout(() => { pend = 0; if(!ac) return; osc.setPeriodicWave(wave()); amp.gain.setTargetAtTime(level(), ac.currentTime, .03); }, 40);
+}
+function setPlayUI(on){ playing = on; $('play').setAttribute('aria-pressed', on); $('play').setAttribute('aria-label', on ? 'Stop' : 'Play');
+  $('pico').setAttribute('d', on ? 'M6 6h12v12H6z' : 'M7 4l13 8-13 8z'); }
+async function toggle(){
+  if(ac){ const c = ac; ac = null; amp.gain.setTargetAtTime(0, c.currentTime, .05); setTimeout(() => c.close(), 300); setPlayUI(false); return; }
+  setPlayUI(true);
+  try{
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(_){}
+    osc = ac.createOscillator(); osc.frequency.value = F0; osc.setPeriodicWave(wave());
+    amp = ac.createGain(); amp.gain.value = 0; amp.gain.setTargetAtTime(level(), ac.currentTime, .08);
+    osc.connect(amp).connect(ac.destination); osc.start(); await ac.resume(); burst = T;
+  }catch(err){ ac = null; setPlayUI(false); }
+}
+$('play').addEventListener('click', toggle);
+addEventListener('keydown', e => { if(e.code === 'Space' && !e.target.closest('button')){ e.preventDefault(); toggle(); } });
+document.addEventListener('visibilitychange', () => { if(document.hidden && ac) toggle(); });
+
+// ---- shared maths
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let T = 0, pv = 0, burst = -9;
+const SPEED = .22;
+const sumAt = (ph, a = shown) => { let s = 0; for(let k = 0; k < H; k++) if(a[k]) s += a[k] * Math.sin((k + 1) * ph); return s; };
+function peak(a = shown){ let m = 1e-6; for(let i = 0; i < 128; i++) m = Math.max(m, Math.abs(sumAt(i / 128 * 2 * Math.PI, a))); return m; }
+const ease = () => pv * pv * (3 - 2 * pv);
+function fit(cv){ const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+  if(cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return g; }
+function graticule(g, W, Hh){   // the instrument's faint grid
+  const s = 24; g.strokeStyle = css('--line'); g.lineWidth = 1; g.globalAlpha = .55; g.beginPath();
+  for(let x = (W / 2) % s; x < W; x += s){ g.moveTo(Math.round(x) + .5, 0); g.lineTo(Math.round(x) + .5, Hh); }
+  for(let y = (Hh / 2) % s; y < Hh; y += s){ g.moveTo(0, Math.round(y) + .5); g.lineTo(W, Math.round(y) + .5); }
+  g.stroke(); g.globalAlpha = 1; }
+
+// ---- the orb: a silhouette from the harmonics, in three layers
+// perimeter = every harmonic (fine serrations from the high ones), body = the low ones only, core = the root's share
+const PH = Array.from({length:H}, (_, k) => k * 2.39996);   // fixed phases (golden angle), so a tone always has the same face
+function orbPath(g, cx, cy, R, a, kmax, t, amt){
+  let up = 0; for(let k = 1; k < kmax; k++) up += a[k];
+  const N = 360, norm = Math.max(1, up); g.beginPath();
+  for(let i = 0; i <= N; i++){ const th = i / N * 2 * Math.PI; let s = 0;
+    for(let k = 1; k < kmax; k++) if(a[k] > .002) s += a[k] * Math.cos((k + 1) * th + PH[k] + t * (k + 1) * .35);
+    const r = R * (1 + amt * s / norm), x = cx + r * Math.cos(th - Math.PI / 2), y = cy + r * Math.sin(th - Math.PI / 2);
+    i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.closePath(); }
+function drawOrb(g, cx, cy, R, a, t, live, small){
+  const f = feats(a), e = live;
+  const br = 1 + e * .045 * Math.sin(T * 2 * Math.PI * .5);           // breathing while it sounds
+  if(!small && e > .01){   // rings going out from it while it sounds
+    for(let j = 0; j < 3; j++){ const p = ((T - burst) / 1.8 + j / 3) % 1; if(T - burst < j * .6) continue;
+      orbPath(g, cx, cy, R * br * (1.05 + p * .75), a, H, t, .16); g.strokeStyle = toneCol(f, .3 * (1 - p) * e); g.lineWidth = 1.5; g.stroke(); } }
+  // body
+  orbPath(g, cx, cy, R * br, a, 4, t, .2);
+  const gr = g.createRadialGradient(cx - R * .3, cy - R * .35, R * .05, cx, cy, R * 1.2);
+  gr.addColorStop(0, toneCol(f, .75, 18)); gr.addColorStop(.55, toneCol(f, .45)); gr.addColorStop(1, toneCol(f, .14, -6));
+  g.fillStyle = gr; g.fill();
+  // perimeter
+  orbPath(g, cx, cy, R * br, a, H, t, .2);
+  g.strokeStyle = toneCol(f, .95, -6); g.lineWidth = small ? 1.4 : 2.4; g.lineJoin = 'round'; g.stroke();
+  // core: as big as the root's share of the sound; glows with the sound
+  const tot = a.reduce((s, x) => s + x, 0) || 1, share = a[0] / tot;
+  const cr = R * (.16 + .3 * share) * (1 + e * .08 * Math.sin(T * 2 * Math.PI * 1.1));
+  const cg = g.createRadialGradient(cx, cy, 0, cx, cy, cr * (1.6 + e));
+  cg.addColorStop(0, `hsla(${toneHue(f)},90%,${dark() ? 88 : 97}%,${.55 + .4 * e})`); cg.addColorStop(1, `hsla(${toneHue(f)},90%,90%,0)`);
+  g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, cr * (1.6 + e), 0, 7); g.fill();
+}
+let orbT = 0;
+function orb(g, W, Hh){
+  graticule(g, W, Hh);
+  const R = Math.min(W, Hh) * .3, e = ease();
+  drawOrb(g, W / 2, Hh * .5, R, shown, orbT, e, false);
+  hint(playing ? 'Playing: the orb turns and breathes with the sound' : 'Stopped: the tone\'s face, still');
+}
+
+// ---- ribbons in space: each harmonic a wave further back, what you hear in front
+let yaw = -.42, pitch = .52, drag = null;
+const big = $('big');
+big.addEventListener('pointerdown', e => { if(view !== 'ribbons') return; drag = { x:e.clientX, y:e.clientY, yaw, pitch }; big.setPointerCapture(e.pointerId); });
+big.addEventListener('pointermove', e => { if(!drag) return; yaw = drag.yaw + (e.clientX - drag.x) / 160; pitch = Math.max(.12, Math.min(1.15, drag.pitch + (e.clientY - drag.y) / 260)); });
+big.addEventListener('pointerup', () => drag = null); big.addEventListener('pointercancel', () => drag = null);
+function ribbons(g, W, Hh){
+  const f = Math.min(W * .74, Hh * .9), cp = Math.sin(pitch), sp = Math.cos(pitch), cw = Math.cos(yaw), sw = Math.sin(yaw);
+  const P = (x, y, z) => { const X = x * cw - z * sw, Z = x * sw + z * cw;
+    const Y2 = y * sp - Z * cp, Z2 = y * cp + Z * sp, s = 4 / (4 + Z2);
+    return [W / 2 + X * f * .5 * s, Hh * .5 - Y2 * f * .5 * s, Z2]; };
+  const ZS = -.8, depth = k => -.4 + (k + 1) / H * 1.7;    // wide spacing: the root just behind the sum, 16 far back
+  const M = 600, wt = T * 2 * Math.PI * SPEED;                   // 600 points over 1.5 cycles: 25 a cycle even for the 16th
+  const focus = T - hotT < 1.2 || painting ? hot : -1, fa = focus >= 0 ? (painting ? 1 : Math.max(0, 1 - (T - hotT) / 1.2)) : 0;
+  // the floor: a line under each harmonic and a few lines running back
+  g.strokeStyle = css('--line'); g.lineWidth = 1;
+  for(let k = -1; k < H; k++){ const z = k < 0 ? ZS : depth(k), a = P(-1, 0, z), b = P(1, 0, z); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  for(let i = 0; i <= 6; i++){ const x = -1 + i / 3, a = P(x, 0, ZS), b = P(x, 0, depth(H - 1)); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  const m = peak();
+  const draw = (k, a, z, front) => {
+    const pts = [];
+    for(let i = 0; i <= M; i++){ const x = -1 + 2 * i / M, th = Math.PI * 1.5 * (x + 1);
+      pts.push(P(x, front ? sumAt(th - wt) / m * .46 : a * .5 * Math.sin((k + 1) * (th - wt)), z)); }
+    const b0 = P(1, 0, z), b1 = P(-1, 0, z);
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    if(front){ g.strokeStyle = css('--ink'); g.lineWidth = 3.2; g.lineJoin = 'round'; g.globalAlpha = 1 - .5 * fa; g.stroke();
+      g.lineTo(b0[0], b0[1]); g.lineTo(b1[0], b1[1]); g.closePath(); g.fillStyle = toneCol(feats(shown), .12 * (1 - .5 * fa)); g.fill(); g.globalAlpha = 1; return; }
+    const far = 1 - .55 * k / (H - 1), on = k === focus, dim = focus >= 0 && !on ? 1 - .7 * fa : 1;
+    g.lineTo(b0[0], b0[1]); g.lineTo(b1[0], b1[1]); g.closePath();
+    g.fillStyle = kCol(k, (.06 + a * .16) * far * dim + (on ? .2 * fa : 0)); g.fill();
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.strokeStyle = kCol(k, (.3 + a * .7) * far * dim + (on ? .3 * fa : 0)); g.lineWidth = (1 + a * 1.3) * (.6 + .4 * far) + (on ? 1.5 * fa : 0); g.stroke();
+  };
+  const order = [...Array(H).keys()].map(k => [k, P(0, 0, depth(k))[2]]).sort((a, b) => b[1] - a[1]);
+  const sumZ = P(0, 0, ZS)[2]; let drew = false;
+  for(const [k, z] of order){ if(!drew && z < sumZ){ draw(0, 1, ZS, true); drew = true; }
+    if(shown[k] > .004 || k === focus) draw(k, shown[k], depth(k), false); }
+  if(!drew) draw(0, 1, ZS, true);
+  if(focus >= 0){ g.fillStyle = css('--ink'); g.font = '500 13px "IBM Plex Mono", monospace';
+    g.globalAlpha = Math.max(.2, fa); g.fillText(`harmonic ${focus + 1} · ${F0 * (focus + 1)} Hz · ${Math.round(target[focus] * 15)}/15`, 12, 22); g.globalAlpha = 1; }
+  hint('In front, bold: what you hear. Drag to turn.');
+}
+
+// ---- waterfall: one cycle per moment, receding; a change rolls away as a ridge in the old tone's colour
+const hist = []; let lastPush = -1; const STEP = .12, ROWS = 50;
+function fall(g, W, Hh){
+  graticule(g, W, Hh);
+  const M = 160;
+  if(T - lastPush >= STEP || !hist.length){ lastPush = T; const mm = peak(target), row = new Float32Array(M + 1);
+    for(let i = 0; i <= M; i++) row[i] = sumAt(i / M * 2 * Math.PI, target) / mm;
+    hist.unshift({ row, f: feats(target) }); if(hist.length > ROWS) hist.pop(); }
+  const frac = still.matches ? 0 : Math.min(1, (T - lastPush) / STEP), bg = css('--surface');
+  const rowAt = j => { const z = (j + frac) / ROWS, s = 1 - z * .6; return { z, cx: W / 2, w: W * .84 * s, y0: Hh * .82 - z * Hh * .6, amp: Hh * .14 * s }; };
+  for(let j = hist.length - 1; j >= 0; j--){
+    const { z, cx, w, y0, amp } = rowAt(j), r = hist[j].row;
+    const line = () => { g.beginPath(); for(let i = 0; i <= M; i++){ const x = cx - w / 2 + w * i / M; i ? g.lineTo(x, y0 - r[i] * amp) : g.moveTo(x, y0 - r[i] * amp); } };
+    line(); g.lineTo(cx + w / 2, y0 + amp + 4); g.lineTo(cx - w / 2, y0 + amp + 4); g.closePath(); g.fillStyle = bg; g.fill();
+    line(); g.strokeStyle = j ? toneCol(hist[j].f, .95 - z * .75) : css('--ink'); g.lineWidth = j ? 1.5 : 2.8; g.lineJoin = 'round'; g.stroke();
+  }
+  g.fillStyle = css('--muted'); g.font = '12px "IBM Plex Mono", monospace';
+  const f0 = rowAt(0), bk = rowAt(ROWS - 1);
+  g.fillText('now', 12, Math.min(Hh - 26, f0.y0 + f0.amp + 16)); g.fillText('6 s ago', 12, bk.y0 - bk.amp - 6);
+  hint('');
+}
+
+// ---- the strip: a harp at rest (a string per harmonic); playing, a drifting colour field with silk sheets
+function wavestrip(g, W, Hh){
+  const e = ease(), t = T, m = peak(), pad = 3, gap = (Hh - pad * 2) / H, wt = T * 2 * Math.PI * SPEED * 1.6;
+  if(e < .99){ g.globalAlpha = 1 - e;
+    for(let k = 0; k < H; k++){ const a = shown[k], y0 = Hh - pad - gap * (k + .5), sw = a * Math.max(gap * 2.4, 5) * .3 * Math.sin((k + 1) * wt);
+      g.beginPath(); for(let i = 0; i <= 40; i++){ const u = i / 40; i ? g.lineTo(2 + u * (W - 4), y0 + sw * Math.sin(Math.PI * u)) : g.moveTo(2, y0); }
+      g.strokeStyle = kCol(k, a > .01 ? .55 + a * .45 : .12); g.lineWidth = Math.min(gap * .7, .6 + a * 2); g.lineCap = 'round'; g.stroke(); }
+    g.globalAlpha = 1; }
+  if(e < .01) return;
+  const on = [...shown.keys()].filter(k => shown[k] > .02), N = 80;
+  g.save(); g.beginPath(); g.rect(0, 0, W, Hh); g.clip();
+  const C = 40, gr = g.createLinearGradient(0, 0, W, 0);
+  for(let c = 0; c <= C; c++){ const u = c / C; let hs = 0, ws = 0;
+    for(const k of on){ const w = shown[k] * (.55 + .45 * Math.sin(t * 1.6 * (1 + k * .15) + u * (2 + k * .6) + k)); hs += w * kHue(k); ws += w; }
+    let sm = 0; for(let d = -3; d <= 3; d++) sm += sumAt(2 * Math.PI * (u * 1.2 + d * .03 - t * SPEED));
+    const hh = ws ? hs / ws : 222, lit = .5 + .5 * sm / 7 / m;
+    gr.addColorStop(u, `hsla(${hh},65%,${dark() ? 46 + 16 * lit : 72 - 18 * lit}%,${(.35 + .55 * lit) * e})`); }
+  g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
+  const v = g.createLinearGradient(0, 0, 0, Hh); v.addColorStop(0, css('--surface')); v.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = .75 * e; g.fillStyle = v; g.fillRect(0, 0, W, Hh); g.globalAlpha = 1;
+  for(const k of on.slice().reverse()){ const a = shown[k], yRest = Hh - pad - gap * (k + .5);
+    g.beginPath(); g.moveTo(0, Hh);
+    for(let i = 0; i <= N; i++){ const u = i / N, top = Hh * (1 - (.25 + .65 * a) * (.5 + .5 * Math.sin(2 * Math.PI * (u * (.6 + k * .08) - t * (.35 + k * .045)) + k * 1.7)));
+      g.lineTo(u * W, yRest + (top - yRest) * e); }
+    g.lineTo(W, Hh); g.closePath();
+    const sg = g.createLinearGradient(0, 0, 0, Hh); sg.addColorStop(0, kCol(k, (.3 + .4 * a) * e)); sg.addColorStop(1, kCol(k, .03 * e));
+    g.fillStyle = sg; g.fill(); }
+  g.restore();
+}
+
+// ---- tabs
+const DRAW = { orb, ribbons, fall };
+let view = 'orb';
+try{ const v = localStorage.getItem('timbre-lab-view'); if(DRAW[v]) view = v; }catch(_){}
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function pick(v){ view = v; tabs.forEach(b => { b.setAttribute('aria-selected', b.dataset.v === v); b.tabIndex = b.dataset.v === v ? 0 : -1; });
+  big.style.cursor = v === 'ribbons' ? 'grab' : 'pointer'; try{ localStorage.setItem('timbre-lab-view', v); }catch(_){} }
+tabs.forEach((b, i) => { b.addEventListener('click', () => pick(b.dataset.v));
+  b.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if(!d) return;
+    const n = tabs[(i + d + 3) % 3]; pick(n.dataset.v); n.focus(); }); });
+big.addEventListener('click', () => { if(view !== 'ribbons') toggle(); });   // a tap on the orb or the waterfall plays and stops
+let hintNow = null; function hint(s){ if(s !== hintNow){ hintNow = s; $('hint').textContent = s; } }
+pick(view); paintBars(); readout();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { paintBars(); readout(); });
+
+// ---- frames
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if(!still.matches) T += dt;
+  const k = 1 - Math.exp(-dt / .22);                 // a new tone morphs in over about half a second
+  for(let i = 0; i < H; i++) shown[i] += (target[i] - shown[i]) * k;
+  pv += ((playing ? 1 : 0) - pv) * (1 - Math.exp(-dt / .35));
+  if(!still.matches) orbT += dt * 2 * Math.PI * SPEED * ease();   // the orb turns only while it sounds
+  const g = fit(big); DRAW[view](g, big.clientWidth, big.clientHeight);
+  const w = $('wave'); wavestrip(fit(w), w.clientWidth, w.clientHeight);
+  chipCv.forEach(cv => { const gg = fit(cv), W = cv.clientWidth, i = +cv.dataset.i, sel = cv.parentNode.getAttribute('aria-pressed') === 'true';
+    drawOrb(gg, W / 2, W / 2, W * .33, TLV[i], sel ? orbT : 0, 0, true); });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
