@@ -783,6 +783,26 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
 :root[data-turn] .focus .fdial{width:clamp(150px, min(42vh, 100vw - 190px), 300px)}
 .desk, .dstrip, .desk > *, .dpanels > *, .dmix > *, .dch > *, .drow > *, .dgrp > *{min-width:0}
 .desk{display:grid; gap:var(--sp-2); user-select:none; -webkit-user-select:none}
+/* v113, the top in one line and the source at the bottom (David's "B, chords low"): Groove ▾ · Desk | Focus · ⋯ over
+   the pad, then the Desk tabs, then the strip with what plays, the chords, key, tempo and play. Groove with the Desk only. */
+body.desk[data-mode="groove"] :is(.nav .logo, .nav .spacer, #modes, #night, #turn){display:none}
+.dmode, .dmore{display:none}
+body.desk[data-mode="groove"] .dmode{display:flex; position:relative; flex:1 1 auto; min-width:0; align-items:center; gap:6px; min-height:40px; padding:0 12px; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface); font-weight:600; font-size:16px; transition:opacity .4s ease}
+.dmode::after{content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-2px) rotate(45deg); opacity:.7}
+.dmode select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
+.dmode.off{opacity:.45}
+body.desk[data-mode="groove"] .dmore{display:block; position:relative}
+.dmorebtn{font-size:20px; line-height:1; letter-spacing:.05em}
+.dmenu{position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:grid; gap:4px; min-width:170px; padding:6px; background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:12px; box-shadow:var(--shadow-lg)}
+.dmenu[hidden]{display:none}
+.dmitem{min-height:44px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--text); font:inherit; font-weight:600; text-align:left}
+.dmitem[aria-pressed="true"]{background:var(--primary-soft); color:var(--primary-strong)}
+.dmitem[aria-pressed="true"]::after{content:" · on"; font-weight:400}
+body.desk[data-mode="groove"] .nav{opacity:1}
+body[data-space="focus"] .dstrip > .dtabs{display:none}
+.dstrip > .dhead{font-size:13px; -webkit-line-clamp:1; padding:0 4px}
+.dstrip > .dprog{margin-bottom:2px}
+body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords{display:none}
 .dtabs{width:100%}
 .dpanel{background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:var(--radius-lg); padding:12px}
 .dpanel[hidden], .desk [hidden]{display:none}

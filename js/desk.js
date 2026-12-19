@@ -553,6 +553,38 @@ function spaceSwitch(set){
   return { node:w, sync };
 }
 
+// ---- the header (2026-12-19, v113, David chose "B, chords low": the top is one line, the source sits at the bottom).
+//      A mode menu where the name and the mode tabs were, and ⋯ for Night and Turn (6 and 0 taps in his first four
+//      days of the Desk). The menu clicks the mode tabs, so a mode change is the same as ever. ----
+function modeMenu(){
+  const f = el('label', 'dmode'), t = el('span', 'dmodev'), s = el('select'); s.id = 'dmode'; s.setAttribute('aria-label', 'Mode');
+  for(const b of $('modes').querySelectorAll('[data-mode]')){ const o = el('option', null, b.textContent.trim()); o.value = b.dataset.mode; s.append(o); }
+  f.append(t, s);
+  s.addEventListener('change', () => { const b = $('modes').querySelector(`[data-mode="${s.value}"]`); if(b) b.click(); sync(); });
+  const sync = () => { const on = $('modes').querySelector('[aria-pressed="true"]'), run = document.body.dataset.running === 'true';
+    if(on && s.value !== on.dataset.mode) s.value = on.dataset.mode;
+    const txt = on ? on.textContent.trim() : ''; if(t.textContent !== txt) t.textContent = txt;
+    s.disabled = run; f.classList.toggle('off', run); };
+  sync();
+  return { node:f, sync };
+}
+function moreMenu(){
+  const w = el('div', 'dmore'), b = el('button', 'btn icon dmorebtn', '⋯'), m = el('div', 'dmenu');
+  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night and Turn'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
+  m.hidden = true; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'More');
+  const open = on => { m.hidden = !on; b.setAttribute('aria-expanded', on); };
+  const item = (target, id, text) => { const x = el('button', 'dmitem', text); x.type = 'button'; x.id = id;
+    x.addEventListener('click', () => { $(target).click(); sync(); open(false); }); return x; };
+  const night = item('night', 'dmore-night', 'Night'), turn = item('turn', 'dmore-turn', 'Turn sideways');
+  m.append(night, turn); w.append(b, m);
+  b.addEventListener('click', () => open(m.hidden));
+  document.addEventListener('pointerdown', e => { if(!m.hidden && !w.contains(e.target)) open(false); }, true);
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.hidden){ open(false); b.focus(); } });
+  const sync = () => { night.setAttribute('aria-pressed', $('night').getAttribute('aria-pressed')); turn.setAttribute('aria-pressed', $('turn').getAttribute('aria-pressed')); };
+  sync();
+  return { node:w, sync };
+}
+
 export function initDesk(){
   document.body.classList.add('desk');
   const root = el('section', 'desk'); root.id = 'desk'; root.setAttribute('aria-label', 'Desk');
@@ -570,11 +602,14 @@ export function initDesk(){
     b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); soon(); }); tabs.append(b); }
   const head = headLine(), dline = chordLine('desk-chords'), focus = focusView(), fhead = headLine();
   focus.node.prepend(fhead.node);
-  root.append(head.node, dline.node, tabs, panels);
+  root.append(panels);   // the tabs, what plays and its chords go in the strip: the tabs by the thumb, the source together
   const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; ws.sync(); root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; refresh(); loop(); };
   const ws = spaceSwitch(setSpace);
   $('code').before(ws.node);
+  const mode = modeMenu(), more = moreMenu();
+  document.querySelector('.nav .logo').before(mode.node); $('night').after(more.node);
   const st = strip(), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
+  st.node.prepend(tabs, head.node, dline.node);
   $('thumbs').before(root, focus.node);
   $('thumbs').after(st.node);
   $('bquick').after(full.node);
@@ -586,10 +621,10 @@ export function initDesk(){
   const now = () => { if(!running()) return { w:null, R:null }; const w = clock.tl.at(heardPos(performance.now())); return { w, R:clock.tl.routine || null }; };
   const chords = () => { const { w, R } = now(); if(store.space === 'desk' && store.tab === 'vowel') vowel.frame(w);
     if(store.space === 'focus') focus.frame(w, R);
-    else { const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); } };
+    const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, head.sync, fhead.sync, ws.sync, chords, loop];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop];
   let raf = 0;
   function refresh(){ raf = 0; for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };
