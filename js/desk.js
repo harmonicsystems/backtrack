@@ -207,7 +207,7 @@ function pad(label, cls, onAt, dot){
   p.addEventListener('pointermove', e => { if(!drag) return; last = at(e); if(!raf) raf = requestAnimationFrame(run); });
   const end = e => { if(!drag) return; drag = false; p.classList.remove('on'); if(raf){ cancelAnimationFrame(raf); raf = 0; } const [x, y] = last || at(e); last = null; onAt(x, y, 'end'); };
   p.addEventListener('pointerup', end); p.addEventListener('pointercancel', end);
-  const sync = () => { const q = dot(); d.hidden = !q; if(q){ d.style.left = (q[0] * 100) + '%'; d.style.top = ((1 - q[1]) * 100) + '%'; } };
+  const sync = () => { const q = dot(); d.hidden = !q; if(q){ d.style.left = (q[0] * 100) + '%'; d.style.top = ((1 - q[1]) * 100) + '%'; } d.classList.toggle('near', !!(q && q[2])); };
   return { node:p, sync };
 }
 
@@ -241,6 +241,14 @@ function tapePanel(){
 // The Drone pad: the Synth's Notes across (thin to full) and its Tone up (dark to bright), one preset per cell.
 const NX = ['root', 'octave', 'fifth', 'shruti', 'major', 'seventh', 'overtones'];
 const TYS = ['pure', 'flute', 'reed', 'strings', 'organ', 'glass', 'sung'];   // (Sung follows the Voice: its levels are the voice's own)
+// A sound of your own (drawn in Setup ▸ Synth) has no cell: the pad shows the preset nearest it, as a hollow dot
+// (2026-12-19, David: "the settings should have some indication on the grid if timbre is changed").
+function nearestOf(rows, ids, hex){
+  const shape = h => { const a = levelsOf(h), m = Math.max(...a) || 1; return a.map(v => v / m); };
+  const me = shape(hex); let best = -1, bd = Infinity;
+  ids.forEach((id, i) => { const r = rows.find(x => x[0] === id); if(!r) return; const o = shape(r[2]); let d = 0; for(let k = 0; k < me.length; k++) d += (me[k] - o[k]) ** 2; if(d < bd){ bd = d; best = i; } });
+  return best;
+}
 function dronePanel(){
   const box = el('div', 'dpanel'); box.dataset.pane = 'drone';
   const src = mirrorSel('wash', 'Drone', 'dsel dsrc');
@@ -257,9 +265,16 @@ function dronePanel(){
     if(phase === 'end') cell = null;
   }, () => {
     if($('wash').value !== 'synth') return null;
-    const i = NX.indexOf($('snp').value), j = TYS.indexOf(tone());
-    return i < 0 || j < 0 ? null : [(i + .5) / NX.length, (j + .5) / TYS.length];
+    const p = place();
+    return [(p.i + .5) / NX.length, (p.j + .5) / TYS.length, p.ni || p.nj];
   });
+  // where the Synth's settings sit: a preset's own cell, or the nearest one to a sound of your own
+  const place = () => {
+    let i = NX.indexOf($('snp').value), j = TYS.indexOf(tone()); const ni = i < 0, nj = j < 0;
+    if(ni) i = Math.max(0, nearestOf(NOTES, NX, S.snotes));
+    if(nj) j = Math.max(0, nearestOf(TONES, TYS, S.stone));
+    return { i, j, ni, nj };
+  };
   // the grid's names: notes along the bottom, tones up the side
   const gx = el('div', 'dgx'), gy = el('div', 'dgy');
   for(const id of NX) gx.append(el('span', null, (NOTES.find(n => n[0] === id) || [, id])[1].replace('Root + octave', 'Octave').replace('Open fifth', 'Fifth').replace('Shruti box', 'Shruti')));
@@ -269,10 +284,15 @@ function dronePanel(){
   const more = el('button', 'linkbtn dmore', 'Synth in Setup ›'); more.type = 'button';
   more.addEventListener('click', () => { openSheet('setup'); openSub('synth'); });
   box.append(head, wrapPad, read, more);
+  const name = (rows, id) => (rows.find(r => r[0] === id) || [, id])[1];
   const sync = () => { src.sync(); xy.sync();
-    const syn = $('wash').value === 'synth';
-    read.textContent = !syn ? 'Touch the pad to play the Synth (the Wash has one sound).'
-      : `${opt('snp')} · ${(TONES.find(t => t[0] === tone()) || [, 'your own tone'])[1]}${tone() === 'sung' ? ' (' + voiceOf(S.voice)[1] + ')' : ''}${$('snp').value === 'custom' ? ' (your own notes: touch to pick a set)' : ''}`; };
+    const syn = $('wash').value === 'synth', p = syn ? place() : null;
+    [...gx.children].forEach((e, k) => { e.classList.toggle('on', !!p && k === p.i); e.classList.toggle('near', !!p && k === p.i && p.ni); });
+    [...gy.children].forEach((e, k) => { const j = TYS.length - 1 - k; e.classList.toggle('on', !!p && j === p.j); e.classList.toggle('near', !!p && j === p.j && p.nj); });
+    if(!syn){ read.textContent = 'Touch the pad to play the Synth (the Wash has one sound).'; return; }
+    const notes = p.ni ? `your own notes, nearest ${name(NOTES, NX[p.i])}` : opt('snp');
+    const tn = p.nj ? `your own tone, nearest ${name(TONES, TYS[p.j])}` : name(TONES, tone()) + (tone() === 'sung' ? ' (' + voiceOf(S.voice)[1] + ')' : '');
+    read.textContent = `${notes} · ${tn}${p.ni || p.nj ? '. Touch a cell to pick a preset.' : ''}`; };
   return { node:box, sync };
 }
 
