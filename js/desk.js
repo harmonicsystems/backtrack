@@ -23,6 +23,7 @@ import { chordNow } from './staff.js';
 import { clock } from './groove.js';
 import { heardPos } from './clock.js';
 import { meterOf } from './timeline.js';
+import { focusPicture, observeCanvas } from './viewer.js';
 
 const KEY = 'backtrack-desk';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
@@ -499,8 +500,18 @@ function headLine(){
 //      main screen's circle does. ----
 const SV = 'http://www.w3.org/2000/svg';
 const svg = (tag, a) => { const e = document.createElementNS(SV, tag); for(const k in a) e.setAttribute(k, a[k]); return e; };
+// More pictures (2026-12-19, David: "let's add some more views to the Focus mode … how can we switch easily between
+//      visual settings?", then "a compromise … separate between musical diagrams or by instrument and then metronomic
+//      guides"): two groups as chips, Chords (the clock, then the chord on piano, staff and guitar) and Beat (the kit
+//      from above and the metronome pictures, with the spectrogram), and ‹ name › or a sideways swipe on the picture
+//      to step inside the group. Each group remembers its picture; the pictures are the View's canvas ones
+//      (viewer.js focusPicture). A tap on any picture starts and stops. Kept in the Desk's store (store.fpic, store.fgrp).
+const FGROUPS = { chords:['Chords', [['clock', 'Clock'], ['keys', 'Piano'], ['staff', 'Staff'], ['fret', 'Guitar']]],
+                  beat:['Beat', [['kit', 'Kit'], ['ring', 'Ring'], ['pendulum', 'Pendulum'], ['count', 'Count'], ['spectro', 'Spectrogram']]] };
+const groupOf = k => Object.keys(FGROUPS).find(g => FGROUPS[g][1].some(p => p[0] === k));
 function focusView(){
   const box = el('section', 'focus'); box.id = 'focus'; box.setAttribute('aria-label', 'Focus');
+  const stage = el('div', 'fstage'); stage.id = 'focus-stage';
   const dial = el('button', 'fdial'); dial.type = 'button'; dial.id = 'focus-dial';
   const g = svg('svg', { viewBox:'0 0 200 200', 'aria-hidden':'true' });
   const ticks = svg('g', { class:'fticks' }), track_ = svg('circle', { class:'ftrack', cx:100, cy:100, r:92 }),
@@ -509,9 +520,49 @@ function focusView(){
   const mid = el('span', 'fmid'), name = el('b', 'fname'), num = el('span', 'fnum'), dots = el('span', 'fdots'), hint = el('span', 'fhint');
   mid.append(name, num, dots, hint);
   dial.append(g, mid);
-  dial.addEventListener('click', () => { const go = $('go'); if(go && !go.disabled) go.click(); });
+  const cv = el('canvas', 'fviz'); cv.id = 'focus-viz'; cv.setAttribute('role', 'button'); cv.tabIndex = 0;
+  observeCanvas(cv);
+  stage.append(dial, cv);
+  const go = () => { const b = $('go'); if(b && !b.disabled) b.click(); };
+  // the groups, then ‹ name › with a dot per picture in the group (taps here never start or stop)
+  const grps = el('div', 'seg fgrps'); grps.id = 'focus-groups'; grps.setAttribute('role', 'group'); grps.setAttribute('aria-label', 'Pictures');
+  for(const [k, [n]] of Object.entries(FGROUPS)){ const b = el('button', null, n); b.type = 'button'; b.dataset.g = k; grps.append(b); }
+  const pick = el('div', 'fpick'); pick.id = 'focus-pick'; pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', 'Picture');
+  const prev = el('button', 'btn icon', '‹'), nx = el('button', 'btn icon', '›'), label = el('span', 'fpname'), pdots = el('span', 'fpdots');
+  prev.type = nx.type = 'button'; prev.id = 'focus-prev'; nx.id = 'focus-next'; prev.setAttribute('aria-label', 'Previous picture'); nx.setAttribute('aria-label', 'Next picture');
+  const mid2 = el('span', 'fpmid'); mid2.append(label, pdots);
+  pick.append(prev, mid2, nx);
+  store.fpick = store.fpick && typeof store.fpick === 'object' ? store.fpick : {};
+  let pic = groupOf(store.fpic) ? store.fpic : 'clock', last = null, tries = 0;
+  const list = () => FGROUPS[groupOf(pic)][1];
+  const show = () => {
+    const g = groupOf(pic), L = list(), i = L.findIndex(p => p[0] === pic);
+    dial.hidden = pic !== 'clock'; cv.hidden = pic === 'clock'; box.dataset.pic = pic;
+    for(const b of grps.children) b.setAttribute('aria-pressed', b.dataset.g === g);
+    if(label.textContent !== L[i][1]) label.textContent = L[i][1];
+    if(pdots.children.length !== L.length) pdots.replaceChildren(...L.map(() => el('i')));
+    [...pdots.children].forEach((d, j) => d.classList.toggle('on', j === i));
+  };
+  const choose = k => { pic = k; store.fpic = k; store.fpick[groupOf(k)] = k; keepStore(); track('desk', { what:'fpic', tab:k }); show(); tries = 0; if(last) frame(...last); };
+  const step = d => { const L = list(), i = L.findIndex(p => p[0] === pic), n = L.length; choose(L[(i + d + n) % n][0]); };
+  prev.addEventListener('click', () => step(-1)); nx.addEventListener('click', () => step(1));
+  grps.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(!b || b.dataset.g === groupOf(pic)) return;
+    const L = FGROUPS[b.dataset.g][1], k = store.fpick[b.dataset.g]; choose(L.some(p => p[0] === k) ? k : L[0][0]); });
+  // a sideways swipe on the picture steps inside the group, a tap starts or stops
+  let sw = null, swiped = false;
+  stage.addEventListener('pointerdown', e => { swiped = false; sw = { x:e.clientX, y:e.clientY }; });
+  stage.addEventListener('pointercancel', () => { sw = null; });
+  stage.addEventListener('pointerup', e => { if(!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+    if(Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)){ swiped = true; step(dx < 0 ? 1 : -1); } });
+  stage.addEventListener('click', e => { if(swiped){ swiped = false; e.stopPropagation(); e.preventDefault(); return; }
+    if(e.target.closest('#focus-dial, #focus-viz')) go(); });
+  cv.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+  box.addEventListener('keydown', e => { if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if(e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
   const next = el('p', 'fnext'), line = chordLine('focus-chords');
-  box.append(dial, next, line.node);
+  const bar = el('div', 'fbar'); bar.append(grps, pick);
+  box.append(stage, bar, next, line.node);
+  show();
   let tsig = '', dn = -1;
   const drawTicks = r => {
     const k = r.sig; if(k === tsig) return; tsig = k;
@@ -524,21 +575,26 @@ function focusView(){
     if(on !== dn){ dn = on; [...dots.children].forEach((d, i) => d.classList.toggle('on', i === on)); }
   };
   const put = (e, t) => { if(e.textContent !== t) e.textContent = t; };
-  // one frame: bar and beat from the timeline (playing) or the first downbeat (stopped)
-  const frame = (w, R) => {
+  // one frame: bar and beat from the timeline (playing) or the first downbeat (stopped); pos is the heard position
+  function frame(w, R, pos){
+    last = [w, R, pos];
     const bar = w ? w.bar : 0, r = roundAt(bar, R), inRound = bar < 0 ? 0 : bar - r.start, cur = chipAt(r, inRound), c = r.chips[cur];
-    drawTicks(r); line.draw(r, cur);
-    put(name, c ? c.name : ''); put(num, c ? c.num : '');
-    const p = !w || bar < 0 ? 0 : (inRound + w.frac) / r.len;
-    arc.style.strokeDasharray = `${(p * 1000).toFixed(1)} 1000`;
-    setDots(w ? w.beats : beatsStopped(), w && bar >= 0 ? w.beat : w ? -1 : 0);
+    line.draw(r, cur);
+    if(pic === 'clock'){
+      drawTicks(r);
+      put(name, c ? c.name : ''); put(num, c ? c.num : '');
+      const p = !w || bar < 0 ? 0 : (inRound + w.frac) / r.len;
+      arc.style.strokeDasharray = `${(p * 1000).toFixed(1)} 1000`;
+      setDots(w ? w.beats : beatsStopped(), w && bar >= 0 ? w.beat : w ? -1 : 0);
+      put(hint, w ? (bar < 0 ? 'Count in' : '') : 'Tap to start');
+    } else if(!focusPicture(cv, pic, w ? pos : null) && !w && tries++ < 20) requestAnimationFrame(() => { if(last && !last[0]) frame(...last); });   // not measured yet
     const nx = r.chips[(cur + 1) % r.chips.length], left = c ? c.from + c.bars - inRound : 0;
     put(next, r.chips.length < 2 ? (S.wash === 'on' || S.bass !== 'off' || S.arp !== 'off' ? 'One chord: no moves' : '') :
       `Next ${nx.name}` + (!w ? '' : bar < 0 ? '' : left <= 1 ? '' : ` · in ${left} bars`));
     next.classList.toggle('soon', !!w && bar >= 0 && left <= 1 && r.chips.length > 1);
-    put(hint, w ? (bar < 0 ? 'Count in' : '') : 'Tap to start');
-    dial.setAttribute('aria-label', (w ? 'Stop' : 'Start') + (c ? ` · ${c.name}, ${c.num}` : ''));
-  };
+    const lab = (w ? 'Stop' : 'Start') + (c ? ` · ${c.name}, ${c.num}` : '');
+    dial.setAttribute('aria-label', lab); cv.setAttribute('aria-label', `${list().find(p => p[0] === pic)[1]} · ${lab}`);
+  }
   return { node:box, frame };
 }
 const beatsStopped = () => S.sound === 'click' ? meterOf(S.meter, S.group).beats.length : 4;
@@ -618,9 +674,9 @@ export function initDesk(){
   applyMutes();
   // the chords and the dial: per frame while playing (Focus, or the Desk's chord line), else once per change
   const running = () => document.body.dataset.running === 'true' && S.mode === 'groove' && clock.tl;
-  const now = () => { if(!running()) return { w:null, R:null }; const w = clock.tl.at(heardPos(performance.now())); return { w, R:clock.tl.routine || null }; };
-  const chords = () => { const { w, R } = now(); if(store.space === 'desk' && store.tab === 'vowel') vowel.frame(w);
-    if(store.space === 'focus') focus.frame(w, R);
+  const now = () => { if(!running()) return { w:null, R:null, pos:null }; const pos = heardPos(performance.now()), w = clock.tl.at(pos); return { w, R:clock.tl.routine || null, pos }; };
+  const chords = () => { const { w, R, pos } = now(); if(store.space === 'desk' && store.tab === 'vowel') vowel.frame(w);
+    if(store.space === 'focus') focus.frame(w, R, pos);
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };

@@ -50,23 +50,28 @@ const breathing = () => S.mode === 'breathe';
 // the beats view's own cells (one bar of the click's), so its preview uses those. Worked out when settings change
 // (viewChanged(), from app.js's update()), never per frame.
 let sh = null;
-function shape(){
-  if(sh) return sh;
-  const M = meter(), sw = isSway(V.style), grid1 = V.style === 'grid' || sw;   // Sway moves by beats; its cells are just the pulses (for rests)
-  if(isStick(V.style)) return sh = { n: M.top * 4, span: 1, dir:'loop', G: grid(M.top * 4, 1, M), rest:restMemo, lb:16 };   // a Machine beat's sixteenths (4/4)
-  const sub = sw ? 1 : grid1 || V.sub === 'click' ? cellsNow().sub : Math.min(+V.sub, M.unit === 1 ? 4 : 2), per = M.top * sub;
-  let span = grid1 ? 1 : +V.span; while(span > 1 && per * span > 32) span /= 2;
-  const n = per * span;
-  return sh = { n, span, dir: grid1 ? 'loop' : V.dir, G: grid(n, span, M), rest:restMemo, lb:16, pace:V.pace, ease:V.ease };
+function shape(k = V.style){
+  if(k === V.style && sh) return sh;
+  const M = meter(), sw = isSway(k), grid1 = k === 'grid' || sw;   // Sway moves by beats; its cells are just the pulses (for rests)
+  let r;
+  if(isStick(k)) r = { n: M.top * 4, span: 1, dir:'loop', G: grid(M.top * 4, 1, M), rest:restMemo, lb:16 };   // a Machine beat's sixteenths (4/4)
+  else {
+    const sub = sw ? 1 : grid1 || V.sub === 'click' ? cellsNow().sub : Math.min(+V.sub, M.unit === 1 ? 4 : 2), per = M.top * sub;
+    let span = grid1 ? 1 : +V.span; while(span > 1 && per * span > 32) span /= 2;
+    const n = per * span;
+    r = { n, span, dir: grid1 ? 'loop' : V.dir, G: grid(n, span, M), rest:restMemo, lb:16, pace:V.pace, ease:V.ease };
+  }
+  if(k === V.style) sh = r;
+  return r;
 }
 let chipMode = '';
 // The Staff view's chords for the bar under way: worked out when the bar (or the timeline, or a setting) changes
 let stf = null;
-function withStaff(F, tl, pos){
-  if(!isHarm(V.style)) return F;
+function withStaff(F, tl, pos, k = V.style){
+  if(!isHarm(k)) return F;
   const bar = tl.at(pos).bar;
-  if(!stf || stf.tl !== tl || stf.bar !== bar || stf.style !== V.style) stf = { tl, bar, style:V.style, I: V.style === 'staff' ? staffInfo(bar, tl.routine || null) : V.style === 'keys' ? keysInfo(bar, tl.routine || null, V.voice) : isWind(V.style) ? windInfo(bar, tl.routine || null, V.style === 'hchord') : fretInfo(bar, tl.routine || null, V.style === 'power') };
-  F[V.style === 'power' ? 'fret' : isWind(V.style) ? 'wind' : V.style] = stf.I; return F;
+  if(!stf || stf.tl !== tl || stf.bar !== bar || stf.style !== k) stf = { tl, bar, style:k, I: k === 'staff' ? staffInfo(bar, tl.routine || null) : k === 'keys' ? keysInfo(bar, tl.routine || null, V.voice) : isWind(k) ? windInfo(bar, tl.routine || null, k === 'hchord') : fretInfo(bar, tl.routine || null, k === 'power') };
+  F[k === 'power' ? 'fret' : isWind(k) ? 'wind' : k] = stf.I; return F;
 }
 export function viewChanged(){ sh = null; bd = null; stf = null; if(S.mode !== chipMode) sync(); else stickNote(); }
 // drop-out lookups, cached for the few bars on screen (a view asks for every cell, every frame)
@@ -211,6 +216,20 @@ export function viewBreath(w, t, d){
   if(prev) drawBreath(prevCv, V.bstyle, B);
   if(th) drawBreath(thumbCv, V.bstyle, B);
 }
+// ---- Focus's pictures (desk.js, 2026-12-19): one of these canvas pictures in Focus, at its own style whatever the View
+//      is, from the playing timeline at pos, or stopped (pos null) from the first downbeat of the settings as they stand.
+//      Keys keeps the View's voicing, Frets its strings and capo. Returns false until the canvas has a size. ----
+let fst = null;
+export function focusPicture(cv, style, pos){
+  const playing = pos != null && !!clock.tl;
+  let tl, rest, lb;
+  if(playing){ tl = clock.tl; rest = restMemo; lb = clock.loopBars; }
+  else { const setup = setupOf(S), k = JSON.stringify(setup); if(!fst || fst.k !== k) fst = { k, tl:makeTimeline(setup) }; tl = fst.tl; rest = b => restIn(S.drop, b); lb = +S.bars; pos = 0; }
+  const F = withStaff(frameAt(tl, pos, { ...shape(style), rest, lb }), tl, pos, style);
+  F.spec = style === 'spectro' && playing ? specFrame() : null;
+  return drawViz(cv, style, F);
+}
+export { observe as observeCanvas };
 export function viewStop(){ live = null; kick(); }
 
 // ---- the preview in Setup ▸ View: live while playing; otherwise a silent run of the current settings ----

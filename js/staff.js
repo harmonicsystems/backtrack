@@ -189,5 +189,9 @@ export function drawStaff(g, W, H, I, P){
   g.font = `600 ${fs * 1.5}px Inter, system-ui, sans-serif`; g.fillText(nm, x1, yb);
   if(sub){ g.globalAlpha *= .7; g.font = `400 ${fs}px Inter, system-ui, sans-serif`; g.fillText(sub, x1 + wName + fs * .6, yb + fs * .1); }
   if(I.next){ g.globalAlpha = .45; g.textAlign = 'center'; g.font = `400 ${fs}px Inter, system-ui, sans-serif`;
-    g.fillText(`next: ${I.next.name}${I.next.num ? ' ' + I.next.num : ''}`, nx, yb); }
+    // under its chord where it fits; in a narrow box (Focus, an upright phone) it would run into the chord's name or off
+    // the edge, so it goes under the name instead
+    const t = `next: ${I.next.name}${I.next.num ? ' ' + I.next.num : ''}`, wN = g.measureText(t).width;
+    const fits = nx - wN / 2 > x1 + wName + wSub + fs * .8 && nx + wN / 2 < W - 4;
+    if(fits) g.fillText(t, nx, yb); else if(yb + fs * 2.3 < H) g.fillText(t, cx, yb + fs * 1.7); }   // (too short: the faint chord says it)
 }
