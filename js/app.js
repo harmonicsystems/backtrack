@@ -683,7 +683,7 @@ bind('bvol', 'input', () => { if(ctx) fadeTo(bus.bass.gain, +S.bvol, .05); });
 // the vowel on the drone: the menu, or a place on the Desk's pad (F1.F2 in Hz, through the hidden #vxy)
 $('gvowel').addEventListener('change', () => { S.vowel = $('gvowel').value; conform(); update(); });
 // the voice (the phone's own): which voice's vowels, and the octave the Root button plays in
-$('gvoice').addEventListener('change', () => { S.voice = $('gvoice').value; conform(); update(); });
+$('gvoice').addEventListener('change', () => { const t = S.stone; S.voice = $('gvoice').value; conform(); update(); if(S.stone !== t) synthLive('tone'); });   // a Sung drone follows the Voice
 // Your syllables: typed as words ("ma me mi mo mu"); taken when the field is left or Return is pressed; Esc puts them back
 $('gvper').addEventListener('change', () => { S.vper = $('gvper').value; conform(); update(); });
 $('gvpat').addEventListener('change', () => { S.vpat = $('gvpat').value; conform(); $('gvpat').value = S.vpat; update(); });

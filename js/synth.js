@@ -25,7 +25,17 @@ export const TONES = [
   ['strings', 'Strings', 'f854332221111111'],              // every harmonic, falling like a bowed string's
   ['organ', 'Organ', 'fc893504'],                          // drawbar registration: 8' 4' 2⅔' 2' 1⅗' 1⅓' 1'
   ['glass', 'Glass', 'a608050600030003'],                  // octaves and fifths high up: a mixture's shimmer
+  ['sung', 'Sung', 'f854332222222233'],                     // a held sung tone: its levels follow the Voice setting (state.js useSung)
 ];
+// Sung (2026-12-19, David: "timbre presets that imitate sustained vocal tone for each of the vocal ranges"): one row whose
+// levels depend on the Voice, so every voice's levels are its own hex. SUNG holds all of them, so a Sung drone in any
+// voice still reads as "Sung"; state.js fills it and keeps the row's hex on the voice chosen.
+export const SUNG = new Set();
+export function sungLevels(f, ring, lift, slope = .9){   // f: the note's typical pitch, ring: the singer's formant (Hz), lift: its height, slope: the fall per harmonic (k^-slope)
+  const a = new Float32Array(H);
+  for(let k = 1; k <= H; k++) a[k - 1] = Math.pow(k, -slope) * (1 + lift * Math.exp(-(((k * f - ring) / 550) ** 2)));
+  const top = Math.max(...a); return a.map(x => x / top);
+}
 export const TARGET = .15;   // the Wash's RMS (−16.5 dBFS, measured), so the Drone level means the same loudness for both
 
 export function levelsOf(hex = ''){
@@ -39,7 +49,7 @@ export function hexOf(a){
   return s.replace(/0+$/, '') || '0';
 }
 export const notesPreset = hex => NOTES.find(p => p[2] === hex);
-export const tonePreset = hex => TONES.find(p => p[2] === hex);
+export const tonePreset = hex => TONES.find(p => p[2] === hex) || (SUNG.has(hex) ? TONES.find(p => p[0] === 'sung') : undefined);
 
 // Harmonic n's frequency over the fundamental: n itself (Pure), or the nearest piano key (Even: octaves stay exact).
 // A chord (ch: half steps for its roles, { t: 3rd, f: 5th, s: 7th, n: 9th }; true = a minor triad, as before) retunes

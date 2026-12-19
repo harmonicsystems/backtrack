@@ -240,7 +240,7 @@ function tapePanel(){
 
 // The Drone pad: the Synth's Notes across (thin to full) and its Tone up (dark to bright), one preset per cell.
 const NX = ['root', 'octave', 'fifth', 'shruti', 'major', 'seventh', 'overtones'];
-const TYS = ['pure', 'flute', 'reed', 'strings', 'organ', 'glass'];
+const TYS = ['pure', 'flute', 'reed', 'strings', 'organ', 'glass', 'sung'];   // (Sung follows the Voice: its levels are the voice's own)
 function dronePanel(){
   const box = el('div', 'dpanel'); box.dataset.pane = 'drone';
   const src = mirrorSel('wash', 'Drone', 'dsel dsrc');
@@ -272,7 +272,7 @@ function dronePanel(){
   const sync = () => { src.sync(); xy.sync();
     const syn = $('wash').value === 'synth';
     read.textContent = !syn ? 'Touch the pad to play the Synth (the Wash has one sound).'
-      : `${opt('snp')} · ${(TONES.find(t => t[0] === tone()) || [, 'your own tone'])[1]}${$('snp').value === 'custom' ? ' (your own notes: touch to pick a set)' : ''}`; };
+      : `${opt('snp')} · ${(TONES.find(t => t[0] === tone()) || [, 'your own tone'])[1]}${tone() === 'sung' ? ' (' + voiceOf(S.voice)[1] + ')' : ''}${$('snp').value === 'custom' ? ' (your own notes: touch to pick a set)' : ''}`; };
   return { node:box, sync };
 }
 

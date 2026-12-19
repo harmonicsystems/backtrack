@@ -4,8 +4,8 @@ import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from '
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { lineOf } from './bass.js';
 import { arpOf, ARATES } from './arp.js';
-import { vowelOf, F1W, F2W, VOICES, useVoice, patOf } from './vowel.js';
-import { NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
+import { vowelOf, F1W, F2W, VOICES, voiceOf, useVoice, patOf } from './vowel.js';
+import { NOTES, TONES, SUNG, sungLevels, notesPreset, tonePreset, levelsOf, hexOf, homeVoicing, leadVoicing } from './synth.js';
 
 // The grooves, slowest to fastest: bpm, the genres that live there, the classical term.
 export const GROOVES = [[60,'Slow ballad','Largo'],[72,'Ballad · soul','Adagio'],[88,'Hip-hop','Andante'],[96,'Hip-hop · R&B','Andante'],
@@ -651,7 +651,7 @@ export function conform(){
   // the vowel: a named one, or a place on the pad (F1.F2 in Hz, within the pad's chart); anything else is off
   { const m = /^(\d{3,4})\.(\d{3,4})$/.exec(S.vf || ''), cl = (v, r) => Math.round(Math.max(r[0], Math.min(r[1], v)));
     S.vf = m ? cl(+m[1], F1W) + '.' + cl(+m[2], F2W) : '';
-    if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice);   // the phone's own voice: the vowels' formants and the Root's octave
+    if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice); useSung();   // the phone's own voice: the vowels' formants and the Root's octave
     if(S.vowel !== '0' && S.vowel !== 'sol' && S.vowel !== 'pat' && !vowelOf(S.vowel) && !(S.vowel === 'x' && S.vf)) S.vowel = '0';
     const pat = patOf(S.vpat); S.vpat = pat.length ? pat.join(' ') : DEFAULTS.vpat; if(S.vper !== 's') S.vper = 'b'; }
   if(S.sound === 'drums'){
@@ -968,7 +968,18 @@ export function restore(){
   if(!applyPreset(new URLSearchParams(location.search).get('p')) && !applyPreset(location.hash) && !applyPreset(saved.preset || '')){
     S.bpm = 96; S.key = 'C'; conform();
   }
-  if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice);
+  if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice); useSung();
+}
+// The Synth's Sung tone for each Voice (2026-12-19, David chose one Sung tone that follows the Voice setting). A held sung
+// vowel's source before the mouth shapes it: harmonics falling about 5–6 dB an octave (darker in low voices and a child's), plus the ring singers carry near
+// 2.4–3.2 kHz (the singer's formant: lower and stronger in low voices, weak in a soprano's and a child's), placed for a
+// note in the middle of the voice's Root range. The Vowel menu adds the mouth on top. Levels by ear, starting from guesses.
+const RING = { bass:[2400, 2.2, 1], bari:[2600, 2, .9], tenor:[2800, 1.8, .85], alto:[3000, 1.1, .9], sop:[3200, .6, .95], child:[3400, .3, 1.05] };   // [ring Hz, its lift, the fall]
+export const sungHex = v => { const [ring, lift, slope] = RING[v] || RING.bass; return hexOf(sungLevels(voiceOf(v)[4] * Math.pow(2, 6 / 12), ring, lift, slope)); };
+for(const v of VOICES) SUNG.add(sungHex(v[0]));
+export function useSung(){
+  const h = sungHex(S.voice), row = TONES.find(t => t[0] === 'sung'); row[2] = h;
+  if(SUNG.has(S.stone)) S.stone = h;                     // a Sung drone follows the Voice
 }
 
 // ---- Programming (2026-11-26, David: "scheduled programming … the same Groove setting that changes as the day
