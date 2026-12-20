@@ -64,8 +64,8 @@ test('malformed saved presets and keys fall back to usable defaults', () => {
   assert.equal(presetString(), '96-C');
   switchMode('tune');                                    // (Tune is gone: it stays in Groove)
   assert.equal(presetString(), '96-C');
-  switchMode('breathe');
-  assert.equal(presetString(), 'b-4-4-4-4-C');
+  switchMode('breathe');                                 // (Breathe is Noise's Breath pace: a switch to it is Noise)
+  assert.equal(presetString(), 'n-pink');
 
   localStorage.setItem('backtrack', JSON.stringify({ preset:'n-pink', key:'Cb' }));
   restore();
@@ -73,7 +73,7 @@ test('malformed saved presets and keys fall back to usable defaults', () => {
 });
 
 test('every mode validates the stored levels and tuning without losing a deliberate mute', () => {
-  for(const [preset, now] of [['72-C', '72-C'], ['n-pink', 'n-pink'], ['b-4-7-8-0-A', 'b-4-7-8-0-A'], ['t-F', '96-F']]){
+  for(const [preset, now] of [['72-C', '72-C'], ['n-pink', 'n-pink'], ['b-4-7-8-0-A', 'n-pink/dw.A/b4-7-8-0'], ['t-F', '96-F']]){
     localStorage.setItem('backtrack', JSON.stringify({ preset, a4:'bad', wvol:'bad', dvol:2, cvol:-1, bvol:0 }));
     restore();
     assert.equal(presetString(), now);
@@ -87,6 +87,25 @@ test('a shared mix overrides stored levels, restoring omitted ones to their defa
   location.search = '?p=t-D&d=mix/a432/bv0/av25/wv40';
   restore();
   assert.deepEqual(deviceTokens(), ['mix', 'a432', 'bv0', 'av25', 'wv40']);
+});
+
+test('an old Breathe link opens Noise breathing its pattern, with this phone\'s last Noise sound', () => {
+  storage.clear();
+  assert.equal(applyPreset('b-4-7-8-0-Eb/k/s45/tc10'), true);
+  assert.equal(S.mode, 'noise');
+  assert.equal(presetString(), 'n-pink/s45/t4/dw.Eb/b4-7-8-0/k');   // 10 cycles of 19 s are 4 minutes (rounded up)
+  applyPreset('n-brown/e3.0.-2.-6.-9/w10'); save();
+  applyPreset('b-4-4-4-4-C/h/q');
+  assert.equal(presetString(), 'n-brown/e3.0.-2.-6.-9/w10/b4-4-4-4/q/h');   // the hum instead of the drone; the waves wait
+  applyPreset('b-5.5-0-5.5-0-A/n/ys/ynmaj');                            // no drone; the Synth's tokens are dropped
+  assert.equal(presetString(), 'n-brown/e3.0.-2.-6.-9/w10/b5.5-0-5.5-0');
+});
+
+test('a Noise preset carries its breath, cues and hum, and drops them without a pattern', () => {
+  storage.clear();
+  for(const p of ['n-pink/b4-7-8-0', 'n-white/s70/ds.C/b4-4-4-4/k/h', 'n-pink/b0-0-8-0/q']){ assert.equal(applyPreset(p), true); assert.equal(presetString(), p); }
+  applyPreset('n-pink/b0-0-0-0/k/h'); assert.equal(presetString(), 'n-pink');
+  applyPreset('n-pink/b31-0-4-0'); assert.equal(presetString(), 'n-pink');
 });
 
 test('an old Tune link opens Groove in its key, from the last Groove setup', () => {
