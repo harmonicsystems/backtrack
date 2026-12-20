@@ -8,10 +8,8 @@ import { bclock, where, breathStart, breathStop, breathRest } from './breath.js'
 import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, bassRefresh, arpRefresh, walk, machineChange, sylRefresh } from './groove.js';
 import { loadKit, kitOf, beatOf } from './machine.js';
 import { deal, genreOf } from './shuffle.js';
-import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, micSheet, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow, openSub } from './ui.js';
+import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow, openSub } from './ui.js';
 import { TAPE_KNOBS } from './fx.js';
-import { tuneReset, tuneFrame, tuneGuides, tuneTheme, tuneListening, tuneIdle, tuneQuiet, droneHz, tuneStep, noteName, rootLow, initMicPicker, refreshMics, tuneSpec } from './tune.js';
-import { createTracker } from './pitch.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
 import { openMic, releaseMic, micSource, micActive, micGranted, setMicHooks } from './mic.js';
 import { logSession, listSessions } from './history.js';
@@ -19,7 +17,7 @@ import { initLibrary } from './glib.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged, kick } from './viewer.js';
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
-import { initSing, singOpen, pcOf } from './sing.js';
+import { initSing, singOpen, pcOf, initMicPicker, refreshMics } from './sing.js';
 import { initUsage, track, noteChange } from './usage.js';
 import { NUDGES } from './sync.js';
 import { voiceOf } from './vowel.js';
@@ -43,7 +41,7 @@ if(LAYERS) import('./layers.js').then(m => m.initLayers()).catch(e => console.er
 // The Desk loads only with ?desk (or its switch): a transport strip, channel strips and two XY pads, each a mirror of Setup.
 if(DESK) import('./desk.js').then(m => { m.initDesk(); hearShow(); }).catch(e => console.error(e));
 if(XRAY) import('./xray.js').then(m => m.initXray({ running: () => running, held: () => held, runMode: () => runMode, close: () => {
-  if(micActive()) return 'The mic is open: stop Tune first.';
+  if(micActive()) return 'The mic is open: stop Sing first.';
   if(running) stop();
   return closeCtx('asked') ? '' : 'Nothing to close: the audio is already closed.';
 } })).catch(e => console.error(e));
@@ -56,7 +54,7 @@ const MARKS = [40,42,44,46,48,50,52,54,56,58,60,63,66,69,72,76,80,84,88,92,96,10
 // running = a session is on; held = it was paused from outside (lock screen, widget, CarPlay, a call) and is frozen in place.
 // session increments on every start/stop, so async steps (loading a groove) can tell they've gone stale.
 // runMode = the mode the session was started in (a #link can switch S.mode before the session is stopped).
-let running = false, held = false, session = 0, raf = 0, sessionStart = 0, lastBeat = -1, lastBar = -1, lastCell = -1, lastStep = null, runMode = 'groove';
+let running = false, held = false, session = 0, raf = 0, sessionStart = 0, lastBeat = -1, lastBar = -1, lastCell = -1, runMode = 'groove';
 let chordBar = null;
 let pgPart = null;                                         // Programming: the part of the day this session plays (null: not programmed)                                       // the bar Setup ▸ Chords' "sounding now" dot was worked out for
 
@@ -64,20 +62,17 @@ let pgPart = null;                                         // Programming: the p
 // AudioContext itself — see audio.js — the handlers below are a fallback for browsers that route them here.)
 function mediaMeta(){
   if(!ms || !window.MediaMetadata) return;
-  const b = S.mode === 'breathe', t = S.mode === 'tune', n = S.mode === 'noise', k = keyLabel();
+  const b = S.mode === 'breathe', n = S.mode === 'noise', k = keyLabel();
   ms.metadata = new MediaMetadata({
-    title: n ? noiseName() : b ? `${breathLabel()} · breathe` : t ? tuneLabel() : `${S.bpm} bpm · ${describe().long}`, artist:'BackTrack',
-    album: (pgPart != null ? partName(pgPart) + ' · ' : '') + (n ? 'Noise' + (S.nwave !== '0' ? ` · waves ${S.nwave} s` : '') + (noiseDroneLine() ? ' · ' + noiseDroneLine() : '') + (S.len !== '0' ? ` · ${lenLabel()}` : '') : b ? (S.bsound === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : S.bsound === 'hum' ? `Hum in ${k}` + tuningTag() : 'Silent') : t ? (S.tdrone === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : 'No drone') : layersLine(S, k)),
-    artwork:[{ src:new URL(n ? `icons/n/${S.ncolor}.png` : b ? `icons/b/${(breath() || [0, 0, 0, 'custom'])[3]}.png` : t ? `icons/t/${S.key}${S.tinst === 'C' ? '' : '-' + S.tinst}.png`
+    title: n ? noiseName() : b ? `${breathLabel()} · breathe` : `${S.bpm} bpm · ${describe().long}`, artist:'BackTrack',
+    album: (pgPart != null ? partName(pgPart) + ' · ' : '') + (n ? 'Noise' + (S.nwave !== '0' ? ` · waves ${S.nwave} s` : '') + (noiseDroneLine() ? ' · ' + noiseDroneLine() : '') + (S.len !== '0' ? ` · ${lenLabel()}` : '') : b ? (S.bsound === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : S.bsound === 'hum' ? `Hum in ${k}` + tuningTag() : 'Silent') : layersLine(S, k)),
+    artwork:[{ src:new URL(n ? `icons/n/${S.ncolor}.png` : b ? `icons/b/${(breath() || [0, 0, 0, 'custom'])[3]}.png`
       : isClick() ? `icons/c/${S.bpm}.png` : `icons/p/${S.bpm}-${S.key}.png`, document.baseURI).href, sizes:'180x180', type:'image/png' }] });
 }
-let guideKey = '';
 function update(){
   render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); if(vowelApply()){ sylRefresh(); if(hearing) hearVowel(); } noteChange();
   hearSync(); hearShow();
   if(running && !held) logSetup = sessionSetup();   // live changes (key, click, chords…) don't all restart playback
-  const gk = [S.key, S.tinst, S.tlines, S.treg, S.acc].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
-  if(!running) tuneIdle();
 }
 
 // ---- the frame loop: the circle shows count-in, bar number, beat dots, and rests ----
@@ -86,22 +81,6 @@ function tick(){
   const sid = session;
   checkEnd();
   if(sid !== session) return;   // Stop, Shuffle or Before sleep handed the screen to another session
-  if(runMode === 'tune'){
-    const now = performance.now() / 1000;
-    // a ladder's step: the lines, the drone guard and "on D / next: E♭" follow the bar under way
-    const lb = clock.live && clock.tl && progCode() === 'ld' && washWanted() ? Math.max(-1, clock.tl.at(ctx.currentTime - clock.t0).bar) : -2;
-    const lk = lb === -2 ? '' : lb + S.key + S.dsrc;
-    if(lk !== lastStep){ lastStep = lk; if(lb === -2){ tuneStep(); face.drone(''); } else tuneStep(ladderOff(lb), droneAt(lb, S)); }
-    if(lb !== -2) face.drone(droneCue(lb), cueSyl(lb));
-    if(tuneGraph){
-      tuneGraph.an.getFloatTimeDomainData(tuneGraph.buf);
-      tracker.push(tuneGraph.buf, ctx.sampleRate, ctx.currentTime, { a4:+S.a4, droneHz:droneHz() });
-      if(S.tspec === 'on') tuneSpec().push(specAn(), now, +S.a4);
-      tuneFrame(tracker.read(now), now);
-    }
-    face.elapsed(Math.floor((performance.now() - sessionStart) / 1000));
-    raf = requestAnimationFrame(tick); return;
-  }
   if(runMode === 'noise'){
     const sec = Math.floor(elapsedSec());
     face.noise(waveHeight(ctx.currentTime), Math.floor(sec / 60));
@@ -154,9 +133,7 @@ async function wake(){
 function sleep(){ if(lock){ lock.release().catch(() => {}); lock = null; } }
 
 // keepWash: settings changed mid-session restart the groove but let the drone keep flowing.
-// explained: called from the mic explainer's own button, so it mustn't show the explainer again.
-async function start(keepWash, explained){
-  if(S.mode === 'tune' && !tuneCap && !explained && !micGranted()){ micSheet(); return; }   // first time: say what Tune does with the mic
+async function start(keepWash){
   if(hearing && !keepWash){ hearing = false; washStop(.8); vowelHush(); }   // Hear hands its drone to the groove's own
   unlock();
   settle(bus.session.gain, 1, .03);                    // back from a session length's fade-out
@@ -166,9 +143,9 @@ async function start(keepWash, explained){
   runMode = S.mode; running = true; if(ms) ms.playbackState = 'playing'; wake(); quietOn();
   face.running(true); hearShow();
   [window, $('app')].forEach(el => el.scrollTo({ top:0, behavior: reduced ? 'auto' : 'smooth' }));
-  sessionStart = performance.now(); lastBeat = lastBar = lastCell = -1; lastStep = null; chordBar = null;
+  sessionStart = performance.now(); lastBeat = lastBar = lastCell = -1; chordBar = null;
   faceReset(); clockReset(); if(lab) lab.labReset();
-  if(!keepWash){ washing = washStart(3); logStart = performance.now(); pausedMs = 0; logId = 's' + Date.now().toString(36); doneBefore = 0; untilCache = null; rt0 = null; }
+  if(!keepWash){ washStart(3); logStart = performance.now(); pausedMs = 0; logId = 's' + Date.now().toString(36); doneBefore = 0; untilCache = null; rt0 = null; }
   emit('transport', `start ${runMode}${keepWash ? ' (settings restart)' : ''}`);
   logSetup = sessionSetup();
   if(!keepWash){ track('start', { mode:runMode, p:logSetup.preset, name:logSetup.name, s:usageSnap(), via:via || 'other', part: pgPart != null ? partName(pgPart) : undefined }); via = ''; }
@@ -176,7 +153,6 @@ async function start(keepWash, explained){
   if(runMode === 'noise'){ noiseStart(2); noiseRoutine(noiseRt()); tick(); return; }
   if(runMode === 'breathe'){ breathStart(); tick(); return; }
   flatSwell();
-  if(runMode === 'tune'){ tuneStart(sid); return; }
   // Sync: a steady tempo on the wall clock's shared grid (a ramp or a glide would need both devices to start together)
   const sy = S.sync === '1', rt = sy ? { ramp:'0' } : grooveRt(keepWash); if(!sy) prefetchLoops(rt);
   if(sy && !keepWash && (S.ramp !== '0' || S.tobpm || S.tokey)) toast('Sync plays a steady tempo: the ramp and Arrive wait until Sync is off.', { ms:5000 });
@@ -196,12 +172,12 @@ function stop(keepWash){
   running = false; held = false; pendingRestart = false; session++; cancelAnimationFrame(raf); sleep(); chordBar = null; chordNow(-1);
   if(wasRunning) emit('transport', `stop ${runMode}${keepWash ? ' (settings restart)' : ''}`);
   if(runMode === 'noise') noiseStop(keepWash ? .3 : 2); else if(runMode === 'breathe') breathStop(keepWash ? .2 : 2); else grooveStop();
-  if(!keepWash){ tuneStop(); washStop(2); idle(2600); quietOff(); if(wasRunning){ logIt(); trackStop(); }
+  if(!keepWash){ washStop(2); idle(2600); quietOff(); if(wasRunning){ logIt(); trackStop(); }
     // Programming's Noise (after Before sleep) gives the screen back to Groove, so the next play picks the morning's part
     if(pgPart != null && runMode === 'noise' && S.mode === 'noise'){ pgPart = null; switchMode('groove'); adoptChords(); update(); flatSwell(); prefetchDrones(); }
     pgPart = null; }   // once the fades finish, the context closes (audio.js)
   if(ms) ms.playbackState = 'paused';
-  face.running(false); hearShow(); viewStop(); if(!keepWash){ tuneStep(); tuneIdle(); tuneQuiet(); }
+  face.running(false); hearShow(); viewStop();
   if(lab) lab.kickPreview();
 }
 // While paused from outside, a settings change must not resume the sound: it's remembered and applied on resume.
@@ -210,7 +186,6 @@ function restart(){ if(!running) return; if(held){ pendingRestart = true; return
 
 // Paused from outside: everything stays scheduled on the (now frozen) audio clock, so resuming is seamless.
 function hold(){
-  if(runMode === 'tune'){ stop(); return; }            // Tune closes the mic when paused from outside (a call, the lock screen)
   held = true; heldAt = performance.now(); cancelAnimationFrame(raf); sleep(); quietPause(); if(ms) ms.playbackState = 'paused'; face.held(true); logIt(); track('pause', { mode:runMode });
 }
 function unhold(){
@@ -225,8 +200,8 @@ function unhold(){
 function resumeHeld(){ unlock(); if(ctx.state === 'running') unhold(); }   // otherwise the context's statechange unholds once it runs
 // drone: what a progression plays in the bar under way (so a drone (re)started mid-session starts on the right root)
 const walking = () => { const R = walk(); return !!R && R.to !== R.from; };   // the session's key walk (a routine)
-const moving = () => (S.mode === 'groove' || S.mode === 'tune') && (progCode() !== 'off' || walking());
-const movesIn = () => runMode === 'groove' || runMode === 'tune';
+const moving = () => S.mode === 'groove' && (progCode() !== 'off' || walking());
+const movesIn = () => runMode === 'groove';
 setHooks({ running: () => running || tapOn() || feelOn() || hearing, held: () => held, busy: () => micActive(), hold: () => tapOn() ? tapc.tapPause() : feelOn() ? feelc.feelPause() : hearing ? hearStop() : hold(), unhold,
   drone: () => { if(!(running && movesIn() && moving() && clock.live && clock.tl)) return null; const b = clock.tl.at(ctx.currentTime - clock.t0).bar; return { ...droneAt(b, S, walk()), q: progChord(b) }; },
   voicing: () => running && movesIn() && moving() && clock.live && clock.tl ? synthVoicing(clock.tl.at(ctx.currentTime - clock.t0).bar, S, walk(), tuning()) : null });
@@ -302,8 +277,7 @@ const cueSyl = bar => moving() && washWanted() ? stepSyl(bar) : '';
 const droneCue = bar => {
   if(!moving() || !washWanted()) return '';
   const d = droneAt(bar, S, walk()), n = droneAt(bar + 1, S, walk());
-  if(progCode() === 'ld'){ const nm = (x, b) => S.mode === 'tune' ? noteName(rootLow() + ladderOff(b))   // Tune: as the lines name them
-      : walk() ? keyLabel(x.note) : ladNote(S, ladderOff(b), ladderDown(b));                                               // Groove: spelled for the key (A major: C♯)
+  if(progCode() === 'ld'){ const nm = (x, b) => walk() ? keyLabel(x.note) : ladNote(S, ladderOff(b), ladderDown(b));                                               // Groove: spelled for the key (A major: C♯)
     return `on ${nm(d, bar)}` + (bar >= 0 && n.note !== d.note ? ` · next: ${cueSyl(bar + 1) || nm(n, bar + 1)}` : ''); }   // a ladder: where you are, always
   const ch = (x, b) => walk() ? keyLabel(x.note) + chordSuffix(progChord(b)) : chordLabel(x.note, S, progChord(b));   // Moon's iii: "on Em"; "on G7"
   return `on ${ch(d, bar)}` + (bar >= 0 && (n.note !== d.note || progChord(bar + 1) !== progChord(bar)) ? ` · next: ${ch(n, bar + 1)}` : '');   // (a chord turning major on its own root is a move too: "on Fm", "next: F")
@@ -333,52 +307,8 @@ function noiseRt(){
 }
 const noiseSync = () => { if(running && runMode === 'noise') noiseRoutine(noiseRt()); };
 
-// ---- Tune: the mic stays open while the circle runs (a settings restart keeps it), feeding the pitch tracker through
-//      a 4 kHz lowpass (sharper peaks for bright tones) and an analyser read once per frame on the main thread. ----
-let tuneCap = null, tuneGraph = null, washing = null;
-const tracker = createTracker();
-// What reaches the mic changed (drone started or retuned, volume, drums, route): the tracker re-learns the room's floor.
-// Drone changes wait until the Wash is actually playing: loading it can take longer than the 2 s re-learning.
-const relearn = () => tracker.relearn(), relearnAfter = p => Promise.resolve(p).then(relearn, relearn);
-const TUNE_DRUMS = { fine:'0', bars:'16', countin:'0', drop:'0-0', click:'off' };   // Tune's drums: a plain loop
-async function tuneStart(sid){
-  tuneReset(); tracker.reset();
-  if(!tuneCap){
-    let cap;
-    try{ cap = await openMic(); }   // getUserMedia starts inside the tap, before this await
-    catch(e){
-      if(sid !== session) return;
-      stop(); toast(e && e.name === 'NotAllowedError' ? 'Tune needs the microphone to show your pitch. You can turn it on in Settings.' : 'Couldn’t open the microphone.');
-      return;
-    }
-    if(sid !== session || !running){ releaseMic(cap); return; }
-    tuneCap = cap;
-    const lp = ctx.createBiquadFilter(), an = ctx.createAnalyser(), sink = ctx.createGain();
-    lp.type = 'lowpass'; lp.frequency.value = 4000; lp.Q.value = .707; an.fftSize = 2048; sink.gain.value = 0;   // the analyser must reach the destination to run; silently
-    micSource(cap).connect(lp).connect(an).connect(sink).connect(ctx.destination);
-    tuneGraph = { lp, an, sink, buf: new Float32Array(an.fftSize) };
-    refreshMics();                                     // the browser names the inputs once the mic is on
-  }
-  tuneListening(true); tick();
-  if(washing) relearnAfter(washing);
-  if(+S.tdrums) relearnAfter(grooveStart(() => sid === session && running, { bpm:+S.tdrums, ...TUNE_DRUMS }));
-  // a ladder without drums: a silent timeline whose bar lasts one step, so the same scheduler moves the drone
-  else if(progCode() === 'ld' && washWanted()) grooveStart(() => sid === session && running, { ...TUNE_DRUMS, sound:'click', meter:'4', group:'', bpm: 240 / +S.tlsec });
-}
-// Lines ▸ Behind the line ▸ Spectrogram: a second analyser on the same lowpassed mic, made only when it's first shown.
-// Its own size (8192: a sixth of a semitone at A2, where the pitch tracker's 2048 would smear a third of an octave) and
-// lighter smoothing; the browser's FFT runs only when it's read, at most 30 times a second (spectro.js).
-function specAn(){
-  if(!tuneGraph.spec){ const a = ctx.createAnalyser(); a.fftSize = 8192; a.smoothingTimeConstant = .3; tuneGraph.lp.connect(a); a.connect(tuneGraph.sink); tuneGraph.spec = a; }
-  return tuneGraph.spec;
-}
-function tuneStop(){
-  if(tuneGraph){ try{ micSource(tuneCap).disconnect(tuneGraph.lp); tuneGraph.lp.disconnect(); tuneGraph.an.disconnect(); if(tuneGraph.spec) tuneGraph.spec.disconnect(); tuneGraph.sink.disconnect(); }catch(e){} tuneGraph = null; }
-  if(tuneCap){ releaseMic(tuneCap); tuneCap = null; }
-}
 setMicHooks({
-  ended: () => { if(running && runMode === 'tune'){ stop(); toast('The microphone turned off, so Tune stopped.'); } },
-  input: () => { refreshMics(); if(running && runMode === 'tune') relearn(); },
+  input: () => { refreshMics(); },                    // the browser names the inputs once the mic is on
 });
 
 // ---- a session length. Minutes count wall time minus held time (the history's formula, so a settings restart doesn't
@@ -398,7 +328,7 @@ function armEnd(f){
 }
 function disarmEnd(){ endDeal = false; endT = endFade = 0; clock.endBar = Infinity; bclock.endT = 0; if(ctx) settle(bus.session.gain, 1, .02); }
 function checkEnd(){
-  if(!running || held || runMode === 'tune') return;
+  if(!running || held) return;
   const spec = lenSpec(), sh = runMode === 'groove' && shufDue();
   if((!spec && !sh) || (endDeal && !sh)){ if(endT) disarmEnd(); if(!spec && !sh) return; }   // (Shuffle turned off while a deal waited)
   const now = ctx.currentTime;
@@ -455,8 +385,8 @@ function sessionLeft(){
 let logStart = 0, pausedMs = 0, heldAt = 0, logId = '', logSetup = {};
 function sessionSetup(){
   const { name:home, icon } = homeInfo();
-  const name = runMode === 'noise' ? noiseName() : runMode === 'breathe' ? `${breathLabel()} breath` : runMode === 'tune' ? tuneLabel() : `${S.bpm} bpm ${describe().long}`;
-  return { name, preset:presetString(), home, icon, ...(runMode === 'groove' ? { mix:mixNow() } : {}) };   // mix: the levels and A, so the library can load it as it sounded (since v125)
+  const name = runMode === 'noise' ? noiseName() : runMode === 'breathe' ? `${breathLabel()} breath` : `${S.bpm} bpm ${describe().long}`;
+  return { name, preset:presetString(), home, icon, ...(runMode === 'groove' ? { mix:mixNow() } : {}) };   // mix: the levels and A, so the library can load it as it sounded (since v126)
 }
 function logIt(){
   const sec = Math.round(((held ? heldAt : performance.now()) - logStart - pausedMs) / 1000);
@@ -650,7 +580,7 @@ function quietOff(){
 function endless(){ try{ ms && ms.setPositionState && ms.setPositionState({ duration: Infinity, playbackRate: 1, position: 0 }); }catch(e){} }
 
 const UP = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-const keySel = () => ({ groove:'key', breathe:'bkey', tune:'tkey' })[S.mode];
+const keySel = () => ({ groove:'key', breathe:'bkey' })[S.mode];
 // one half step up or down, through the mode's own key menu, so it does exactly what choosing the key in Setup does
 // One step of the car's ⏭ / ⏮ and the quick row's ‹ ›: a half step, or (Key steps ▸ 4ths, Groove) round the circle:
 // ⏭ / › up a 4th (C → F → B♭, a flat more each time), ⏮ / ‹ up a 5th (C → G → D, a sharp more).
@@ -713,7 +643,6 @@ $('kstep').addEventListener('change', () => {
 });
 $('qbpmdn').addEventListener('click', () => quickTempo(-1)); $('qbpmup').addEventListener('click', () => quickTempo(1));
 
-$('micallow').addEventListener('click', () => { closeSheet(); start(false, true); });
 
 // ---- Setup ----
 $('setupbtn').addEventListener('click', () => openSheet());
@@ -820,11 +749,8 @@ function ladderCheck(){
   if(progCode() !== 'ld' || !washWanted() || S.dsrc === 'synth' || ladderFits()) return;
   toSrc('synth');
   toast(`The Wash can’t climb ${(LSPANS.find(x => x[0] === S.lspan) || LSPANS[2])[1]} from ${keyLabel(S.key)}, so the Synth plays this ladder.`);
-  if(running){ washStop(1.5); const w = washStart(1.5); if(runMode === 'tune') relearnAfter(w); }
+  if(running){ washStop(1.5); washStart(1.5); }
 }
-// Tune's ladder: on or off, its scale and span (the same fields as Groove's), and how long a step lasts
-for(const [id, f] of [['tlad','tlad'], ['tlscale','lscale'], ['tlspan','lspan'], ['tlsec','tlsec'], ['tlbars','tlbars']]) $(id).addEventListener('change', () => {
-  S[f] = $(id).value; conform(); ladderCheck(); update(); prefetchDrones(); restart(); });
 bind('drop', 'change', () => { if(running) rescheduleFromNextBar(); });
 
 // ---- Sound, free tempo, meter, the click pattern, the ramp, the session length ----
@@ -1043,7 +969,6 @@ $('modes').addEventListener('click', e => {
   update();
   if(S.mode === 'breathe') breathRest(); else flatSwell();
   if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {});
-  if(S.mode === 'tune' && +S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});
   prefetchDrones();
 });
 
@@ -1070,47 +995,30 @@ $('bkey').addEventListener('change', () => {
 });
 $('bwvol').addEventListener('input', () => { S.wvol = $('bwvol').value; update(); if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
 
-// ---- Tune controls. Key, tuning, drone and drums change the sound; the rest only change the display.
-//      Anything that changes what reaches the mic tells the tracker to re-learn the room's floor. ----
-$('tkey').addEventListener('change', () => {
-  S.key = $('tkey').value; ladderCheck(); update(); prefetchDrones();
-  if(running && washWanted()){ washStop(2.5); relearnAfter(washStart(2.5)); droneRefresh(); }
-});
-$('tinst').addEventListener('change', () => { S.tinst = $('tinst').value; update(); });
-// The tuning (the phone's own, every mode; a menu in Drone, Sound and Key): the drone retunes in place; Breathe's cues
-// and hum are scheduled ahead, so its breath restarts with them; Tune re-learns the room once the drone plays.
+// The tuning (the phone's own, every mode; a menu in Drone and Sound): the drone retunes in place; Breathe's cues
+// and hum are scheduled ahead, so its breath restarts with them.
 function setTuning(v){
   S.a4 = v; update();
   if(!running) return;
-  if(washWanted()){ washStop(1.5); const w = washStart(1.5); if(runMode === 'tune') relearnAfter(w); droneRefresh(); }
+  if(washWanted()){ washStop(1.5); washStart(1.5); droneRefresh(); }
   if(runMode === 'groove') bassRefresh();
   if(runMode === 'breathe') restart();
 }
-for(const id of ['a4', 'ga4', 'ba4']) $(id).addEventListener('change', () => setTuning($(id).value));
+for(const id of ['ga4', 'ba4']) $(id).addEventListener('change', () => setTuning($(id).value));
 // Note names (the phone's own, every mode; a small menu beside each Key): only what's shown changes. The cue and the staff
 // are worked out per bar, so they follow from the next bar.
-for(const id of ['gacc', 'bacc', 'tacc', 'nacc']) $(id).addEventListener('change', () => { S.acc = $(id).value; update(); });
-for(const id of ['tcents','treg','tspeed','tspec']) $(id).addEventListener('change', () => { S[id] = $(id).value; update(); });
-$('lchips').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if(!c) return; S.tlines = c.dataset.l; update(); });
-$('tdrone').addEventListener('change', () => {
-  const v = $('tdrone').value; S.tdrone = v === 'off' ? 'off' : 'wash'; if(v !== 'off') toSrc(v); update();
-  prefetchDrones();
-  if(running){ washStop(1.5); if(washWanted()){ relearnAfter(washStart(1.5)); droneRefresh(); } else relearn(); if(progCode() === 'ld') restart(); }
-});
+for(const id of ['gacc', 'bacc', 'nacc']) $(id).addEventListener('change', () => { S.acc = $(id).value; update(); });
 
 // ---- Setup ▸ Synth. Note levels glide and a tone crossfades in
-//      place (audio.js → synth.js); Octave and Pure | Even rebuild the drone, like a key change. Tune re-learns the
-//      room after anything that changes what reaches the mic. ----
+//      place (audio.js → synth.js); Octave and Pure | Even rebuild the drone, like a key change. ----
 function synthRebuild(){
   if(!running || !washWanted() || S.dsrc !== 'synth') return;
-  washStop(.3); const w = washStart(.3);
-  if(runMode === 'tune') relearnAfter(w); droneRefresh();
+  washStop(.3); washStart(.3); droneRefresh();
 }
 function synthLive(kind){
   if(!running || !washWanted() || S.dsrc !== 'synth') return;
   if(kind === 'notes') synthNotes(); else synthTone();
   droneRefresh();                                            // the moves already scheduled, voiced for the new notes
-  if(runMode === 'tune') relearn();
 }
 let toneTimer = 0, toneAt = 0;
 function synthToneSoon(){                                  // drawbar drags: at most 8 crossfades a second, and always the last
@@ -1132,15 +1040,6 @@ $('snp').addEventListener('change', () => {
 });
 $('soct').addEventListener('change', () => { S.soct = $('soct').value; update(); synthRebuild(); });
 $('stemp').addEventListener('click', e => { const b = e.target.closest('[data-temp]'); if(!b || b.dataset.temp === S.stemp) return; S.stemp = b.dataset.temp; update(); synthRebuild(); });
-$('tdrums').addEventListener('change', () => {
-  S.tdrums = $('tdrums').value; update();
-  if(+S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});
-  if(running){ relearn(); restart(); }
-});
-$('twvol').addEventListener('input', () => { S.wvol = $('twvol').value; update(); if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
-$('tdvol').addEventListener('input', () => { S.dvol = $('tdvol').value; update(); if(ctx) fadeTo(bus.drums.gain, +S.dvol, .05); });
-$('twvol').addEventListener('change', relearn); $('tdvol').addEventListener('change', relearn);
-$('night').addEventListener('click', tuneTheme);
 initMicPicker(); initViewer();
 
 // An old #link opened mid-session is a whole new preset: full restart (new key and drone included).
@@ -1161,7 +1060,6 @@ function loadPreset(str, mix){
   if(wasRunning){ via = 'recents or link'; start(); return; }
   if(S.mode === 'breathe') breathRest(); else flatSwell();
   if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {});
-  if(S.mode === 'tune' && +S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});
   prefetchDrones();
 }
 setGlanceHooks({ load:loadPreset, sessions:listSessions });
