@@ -25,6 +25,7 @@ import { heardPos } from './clock.js';
 import { meterOf } from './timeline.js';
 import { focusPicture, observeCanvas } from './viewer.js';
 import { initNoiseDesk } from './ndesk.js';
+import { chordsPanel } from './cpad.js';
 
 const KEY = 'backtrack-desk';
 // Hear (app.js): the same button as Setup ▸ Drone's, so one handler and one look
@@ -682,10 +683,10 @@ export function initDesk(){
   const panels = el('div', 'dpanels');
   const mix = el('div', 'dpanel dmix'); mix.dataset.pane = 'mix';
   const chans = CHANNELS.map(channel); mix.append(...chans.map(c => c.node));
-  const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel();
-  panels.append(mix, tape.node, drone.node, vowel.node);
-  const TABS = [['mix', 'Mixer'], ['tape', 'Tape'], ['drone', 'Drone'], ['vowel', 'Vowel']];
-  const showTab = t => { store.tab = t; keepStore();
+  const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel(), cpad = chordsPanel({ store, keepStore, track });
+  panels.append(cpad.node, mix, tape.node, drone.node, vowel.node);
+  const TABS = [['chords', 'Chords'], ['mix', 'Mixer'], ['tape', 'Tape'], ['drone', 'Drone'], ['vowel', 'Vowel']];
+  const showTab = t => { store.tab = t; keepStore(); document.body.dataset.dtab = t;   // (the strip's chord line hides under Chords: the tab has them)
     for(const b of tabs.children) b.setAttribute('aria-pressed', b.dataset.t === t);
     for(const p of panels.children) p.hidden = p.dataset.pane !== t; };
   for(const [t, n] of TABS){ const b = el('button', null, n); b.type = 'button'; b.dataset.t = t;
@@ -712,11 +713,12 @@ export function initDesk(){
   const running = () => document.body.dataset.running === 'true' && S.mode === 'groove' && clock.tl;
   const now = () => { if(!running()) return { w:null, R:null, pos:null }; const pos = heardPos(performance.now()), w = clock.tl.at(pos); return { w, R:clock.tl.routine || null, pos }; };
   const chords = () => { const { w, R, pos } = now(); if(store.space === 'desk' && store.tab === 'vowel') vowel.frame(w);
+    if(store.space === 'desk' && store.tab === 'chords') cpad.frame(w);
     if(store.space === 'focus') focus.frame(w, R, pos);
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
   let raf = 0;
   function refresh(){ raf = 0; for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };
