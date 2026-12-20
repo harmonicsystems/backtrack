@@ -271,7 +271,7 @@ export function initUsage(h){
   initReach(track);
   // what's opened in Setup, and a few buttons
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-tab], [data-opens], #audsave, #sharelink, #copylink, #tapbtn');
+    const b = e.target.closest('[data-tab], [data-opens], #audsave, #midisave, #sharelink, #copylink, #tapbtn');
     if(!b) return;
     if(b.dataset.tab || b.dataset.opens) track('panel', { name: b.dataset.tab || b.dataset.opens });
     else track('tap', { what: b.id });

@@ -375,6 +375,7 @@ export function renderProg(){
   const pg = programming(), now = partAt(), cur = presetString('groove');
   gput('gv-prog', pg.on ? gcell(gword('On'), `now: ${pg.parts[now].name.toLowerCase()}`) : gcell(gword('Off'), 'morning · drive · sleep'));
   for(const b of $('pgon').children) b.setAttribute('aria-pressed', String((b.dataset.on === '1') === pg.on));
+  quietRows();
   const key = JSON.stringify([pg.parts, now, cur, S.mode]); if(key === progShown) return; progShown = key;
   const box = $('pgparts'), focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.k : null;
   box.innerHTML = pg.parts.map((x, i) => `<div class="pgpart">
@@ -450,7 +451,28 @@ function renderGlance(){
   const { name, icon } = homeInfo();
   const oe = outEq().out;
   gput('gv-save', `<img class="gtile" src="${icon}" alt="">` + gcell(gword(name), 'add to Home Screen') + gtags([oe !== 'off' && `${OUTS.find(o => o[0] === oe)[1].toLowerCase()} EQ`]));
+  quietRows();
 }
+// The rarely opened rows (data-rare): at their defaults they leave the list for one line of links under it; set, they
+// show as a full row with their values. A link clicks its row, so the panel, the back button and the usage log are the same.
+const RARE_ON = {
+  click: () => S.click !== 'off' || S.sync === '1',
+  practice: () => S.len !== '0' || S.ramp !== '0' || !!S.tobpm || !!S.tokey || S.drop !== '0-0' || S.countin === '0' || S.bars !== '16',
+  prog: () => programming().on,
+};
+let quietShown = '';
+function quietRows(){
+  const groove = S.mode === 'groove', quiet = [];
+  for(const t of document.querySelectorAll('#glance [data-rare]')){
+    const q = groove && !t.hidden && !RARE_ON[t.dataset.tab]();
+    t.classList.toggle('quiet', q); if(q) quiet.push(t);
+  }
+  const key = quiet.map(t => t.dataset.tab).join(' ');
+  if(key === quietShown) return; quietShown = key;
+  const box = $('glinks'); box.hidden = !quiet.length;
+  box.innerHTML = quiet.map(t => `<button type="button" class="linkbtn" data-rare-go="${t.dataset.tab}">${t.querySelector('.gk').textContent}</button>`).join('<i aria-hidden="true">·</i>');
+}
+document.getElementById('glinks').addEventListener('click', e => { const b = e.target.closest('[data-rare-go]'); if(b) document.querySelector(`#glance [data-tab="${b.dataset.rareGo}"]`).click(); });
 // Recents: the last three distinct setups played (sessions of 20 s or more that logged a preset), newest first,
 // the current one left out. Each tile loads that setup, mode included.
 export async function refreshRecents(){
@@ -745,6 +767,7 @@ const modeTabs = () => tabs.filter(t => (t.dataset.modes || '').split(' ').inclu
 export function syncTabs(){
   const shown = modeTabs();
   for(const t of tabs) t.hidden = !shown.includes(t);
+  quietRows();
   if(!shown.some(t => t.dataset.tab === currentTab)) currentTab = 'list';
   if(sheet.dataset.mode === 'setup') selectTab(currentTab); else { listPanel.hidden = true; for(const t of tabs) $(t.getAttribute('aria-controls')).hidden = true; }
 }

@@ -3,7 +3,7 @@
 //   History    every distinct setup played for 20 s or more (history.js's sessions, this phone or shortcut only),
 //              with how often and how long, and when last
 //   Favorites  setups kept under a name with the heart (state.js `backtrack-groove-favs`), each with its mix
-// A tap loads a setup (with its levels and A where the entry kept them: sessions since v126, every favorite); a tap on
+// A tap loads a setup (with its levels and A where the entry kept them: sessions since v127, every favorite); a tap on
 // the one playing opens its page. Like the Desk, nothing here writes S: loading goes through app.js's loadPreset.
 // A cover is drawn from the setup: the ring is one bar of the beat (kick big, snare middling, hats small; the click's
 // beats when there's no machine), the arcs round it the progression's chords, the disc the key, the tint the tempo
