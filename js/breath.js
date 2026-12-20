@@ -41,20 +41,25 @@ function humVoice(T, s, e, key, tune = 1){                          // a soft dr
     o.frequency.value = f * m; og.gain.value = a; o.connect(og).connect(g); o.start(s); o.stop(e + .85); });
 }
 // An eased move of both swell params across [s, e], from tide height h0 to h1 (partial phases start mid-way).
-function swellCurve(T, s, e, hOf, low){
+// lanes: what the breath moves, each { amp, lp (AudioParams), at: h → { gain, freq } }: Breathe's drone swell, or in
+// Noise (Pace ▸ Breath) the noise's own level and brightness and, riding with or against it, the drone's.
+function swellCurve(lanes, s, e, hOf){
   const n = 48, dur = e - s - .002;                                 // end a hair early: curves must not touch the next one
-  if(dur < .01){ const L = levelAt(hOf(1), low); T.amp.setValueAtTime(L.gain, s); T.lp.setValueAtTime(L.freq, s); return; }
-  const g = new Float32Array(n), fr = new Float32Array(n);
-  for(let i = 0; i < n; i++){ const L = levelAt(hOf(i / (n - 1)), low); g[i] = L.gain; fr[i] = L.freq; }
-  T.amp.setValueCurveAtTime(g, s, dur); T.lp.setValueCurveAtTime(fr, s, dur);
+  for(const ln of lanes){
+    if(dur < .01){ const L = ln.at(hOf(1)); ln.amp.setValueAtTime(L.gain, s); ln.lp.setValueAtTime(L.freq, s); continue; }
+    const g = new Float32Array(n), fr = new Float32Array(n);
+    for(let i = 0; i < n; i++){ const L = ln.at(hOf(i / (n - 1))); g[i] = L.gain; fr[i] = L.freq; }
+    try{ ln.amp.setValueCurveAtTime(g, s, dur); ln.lp.setValueCurveAtTime(fr, s, dur); }catch(e){}
+  }
 }
 
-// Put the breath on a clock between times a and b. T = { ctx, lp, amp (AudioParams), cues, hum (nodes) };
-// spec = { t0, d, swell (0–100), bsound, bcue, key }. Works for the live context and for an OfflineAudioContext.
+// Put the breath on a clock between times a and b. T = { ctx, lp, amp (AudioParams), cues, hum (nodes) }, or T.lanes in
+// place of lp and amp; spec = { t0, d, swell (0–100), bsound, bcue, key }. Works live and on an OfflineAudioContext.
 export function scheduleBreath(T, spec, a, b){
   const d = spec.d, C = d.reduce((x, y) => x + y, 0), low = lowOf(+spec.swell / 100);
   if(!(C > 0)) return;
-  if(a < spec.t0){ const L = levelAt(0, low); T.amp.setValueAtTime(L.gain, a); T.lp.setValueAtTime(L.freq, a); }   // before the first inhale: resting low
+  const lanes = T.lanes || [{ amp:T.amp, lp:T.lp, at: h => levelAt(h, low) }];
+  if(a < spec.t0) for(const ln of lanes){ const L = ln.at(0); ln.amp.setValueAtTime(L.gain, a); ln.lp.setValueAtTime(L.freq, a); }   // before the first inhale: resting low
   for(let n = Math.max(0, Math.floor((Math.max(a, spec.t0) - spec.t0) / C)); spec.t0 + n * C < b; n++){
     let ps = spec.t0 + n * C;
     for(let i = 0; i < 4; i++){
@@ -62,7 +67,7 @@ export function scheduleBreath(T, spec, a, b){
       if(d[i] > 0 && pe > a && ps < b){
         const s = Math.max(ps, a), f0 = (s - ps) / d[i];
         const hOf = i === 0 ? u => ease(f0 + (1 - f0) * u) : i === 2 ? u => 1 - ease(f0 + (1 - f0) * u) : () => (i === 1 ? 1 : 0);
-        swellCurve(T, s, pe, hOf, low);
+        swellCurve(lanes, s, pe, hOf);
         const r = cueRoot(spec.key, spec.tune);                                  // a phase already under way at a (a take started mid-phase)
         if(ps >= a && spec.bcue !== 'off') cueTone(T, ps, [r * 2, r * 1.5, r, r * 1.5][i], .09, 1.6);   // octave in · fifth hold · root out
         if(spec.bcue === 'count') for(let k = Math.ceil(d[i]) - 1; k >= 1; k--) if(ps + d[i] - k >= a) cueTone(T, ps + d[i] - k, r * 2, .03, .35);

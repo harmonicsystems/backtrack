@@ -410,7 +410,15 @@ export const TDEFAULTS = {tinst:'C', tlines:'rfo', treg:'auto', tdrone:'wash', t
 // tosound (a texture or a color), towave, toswell: where a timed session arrives ('' keeps what it started with).
 // ndrone: the Wash under the noise ('off', 'on' steady, 'with' the waves, 'gap' between them), in S.key; its level
 // (ndvol) is the phone's own, like nvol.
-export const NDEFAULTS = {ncolor:'pink', nmix:'0', neq:'0.0.0.0.0', nwave:'0', nswell:'50', tosound:'', towave:'', toswell:'', ndrone:'off'};
+// nbr: Pace ▸ Breath (2026-12-20, Breathe moved into Noise): a breath pattern ('4-7-8-0', '' = not breathing) that
+// drives the noise and the drone under it instead of waves; ncue its cue tones ('phase' | 'count' | 'off'), nhum '1'
+// a hum on each exhale.
+export const NDEFAULTS = {ncolor:'pink', nmix:'0', neq:'0.0.0.0.0', nwave:'0', nswell:'50', tosound:'', towave:'', toswell:'', ndrone:'off', nbr:'', ncue:'phase', nhum:'0'};
+// Noise's pace: 'breath' (a pattern), 'waves' or 'still'
+export const npace = (g = S) => g.nbr ? 'breath' : g.nwave !== '0' ? 'waves' : 'still';
+export const PACES = [['still', 'Still'], ['waves', 'Waves'], ['breath', 'Breath']];
+// a pattern as text → '4-7-8-0', or '' when it isn't one (each 0–30 in half seconds, not all zero)
+export const breathOk = p => { const d = String(p || '').split('-').map(Number); return d.length === 4 && d.every(x => x >= 0 && x <= 30 && Math.round(x * 2) === x * 2) && d.some(x => x > 0) ? d.map(fmtN).join('-') : ''; };
 // The drone's level: its own under the noise, the Drone level elsewhere.
 export const droneVol = () => +(S.mode === 'noise' ? S.ndvol : S.wvol);
 export const NDRONES = [['off','Off','No drone: the noise alone.'], ['on','Steady','The Wash at one level under the noise.'],
@@ -420,7 +428,9 @@ const NDCODE = { on:'s', with:'w', gap:'b' };
 // Does the drone follow the waves (and which way)? Only with waves on; otherwise it's steady.
 export const droneFollows = (g = S) => (g.ndrone === 'with' || g.ndrone === 'gap') ? g.ndrone : '';
 // "Wash in E♭ · with the waves" (the guide, the album line), '' without a drone
-export const noiseDroneLine = (g = S) => g.ndrone && g.ndrone !== 'off' ? `Wash in ${keyLabel(g.key)}` + (+g.nwave ? { on:'', with:' · with the waves', gap:' · between waves' }[g.ndrone] : '') + tuningTag() : '';
+export const noiseDroneLine = (g = S) => g.ndrone && g.ndrone !== 'off' ? `Wash in ${keyLabel(g.key)}` + (g.nbr ? { on:'', with:' · with the breath', gap:' · against the breath' }[g.ndrone] : +g.nwave ? { on:'', with:' · with the waves', gap:' · between waves' }[g.ndrone] : '') + tuningTag() : '';
+// "4·7·8 breath · cues · hum" for the guide and the album line ('' when not breathing)
+export const noiseBreathLine = (g = S) => g.nbr ? [breathHome(g.nbr), g.ncue === 'count' ? 'counts' : g.ncue === 'off' ? '' : 'cues', g.nhum === '1' ? 'hum' : ''].filter(Boolean).join(' · ') : '';
 export const NCOLORS = [['white','White'],['pink','Pink'],['brown','Brown'],['grey','Grey'],['blue','Blue'],['violet','Violet']];
 export const NNOTES = { white:'Equal energy at every frequency: bright and hissy.', pink:'Equal energy in every octave: softer and fuller than white.',
   brown:'Falls 6 dB an octave: deep and rumbly.', grey:'Pink with the lows and highs lifted, where the ear hears less: closer to even across the range.',
@@ -478,7 +488,10 @@ export function parseNoise(str){
     else if((g = /^a(deep|fan|rain|falls|surf|white|pink|brown|grey|blue|violet)?(?:\.w(0|6|8|10|12|16))?(?:\.s(\d{1,3}))?$/.exec(t)) && t !== 'a'){
       o.tosound = g[1] || ''; o.towave = g[2] || ''; o.toswell = g[3] != null && +g[3] <= 100 ? String(+g[3]) : ''; }
     else if((g = /^d([swb])\.([A-G]b?)$/.exec(t)) && CHROMA.includes(g[2])){ o.ndrone = { s:'on', w:'with', b:'gap' }[g[1]]; o.key = g[2]; }
+    else if((g = /^b(\d[\d.-]*)$/.exec(t)) && breathOk(g[1])) o.nbr = breathOk(g[1]);   // Pace ▸ Breath: b4-7-8-0
+    else if(t === 'k') o.ncue = 'count'; else if(t === 'q') o.ncue = 'off'; else if(t === 'h') o.nhum = '1';
   }
+  if(!o.nbr){ o.ncue = 'phase'; o.nhum = '0'; }       // cues and the hum belong to the breath
   if(!mixNext(o.ncolor)) o.nmix = '0';
   return o;
 }
@@ -825,6 +838,7 @@ export function conform(){
   if(!/^-?\d{1,2}(\.-?\d{1,2}){4}$/.test(S.neq)) S.neq = NDEFAULTS.neq;
   if(!NWAVES.includes(S.nwave)) S.nwave = '0';
   if(!NDRONES.some(d => d[0] === S.ndrone)) S.ndrone = 'off';
+  S.nbr = breathOk(S.nbr); if(!['phase', 'count', 'off'].includes(S.ncue)) S.ncue = 'phase'; if(S.nhum !== '1') S.nhum = '0';
   if(!(+S.nswell >= 0 && +S.nswell <= 100)) S.nswell = NDEFAULTS.nswell;
   if(!TEXTURES.some(t => t[0] === S.tosound) && !NCOLORS.some(c => c[0] === S.tosound)) S.tosound = '';
   if(!NWAVES.includes(S.towave)) S.towave = '';
@@ -855,6 +869,7 @@ export function presetString(mode = S.mode){
     if(S.len !== '0') t.push('t' + lenToken(S.len));
     if(S.tosound || S.towave !== '' || S.toswell !== '') t.push('a' + S.tosound + (S.towave !== '' ? '.w' + S.towave : '') + (S.toswell !== '' ? '.s' + S.toswell : ''));
     if(S.ndrone !== 'off') t.push('d' + NDCODE[S.ndrone] + '.' + S.key);        // the drone and its key: ds.C, dw.Eb, db.A
+    if(S.nbr){ t.push('b' + S.nbr); if(S.ncue === 'count') t.push('k'); else if(S.ncue === 'off') t.push('q'); if(S.nhum === '1') t.push('h'); }   // b4-7-8-0 · k counts / q no cues · h hum
     return t.join('/');
   }
   if(mode === 'tune'){
@@ -950,17 +965,23 @@ export function applyPreset(str){
     S.key = tn[1]; conform();
     return true;
   }
+  // Breathe is a pace inside Noise now (2026-12-20, David: "Breathe becomes a pace inside Noise"). An old Breathe link,
+  // Recents tile or home-screen shortcut opens Noise breathing its pattern: this phone's last Noise sound (or pink), the
+  // Wash rising with the breath as Breathe's swelled (n: no drone; h: the hum instead of it), its cues, its swell as the
+  // depth, its minutes (cycles become the minutes they took). Its Synth tokens are dropped (Noise's drone is the Wash).
   const b = /^b-(\d+(?:\.5)?)-(\d+(?:\.5)?)-(\d+(?:\.5)?)-(\d+(?:\.5)?)-([A-G]b?)$/.exec(head);
   if(b){
     const d = b.slice(1, 5).map(Number);
     if(d.some(x => x > 30) || d.every(x => x === 0) || !KEYS.some(k => k[0] === b[5])) return false;
-    Object.assign(S, { mode:'breathe', pattern: d.map(fmtN).join('-'), key:b[5] }, { bsound:'wash', bcue:'phase', swell:BDEFAULTS.swell, len:'0' }, SDEFAULTS);
+    let last = ''; try{ last = ((JSON.parse(localStorage.getItem(STORE) || '{}') || {}).presets || {}).noise || ''; }catch(e){}
+    const base = parseNoise(last) || parseNoise('n-pink');
+    Object.assign(S, { mode:'noise' }, base, { key:b[5], nbr: d.map(fmtN).join('-'), ncue:'phase', nhum:'0', ndrone:'with', len:'0', tosound:'', towave:'', toswell:'' });
+    const C = d.reduce((x, y) => x + y, 0);
     for(const t of tokens){
-      if(synthToken(t)) continue;
-      if(t === 'h') S.bsound = 'hum'; else if(t === 'n') S.bsound = 'off';
-      else if(t === 'k') S.bcue = 'count'; else if(t === 'q') S.bcue = 'off';
-      else if(t[0] === 's' && /^\d{1,3}$/.test(t.slice(1)) && +t.slice(1) <= 100) S.swell = String(+t.slice(1));
-      else if(t[0] === 't'){ const v = lenFrom(t.slice(1), 200, 'c'); if(v) S.len = v; }
+      if(t === 'h'){ S.nhum = '1'; S.ndrone = 'off'; } else if(t === 'n'){ S.ndrone = 'off'; S.nhum = '0'; }
+      else if(t === 'k') S.ncue = 'count'; else if(t === 'q') S.ncue = 'off';
+      else if(t[0] === 's' && /^\d{1,3}$/.test(t.slice(1)) && +t.slice(1) <= 100) S.nswell = String(+t.slice(1));
+      else if(t[0] === 't'){ const v = lenFrom(t.slice(1), 200, 'c'); if(v) S.len = v[0] === 'c' ? String(Math.max(1, Math.min(240, Math.ceil(+v.slice(1) * C / 60)))) : v; }
     }
     conform();
     return true;
@@ -1036,6 +1057,7 @@ export function recallSynth(){
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
   if(mode === 'tune') mode = 'groove';                 // (Tune is gone)
+  if(mode === 'breathe') mode = 'noise';               // (Breathe is Noise's Breath pace)
   if(mode === S.mode) return false;
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const key = S.key, last = (saved.presets || {})[mode];
