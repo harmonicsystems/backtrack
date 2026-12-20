@@ -893,11 +893,13 @@ const PALETTE = [[0,''],[2,'m'],[4,'m'],[5,''],[7,''],[9,'m'],[1,''],[3,''],[6,'
 const sayChord = (nm, q) => nm.replace('♯', ' sharp').replace('♭', ' flat') + ' ' + chordOf(q)[3];
 // A step is "not major" for the hint when it needs a third (or more) the drone can't play
 const needsThird = st => st.some(s => s[1] !== '');
+const edit = st => {
+  const had = needsThird(chordSteps()); chordHooks.edit(stepsString(st));
+  if(!had && needsThird(st) && st.length > 7 && S.wash === 'on' && !hasThird()) toast(MINOR_NOTE, { ms:6000 });   // (no room left for the hint)
+};
+// The Desk's Chords pad (cpad.js) edits through here: the same hook, so the drone, bass and the kept list follow as from Setup.
+export function chordEdit(st){ edit(st); renderChords(); }
 function initChords(){
-  const edit = st => {
-    const had = needsThird(chordSteps()); chordHooks.edit(stepsString(st));
-    if(!had && needsThird(st) && st.length > 7 && S.wash === 'on' && !hasThird()) toast(MINOR_NOTE, { ms:6000 });   // (no room left for the hint)
-  };
   const nm = $('cname');
   nm.addEventListener('change', () => { chordHooks.name(nm.value); nm.value = S.pname; });   // (shown as kept: tidied, or put back if refused)
   nm.addEventListener('keydown', e => {
