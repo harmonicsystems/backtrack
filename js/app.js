@@ -1,6 +1,6 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, chordPcs, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf } from './state.js';
+         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf, mixNow, mixRead } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
@@ -15,6 +15,7 @@ import { createTracker } from './pitch.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
 import { openMic, releaseMic, micSource, micActive, micGranted, setMicHooks } from './mic.js';
 import { logSession, listSessions } from './history.js';
+import { initLibrary } from './glib.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged, kick } from './viewer.js';
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
@@ -455,7 +456,7 @@ let logStart = 0, pausedMs = 0, heldAt = 0, logId = '', logSetup = {};
 function sessionSetup(){
   const { name:home, icon } = homeInfo();
   const name = runMode === 'noise' ? noiseName() : runMode === 'breathe' ? `${breathLabel()} breath` : runMode === 'tune' ? tuneLabel() : `${S.bpm} bpm ${describe().long}`;
-  return { name, preset:presetString(), home, icon };
+  return { name, preset:presetString(), home, icon, ...(runMode === 'groove' ? { mix:mixNow() } : {}) };   // mix: the levels and A, so the library can load it as it sounded (since v125)
 }
 function logIt(){
   const sec = Math.round(((held ? heldAt : performance.now()) - logStart - pausedMs) / 1000);
@@ -1145,10 +1146,17 @@ initMicPicker(); initViewer();
 // An old #link opened mid-session is a whole new preset: full restart (new key and drone included).
 addEventListener('hashchange', () => loadPreset(location.hash));
 // A setup from the Setup list's Recents, the same way: the whole preset, mode included.
-function loadPreset(str){
+// a library tile's or a Recents tile's mix (levels and A) through the controls' own handlers, so the buses follow
+function applyMix(m){
+  const x = mixRead(m); if(!x) return;
+  for(const [k, v] of Object.entries(x.levels)){ const f = $(k); if(f && +S[k] !== +v){ f.value = v; f.dispatchEvent(new Event('input')); } }
+  if(S.a4 !== x.a4){ if(!TUNINGS.includes(x.a4)) S.a4mine = x.a4; setTuning(x.a4); }
+}
+function loadPreset(str, mix){
   if(!applyPreset(str)) return;
   const wasRunning = running;
   if(wasRunning){ pgPart = null; stop(); }   // log the outgoing setup before update() sees the replacement
+  if(mix) applyMix(mix);
   adoptChords(); update();
   if(wasRunning){ via = 'recents or link'; start(); return; }
   if(S.mode === 'breathe') breathRest(); else flatSwell();
@@ -1157,6 +1165,7 @@ function loadPreset(str){
   prefetchDrones();
 }
 setGlanceHooks({ load:loadPreset, sessions:listSessions });
+initLibrary({ load:loadPreset, sessions:listSessions, playing: () => running });
 
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(() => {});

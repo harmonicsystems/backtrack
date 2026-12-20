@@ -512,6 +512,54 @@ export function favRename(t, name){ const f = favList().find(x => x.t === t), n 
 // Forget one: returns what it was and where it sat, for the toast's "Keep it"
 export function favRemove(t){ const i = favList().findIndex(x => x.t === t); if(i < 0) return null; const [entry] = favs.splice(i, 1); favWrite(); return { entry, i }; }
 export function favRestore({ entry, i }){ if(favFind(entry.p) || favList().length >= FMAX) return false; favs.splice(Math.min(i, favs.length), 0, entry); favWrite(); return true; }
+// ---- Groove's library (2026-12-20, David chose "two libraries, one look"): History is history.js's sessions; Favorites
+//      is a Groove preset kept on this phone under a name, with when it was saved and its mix (levels and A, the same
+//      tokens as a link's &d=mix). Like Noise's, a favorite is its sound: the session length doesn't count. ----
+const GFAVS = 'backtrack-groove-favs', GMAX = 60;
+let gfavs = null;                                       // [{ n, p, t, m: 'mix/a442/dv70…' }], oldest first
+// the levels and the tuning only, as a link writes them (for a session entry or a favorite)
+export const mixNow = () => deviceTokens().filter(t => t === 'mix' || /^a\d/.test(t) || /^(dv|bv|av|wv|cv)\d/.test(t)).join('/');
+// what a mix says, every level at its default where it's silent: { levels: { dvol:'0.7', … }, a4 }
+export function mixRead(m){
+  if(!m || !String(m).split('/').includes('mix')) return null;
+  const levels = {}, out = { levels, a4:'440' };
+  for(const k of ['dvol','bvol','avol','wvol','cvol']) levels[k] = LEVEL0[k];
+  for(const t of String(m).split('/')){ let x;
+    if((x = /^a(\d{3}(?:\.\d)?)$/.exec(t)) && tuningOk(x[1])) out.a4 = x[1];
+    else if((x = /^(dv|bv|av|wv|cv)(\d{1,3})$/.exec(t))) levels[LEVELS[x[1]]] = String(Math.min(100, +x[2]) / 100); }
+  return out;
+}
+const isGroove = p => /^c?\d{2,3}-[A-G]b?(\/|$)/.test(String(p || ''));
+export function gfavList(){
+  if(gfavs) return gfavs;
+  gfavs = [];
+  try{ for(const e of JSON.parse(localStorage.getItem(GFAVS) || '[]') || []){
+    const n = cleanName(e && e.n), p = e && isGroove(e.p) ? String(e.p) : '';
+    if(n && p && gfavs.length < GMAX && !gfavs.some(f => soundKey(f.p) === soundKey(p))) gfavs.push({ n, p, t: +e.t || 0, m: mixRead(e.m) ? String(e.m) : 'mix' });
+  } }catch(e){}
+  return gfavs;
+}
+const gfavWrite = () => { try{ localStorage.setItem(GFAVS, JSON.stringify(gfavs)); }catch(e){} };
+export const gfavFind = p => { const k = soundKey(p); return gfavList().find(f => soundKey(f.p) === k) || null; };
+export const gfavNow = () => S.mode === 'groove' && gfavList().length ? gfavFind(presetString('groove')) : null;
+// keep a setup (what plays now when p is left out) under a name; null when it's already kept or the list is full
+export function gfavAdd(name, p = presetString('groove'), m = mixNow(), t = Date.now()){
+  if(!isGroove(p) || gfavFind(p) || gfavList().length >= GMAX) return null;
+  const base = cleanName(name) || 'Groove'; let n = base, k = 2;
+  while(gfavs.some(f => sameName(f.n, n))) n = `${base.slice(0, NMAX - 3).trim()} ${k++}`;
+  const f = { n, p, t, m: mixRead(m) ? m : 'mix' }; gfavs.push(f); gfavWrite(); return f;
+}
+export function gfavRename(t, name){ const f = gfavList().find(x => x.t === t), n = cleanName(name); if(!f || !n) return false; f.n = n; gfavWrite(); return true; }
+export function gfavRemove(t){ const i = gfavList().findIndex(x => x.t === t); if(i < 0) return null; const [entry] = gfavs.splice(i, 1); gfavWrite(); return { entry, i }; }
+export function gfavRestore({ entry, i }){ if(gfavFind(entry.p) || gfavList().length >= GMAX) return false; gfavs.splice(Math.min(i, gfavs.length), 0, entry); gfavWrite(); return true; }
+// a Groove preset as plain fields (S is put back as it was), for covers and the page's rows; null if it isn't one
+export function parseGroove(str){
+  const keep = { ...S }; let out = null;
+  try{ if(applyPreset(str) && S.mode === 'groove') out = { ...S, home: grooveHome(S), long: describe(S).long }; }catch(e){}
+  for(const k of Object.keys(S)) if(!(k in keep)) delete S[k];
+  Object.assign(S, keep);
+  return out;
+}
 export const CHROMA = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 export const inst = (i = S.tinst) => INSTS.find(x => x[0] === i) || INSTS[0];
 export const writtenKey = (k = S.key, i = S.tinst) => CHROMA[(CHROMA.indexOf(k) + inst(i)[2]) % 12];

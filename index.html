@@ -1071,6 +1071,23 @@ body.desk[data-mode="noise"]:not(:has(dialog.sheet[open])) .toast{bottom:calc(21
 .nname{display:grid; gap:2px; min-width:0; user-select:text; -webkit-user-select:text}
 .nname input{width:100%; min-width:0; font:600 16px var(--font-body); padding:8px 10px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); color:var(--text)}
 .nsaved{margin:0; font-size:13px; color:var(--text-muted)} .nsaved b{color:var(--text); font-weight:600}
+/* Groove's library (Setup ▸ Recents ▸ All ›): the Noise library's tiles and page, Groove's colours */
+.gcover .gch{fill:var(--ci)} .gcover .gcr{fill:var(--ci); opacity:.35}
+.gcover .gca{fill:none; stroke:var(--ch-drone); stroke-width:3.2; stroke-linecap:round} .gcover .gca.m{stroke-width:1.6}
+.gcover .gcd{fill:var(--text-muted)}
+.glib .nlibtop{gap:8px} .glib .nlibseg{flex:1; width:auto; margin:0}
+.glib .nsort{display:block; margin:8px 0 4px; max-width:170px} .glib .nsort[hidden]{display:none}
+.glgrid{grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px 6px}
+.glgrid .ntile{padding:4px; border-radius:12px} .glgrid .ntn{font-size:13px} .glgrid .nti{font-size:11px}
+.glib .ntile[aria-current="true"]{border-color:var(--ch-beat); background:color-mix(in srgb, var(--ch-beat) 7%, transparent)}
+.glib .nheart[aria-pressed="true"]{color:var(--ch-beat)}
+.glib .nback{color:var(--ch-beat)}
+.glpage{display:grid; grid-template-columns:minmax(0, 110px) minmax(0, 1fr); gap:8px 14px; align-items:start}
+.glpage[hidden]{display:none} .glist[hidden]{display:none}
+.glpage > .nback{grid-column:1 / -1; justify-self:start}
+.glh{margin:0; font-size:17px; align-self:center} .glh[hidden], .glpage .nname[hidden]{display:none}
+.grecall{align-self:center; white-space:nowrap}
+body:not([data-mode="groove"]) .grecall{display:none}
 .nrows{grid-column:1 / -1; margin:2px 0 0; display:grid; gap:0}
 .nrows div{display:grid; grid-template-columns:64px minmax(0, 1fr); gap:10px; padding:7px 0; border-top:var(--border-w) solid var(--border-color); font-size:14px}
 .nrows dt{color:var(--text-muted)} .nrows dd{margin:0}
@@ -1339,6 +1356,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow sub" data-tab="tape" data-modes="groove" aria-controls="panel-tape"><span class="gk">Tape</span></button>
         <button class="grow sub" data-tab="oeq" data-modes="groove breathe tune noise" aria-controls="panel-oeq"><span class="gk">Output EQ</span></button>
         <button class="grow sub" data-tab="shuf" data-modes="groove" aria-controls="panel-shuf"><span class="gk">Shuffle</span></button>
+        <button class="grow sub" data-tab="glib" data-modes="groove" aria-controls="panel-glib"><span class="gk">Library</span></button>
         <button class="grow sub" data-tab="bass" data-modes="groove" aria-controls="panel-bass"><span class="gk">Bass</span></button>
         <button class="grow sub" data-tab="usage" data-modes="groove breathe tune noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
         <button class="grow sub" data-tab="upload" data-modes="groove breathe tune noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
@@ -1349,7 +1367,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow" data-tab="ntimer" data-modes="noise" aria-controls="panel-ntimer"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="gk">Timer</span><span class="gv" id="gv-ntimer"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="save" data-modes="groove breathe tune noise" aria-controls="panel-save"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span class="gk">Save</span><span class="gv" id="gv-save"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="lab" data-modes="groove" aria-controls="panel-lab" hidden><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v7l-5 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 3h8"/></svg><span class="gk">Lab</span><span class="gv" id="gv-lab"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <div class="grow recents" role="group" aria-label="Recently played"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></svg><span class="gk">Recents</span><span class="gv" id="gv-recents"></span></div>
+        <div class="grow recents" role="group" aria-label="Recently played"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></svg><span class="gk">Recents</span><span class="gv" id="gv-recents"></span><button class="linkbtn grecall" data-opens="glib" data-modes="groove" aria-label="All your setups: History and Favorites">All ›</button></div>
       </div>
     </section>
     <section class="panel" id="panel-groove" role="tabpanel">
@@ -1618,6 +1636,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       </div>
     </section>
 
+    <section class="panel glib" id="panel-glib" role="tabpanel" hidden></section>
     <section class="panel" id="panel-shuf" role="tabpanel" hidden>
       <div class="field"><span class="flabel">Genre</span><div class="chips" id="shufg" role="group" aria-label="Genre"></div></div>
       <div class="fields two">
