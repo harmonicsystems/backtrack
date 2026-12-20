@@ -1,5 +1,5 @@
 # A weekly summary of BackTrack's usage log: every Monday (and whenever you press Run workflow), it reads every file the
-# app has sent to logs/, and writes summary/README.md (words) and summary/events.jsonl (every event, one per line, for
+# app has sent to logs/, and writes summary/README.md (a features table from features.json, then words) and summary/events.jsonl (every event, one per line, for
 # any later pipeline). Free on a private repository: a run takes seconds of the 2,000 free minutes a month.
 name: Weekly summary
 on:
@@ -16,11 +16,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Fetch the feature register (kept beside the app's code; the copy here is the fallback)
+        run: curl -fsSL https://raw.githubusercontent.com/harmonicsystems/backtrack/main/tools/usage-repo/features.json -o features.new && node -e "JSON.parse(require('fs').readFileSync('features.new','utf8'))" && mv features.new features.json || rm -f features.new
       - run: node summarize.mjs
       - name: Commit the summary
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
-          git add summary
+          git add summary features.json
           git diff --cached --quiet || git commit -m "Weekly summary"
           git pull --rebase --quiet && git push   # the app may have sent a log meanwhile
