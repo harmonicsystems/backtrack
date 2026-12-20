@@ -29,6 +29,8 @@ button{cursor:pointer}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
 #say{position:absolute;left:0;right:0;top:14px;text-align:center;font:500 15px 'IBM Plex Mono',ui-monospace,monospace;color:var(--ink);opacity:0;transition:opacity .5s;pointer-events:none}
 #say.on{opacity:1}
+#colour{position:absolute;right:10px;bottom:10px;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--surface);font-size:13px;color:var(--muted)}
+#colour[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:600}
 #hint{margin:0;font-size:13px;color:var(--muted);min-height:2.8em}
 .row{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:6px;align-items:end}
 #go{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--primary);background:var(--surface);color:var(--primary);display:grid;place-items:center;padding:0}
@@ -42,12 +44,12 @@ select{height:40px;border-radius:10px;border:1px solid var(--line);background:va
 <div class="app">
  <header><h1><small>Orb lab</small>Your pitch, gently</h1></header>
  <div class="tabs" role="tablist" aria-label="Behaviour">
-  <button role="tab" data-v="float" aria-selected="true">Float</button>
-  <button role="tab" data-v="shimmer" aria-selected="false">Shimmer</button>
+  <button role="tab" data-v="float" aria-selected="false">Float</button>
+  <button role="tab" data-v="shimmer" aria-selected="true">Shimmer</button>
   <button role="tab" data-v="both" aria-selected="false">Both</button>
   <button role="tab" data-v="meet" aria-selected="false">Meet</button>
  </div>
- <div class="stage"><canvas id="cv" aria-label="The orb. Tap it to see the note for a moment."></canvas><div id="say" aria-live="polite"></div></div>
+ <div class="stage"><canvas id="cv" aria-label="The orb. Tap it to see the note for a moment."></canvas><div id="say" aria-live="polite"></div><button id="colour" aria-pressed="false">Colour by note</button></div>
  <p id="hint"></p>
  <div class="row">
   <button id="go" aria-pressed="false" aria-label="Start"><svg viewBox="0 0 20 20"><path id="goicon" d="M5 3l12 7-12 7z"/></svg></button>
@@ -71,7 +73,7 @@ const HINTS = {
   both:'It floats with your pitch, and its edge ripples as your voice beats against the drone.',
   meet:'The ring is the drone. Your orb sits above or below it by how far you are from the nearest drone note, and they become one shape when you meet.'
 };
-const st = { mode:'float', key:9, chord:'maj', a4:442, input:'mic' };
+const st = { colour:false, mode:'shimmer', key:9, chord:'maj', a4:442, input:'mic' };
 $('key').innerHTML = NAMES.map((n, i) => `<option value="${i}"${i === st.key ? ' selected' : ''}>${n}</option>`).join('');
 $('hint').textContent = HINTS[st.mode];
 
@@ -124,6 +126,7 @@ $('go').onclick = () => running ? stop() : start();
 $('input').onchange = e => { st.input = e.target.value; if(running){ stop(); start(); } };
 $('key').onchange = e => { st.key = +e.target.value; if(running) droneStart(); tracker.relearn(); };
 $('chord').onchange = e => { st.chord = e.target.value; if(running) droneStart(); tracker.relearn(); };
+$('colour').onclick = e => { st.colour = !st.colour; e.currentTarget.setAttribute('aria-pressed', st.colour); };
 $('a4').onchange = e => { st.a4 = +e.target.value; if(running) droneStart(); };
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   st.mode = b.dataset.v; document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
@@ -162,7 +165,7 @@ let sayUntil = 0, sayFixed = false;
 function say(text, ms){ $('say').textContent = text; $('say').classList.add('on'); sayUntil = performance.now() + ms; sayFixed = true; }
 cv.onclick = () => { sayUntil = performance.now() + 3500; sayFixed = false; $('say').classList.add('on'); };
 
-const o = { y:.5, r:.3, a:.25, ref:null, amp:0, ph:0, off:0, last:null };   // the orb's smoothed state
+const o = { y:.5, r:.3, a:.25, ref:null, amp:0, ph:0, off:0, last:null, hue:25 };   // the orb's smoothed state
 let prev = performance.now();
 function frame(now){
   const dt = Math.min(.1, (now - prev) / 1000); prev = now;
@@ -170,6 +173,7 @@ function frame(now){
   let beat = 0, cents = 0;
   if(on){
     o.last = v.midi;
+    o.hue += ((((25 + 30 * v.midi - o.hue) % 360) + 540) % 360 - 180) * k(.15);   // a colour wheel of twelve: C red, E green, A♭ blue; between notes it blends
     if(o.ref == null || Math.abs(v.midi - o.ref) > 9) o.ref = st.key + 12 * Math.round((v.midi - st.key) / 12);   // the drone's root nearest you
     const t = nearestTone(v.midi); cents = 100 * (v.midi - t); beat = Math.abs(hz(v.midi) - hz(t));
     o.y += (.5 - (v.midi - o.ref) / 24 * .8 - o.y) * k(.12);
@@ -206,8 +210,9 @@ function orb(x, y, R, amp, ph){
     g[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(th), y + r * Math.sin(th));
   }
   const gr = g.createRadialGradient(x, y - R * .15, R * .05, x, y, R * 1.08);
-  gr.addColorStop(0, `rgb(${col.p})`); gr.addColorStop(.7, `rgba(${col.p},.8)`); gr.addColorStop(1, `rgba(${col.p},.13)`);
-  g.globalAlpha = o.a; g.fillStyle = gr; g.shadowColor = `rgb(${col.p})`; g.shadowBlur = R * .5; g.fill(); g.shadowBlur = 0;
+  const c = a => st.colour ? `oklch(.64 .12 ${((o.hue % 360) + 360) % 360} / ${a})` : `rgba(${col.p},${a})`;   // muted on purpose
+  gr.addColorStop(0, c(1)); gr.addColorStop(.7, c(.8)); gr.addColorStop(1, c(.13));
+  g.globalAlpha = o.a; g.fillStyle = gr; g.shadowColor = c(1); g.shadowBlur = R * .5; g.fill(); g.shadowBlur = 0;
 }
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => running && stop());
