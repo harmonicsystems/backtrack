@@ -4,7 +4,7 @@
 // audio clock, the ratings and the log.
 //
 // Measures, doesn't record (the 2026-12-01 decision stands): the mic is read through its own analyser, straight from
-// the shared mic source (ahead of anything Tune puts on it: Tune's lowpass, tracker and lines are untouched), and only
+// the shared mic source (ahead of anything Sing puts on it: Sing's tracker is untouched), and only
 // the numbers in a trial's record are kept.
 import { ctx, idle, washStart, washStop, vowelApply } from './audio.js';
 import { openMic, releaseMic, micSource, micInfo } from './mic.js';
@@ -101,7 +101,7 @@ function onKey(e){
   else if(inBlock()) e.stopImmediatePropagation();   // nothing else reaches the app while a block runs
 }
 
-// ---- the mic: its own analyser on the shared source (a lease, as Tune and Sing take), fftSize 8192, smoothing 0 ----
+// ---- the mic: its own analyser on the shared source (a lease, as Sing takes), fftSize 8192, smoothing 0 ----
 let micGen = 0;
 function attachMic(lease){
   cap = lease;
