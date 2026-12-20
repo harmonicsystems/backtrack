@@ -178,7 +178,11 @@ useVoice('bass');
 const lg = Math.log;
 export const padOf = (f1, f2) => [lg(F2R[1] / f2) / lg(F2R[1] / F2R[0]), lg(F1R[1] / f1) / lg(F1R[1] / F1R[0])];   // → [x from left, y from bottom], 0…1
 export const fromPad = (x, y) => [F1R[1] * Math.pow(F1R[0] / F1R[1], y), F2R[1] * Math.pow(F2R[0] / F2R[1], x)];  // → [F1, F2]
-const BW = [90, 110, 170], BODY = .12, TAU = .05;
+// F3 sharper and louder than a cascade would give (v119, David: Swedish iː, yː, ʉː "difficult to differentiate on the drone"):
+// rounding lives mostly in F3, and a cascade leaves it ~20 dB under F1, where the drone has little to give. ×3 (+9.5 dB)
+// over 120 Hz made ʉː about 40 % more unlike iː and yː on the Reed Shruti box (mean dB difference over the harmonics);
+// iː and yː barely move, as their F1–F3 are nearly the same in the recordings (lips, not formants, part them).
+const BW = [90, 110, 120], BODY = .12, TAU = .05, F3UP = 3;
 
 // S (or a take) → the formants to play, or null (off, or outside Groove: the menu lives in Groove's Drone panel).
 // S.vowel: '0' off, a vowel's id, or 'x' (a place on the pad: S.vf = 'F1.F2' in Hz).
@@ -283,7 +287,7 @@ export function mouthAt(evs, pos, held, voice = VOICE){
 const res = (F, B, f) => F * F / Math.sqrt((F * F - f * f) ** 2 + (f * B) ** 2);
 function levels(f){
   const a = f.map(fk => f.reduce((p, F, j) => p * res(F, BW[j], fk), 1));
-  const top = Math.max(...a); return a.map(x => x / top);
+  const top = Math.max(...a); return a.map((x, k) => x / top * (k === 2 ? F3UP : 1));
 }
 // RBJ's constant-peak bandpass (Web Audio's 'bandpass'), as a complex gain at f.
 function bpAt(F, Q, f, sr){
