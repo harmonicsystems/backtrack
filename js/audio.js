@@ -45,6 +45,14 @@ export function unlock(){
   if(fresh) ourResume = true;
   if(ctx.state !== 'running'){ ourResume = true; ctx.resume(); emit('resume', ctx.state); }
 }
+// Sing's hush: the drone, the arpeggio and the bass fade out (and stay out, whatever starts) until it's lifted.
+let hushed = false;
+export function hush(on, fade = .25){
+  hushed = !!on;
+  if(!ctx || !bus.hush) return;
+  for(const g of [bus.hush.gain, bus.hushB.gain]){ g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? 0 : 1, ctx.currentTime, fade / 3); }
+}
+export const isHushed = () => hushed;
 // The context and its buses, without waking it (the mic's source node needs a context; decoding doesn't: see decoder()).
 export function ensureCtx(){
   if(!ctx){
@@ -59,8 +67,12 @@ export function ensureCtx(){
     // the vowel (vowel.js): formants on the drone, the Wash's or the Synth's, before the swell (a breath's brightness)
     vow = makeVowel(ctx, true); vow.set(vowelSpec(S), true);
     vowTimer = setInterval(() => vow.match(), 250); vowKey = JSON.stringify(vowelSpec(S));
-    bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(fx.drone);
-    bus.arp = ctx.createGain(); bus.arp.connect(fx.drone);          // the arpeggio (arp.js) shares the drone's space: its reverb, pan and tape
+    // the hush (Sing): the pitched layers (drone, arpeggio, bass) rest while the mic listens, so its orb hears only you
+    bus.hush = ctx.createGain(); bus.hush.connect(fx.drone); bus.hushB = ctx.createGain(); bus.hushB.connect(bus.session);
+    bus.hush.gain.value = bus.hushB.gain.value = hushed ? 0 : 1;
+    bus.bass.disconnect(); bus.bass.connect(bus.hushB);
+    bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(bus.hush);
+    bus.arp = ctx.createGain(); bus.arp.connect(bus.hush);          // the arpeggio (arp.js) shares the drone's space: its reverb, pan and tape
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
     bus.drums.gain.value = +S.dvol; bus.wash.gain.value = droneVol(); bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol; bus.bass.gain.value = +S.bvol; bus.arp.gain.value = +S.avol;
     // Lock screen / media widget / CarPlay Pause and Play go straight to the AudioContext in WebKit

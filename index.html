@@ -144,7 +144,11 @@ body:not([data-mode="groove"]) .quick{display:none}
 .qbtn.qref svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; vertical-align:middle}
 .qbtn.qref .qrefv:empty{display:none} .qbtn.qref:has(.qrefv:not(:empty)) svg{display:none}
 .qbtn.qref.on{color:var(--primary)}
-@media (max-width: 360px){ .quick{gap:var(--sp-2)} .quick .qbtn{width:34px} }
+.qbtn.qsing{border-left:var(--border-w) solid var(--border-color); border-radius:0 999px 999px 0}
+.qgroup:has(.qsing) .qbtn.qref{border-radius:0}
+.qbtn.qsing svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; vertical-align:middle}
+@media (max-width: 420px){ .quick .qbtn{width:38px} }
+@media (max-width: 360px){ .quick{gap:var(--sp-2)} .quick .qbtn{width:31px} .quick .qval{min-width:3.4ch} }
 /* the thumb row: big, round, one-handed */
 .thumbs{display:flex; justify-content:center; gap:clamp(8px, 2.6vw, var(--sp-3)); margin-top:var(--sp-2); transition:opacity .4s ease}
 body[data-running="true"] .thumbs .thumb{opacity:.55}
@@ -554,19 +558,18 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .dend > [hidden]{display:none}
 .singbtn{display:flex; align-items:center; gap:4px; padding-inline:10px}
 .singbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round}
-/* Sing: covers the Drone panel while it listens (no height of its own) */
-#panel-drone{position:relative}
-.sing{position:absolute; inset:0; z-index:2; background:var(--surface); display:grid; grid-template-rows:auto 1fr auto auto auto; gap:var(--sp-3);
-  padding:var(--sp-1) var(--sp-4) var(--sp-4); align-items:center}
-.sing[hidden]{display:none}
+/* Sing (its own panel, opened from Drone and the quick row's mic): the orb, the key from your note, the mic */
+.sing{display:grid; gap:var(--sp-3); align-content:start}
 .singtop{display:grid; gap:2px; text-align:center}
 .singtop b{font-size:var(--fs-base)}
-.singnote{display:grid; justify-items:center; gap:2px}
-#singnote{font-size:56px; line-height:1; font-weight:600; font-variant-numeric:tabular-nums; min-height:56px}
-.sing[data-state="listen"] #singnote{color:var(--text-muted)}
-.singlevel{height:6px; border-radius:3px; background:var(--border-color); overflow:hidden}
-.singlevel i{display:block; height:100%; width:100%; background:var(--primary); transform-origin:left; transform:scaleX(0)}
-.sing[data-state="done"] .singlevel{visibility:hidden}
+.orbbox{position:relative; height:118px; border-radius:var(--radius); background:var(--bg-raised)}
+.orbbox canvas{position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer}
+.orbsay{position:absolute; left:0; right:0; top:8px; text-align:center; font-size:var(--fs-sm); font-weight:600; font-variant-numeric:tabular-nums; opacity:0; transition:opacity .4s; pointer-events:none}
+.orbsay.on{opacity:1}
+.orbcol{position:absolute; right:6px; bottom:6px; min-height:32px; padding:0 10px; border-radius:16px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text-muted); font:inherit; font-size:12px}
+.orbcol[aria-pressed="true"]{color:var(--text); border-color:var(--text); font-weight:600}
+:root[data-theme="night"] .orbcol{display:none}   /* Night is red only: colour by note would do nothing */
+.sing:not([data-state="done"]) .singpick{visibility:hidden}
 .singpick{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
 .singpick[hidden]{display:none}
 .singpick .btn{display:grid; gap:2px; padding:8px 2px; font-weight:500; white-space:normal}
@@ -970,7 +973,7 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dsep{width:1px; height:30px; background:var(--border-color)}
 .dbtn{width:44px; height:44px; border:0; border-radius:10px; background:var(--bg-raised); color:var(--text); font:600 20px var(--font-body); padding:0; cursor:pointer; touch-action:manipulation; display:grid; place-items:center}
 .dbtn:disabled{opacity:.35; cursor:default}
-.dref, .dstrip .dshuf{flex:none} .dref{font-size:16px} .dref span:empty{display:none} .dref:has(span:not(:empty)) svg{display:none} .dref.on{color:var(--primary)}
+.dref, .dsing, .dstrip .dshuf{flex:none} .dsing svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round} .dref{font-size:16px} .dref span:empty{display:none} .dref:has(span:not(:empty)) svg{display:none} .dref.on{color:var(--primary)}
 .dbtn svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
 .dval{min-width:3.4ch; text-align:center; font-weight:700; font-size:20px; font-variant-numeric:tabular-nums; display:grid; line-height:1.05}
 .dval small{font-size:11px; font-weight:500; color:var(--text-muted)}
@@ -980,7 +983,7 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dstrip .dgrp .dbtn{width:40px}
 /* sized by the strip's own width, not the screen's: a home-screen shortcut can draw in the system font (wider than Inter) */
 @container dstrip (max-width:372px){ .drow{gap:4px} .dgrp .dbtn{width:36px} .dval{min-width:3ch} .dsetup{padding:0 8px} }
-@container dstrip (max-width:330px){ .drow > :is(.dref, .dshuf){width:34px; min-width:34px; padding-inline:0} .drow{gap:5px} .dtune{flex-basis:82px} .dtune select{padding-left:6px; padding-right:16px; background-position:calc(100% - 10px) 55%, calc(100% - 5px) 55%} .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dshuf{width:38px} .dgo{width:46px; height:46px} }
+@container dstrip (max-width:330px){ .drow > :is(.dref, .dsing, .dshuf){width:34px; min-width:34px; padding-inline:0} .drow{gap:5px} .dtune{flex-basis:82px} .dtune select{padding-left:6px; padding-right:16px; background-position:calc(100% - 10px) 55%, calc(100% - 5px) 55%} .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dshuf{width:38px} .dgo{width:46px; height:46px}  .drow > .dsing{width:30px; min-width:30px} .dsetup{width:38px} }
 @media (max-width:384px){ .dmix{gap:2px; padding-inline:2px} } .dgenre{flex:1 1 auto; min-width:0}
 .dgo{flex:none; width:52px; height:52px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; cursor:pointer}
 .dgo svg{width:22px; height:22px; fill:currentColor}
@@ -1221,7 +1224,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <button class="guidebtn meta" id="guidebtn" aria-label="Open Setup"><span class="title" id="ptitle" style="display:inline-block">96 bpm</span> · <span id="partist" style="display:inline-block">Wash in C</span></button>
     <div class="hint" id="hint" aria-hidden="true">Tap the circle to stop</div>
     <div class="quick" id="quick" role="group" aria-label="Key, tempo and root">
-      <span class="qgroup"><button class="qbtn" id="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="qkey" aria-live="polite">C</span><button class="qbtn" id="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" id="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="qrefv" aria-live="polite"></span></button></span>
+      <span class="qgroup"><button class="qbtn" id="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="qkey" aria-live="polite">C</span><button class="qbtn" id="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" id="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="qrefv" aria-live="polite"></span></button><button class="qbtn qsing" id="qsing" aria-label="Sing: your voice as an orb"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg></button></span>
       <span class="qgroup"><button class="qbtn" id="qbpmdn" aria-label="Slower">−</button><span class="qval" id="qbpm" aria-live="polite">96<small>bpm</small></span><button class="qbtn" id="qbpmup" aria-label="Faster">+</button></span>
     </div>
   </div>
@@ -1329,6 +1332,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow" data-tab="tsound" data-modes="tune" aria-controls="panel-tsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><span class="gk">Sound</span><span class="gv" id="gv-tsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="tladder" data-modes="tune" aria-controls="panel-tladder"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h4v-4h4v-4h4V7h4"/></svg><span class="gk">Ladder</span><span class="gv" id="gv-tladder"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow sub" data-tab="synth" data-modes="groove breathe tune" aria-controls="panel-synth"><span class="gk">Synth</span></button>
+        <button class="grow sub" data-tab="sing" data-modes="groove" aria-controls="panel-sing"><span class="gk">Sing</span></button>
         <button class="grow sub" data-tab="chords" data-modes="groove" aria-controls="panel-chords"><span class="gk">Chords</span></button>
         <button class="grow sub" data-tab="fx" data-modes="groove" aria-controls="panel-fx"><span class="gk">Effects</span></button>
         <button class="grow sub" data-tab="dmo" data-modes="groove" aria-controls="panel-dmo"><span class="gk">Motion</span></button>
@@ -1422,14 +1426,18 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
           <button class="btn" data-tone="0.5">Low root</button><button class="btn" data-tone="1">Root</button><button class="btn" data-tone="1.5">Fifth</button>
         </div>
         <button class="btn hearbtn" data-hear aria-pressed="false" aria-label="Hear the drone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h2.5l4-3.5v12l-4-3.5H3.5z"/><path class="hw1" d="M13 7.2a4 4 0 0 1 0 5.6"/><path class="hw2" d="M15.3 5a7 7 0 0 1 0 10"/></svg><span class="hearword">Hear</span></button>
-        <button class="btn singbtn" id="gsing" aria-label="Sing the key: hum a note and choose what it is in the key"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
+        <button class="btn singbtn" id="gsing" data-opens="sing" aria-label="Sing: your voice as an orb, and a key from your note"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
       </div>
-      <div class="sing" id="sing" hidden role="group" aria-labelledby="singtitle">
-        <div class="singtop"><b id="singtitle">Hum or play a note and hold it</b><span class="schint">The mic listens only while this shows. Nothing is recorded.</span></div>
-        <div class="singnote" aria-live="polite"><span id="singnote">·</span><span class="schint" id="singcents"></span></div>
-        <div class="singlevel" aria-hidden="true"><i id="singlevel"></i></div>
-        <div class="singpick" id="singpick" hidden role="group" aria-label="Your note is the key's"></div>
-        <div class="singbar"><button class="btn" id="singtune" hidden></button><button class="btn" id="singagain" hidden>Again</button><button class="btn" id="singcancel">Cancel</button></div>
+    </section>
+    <section class="panel" id="panel-sing" role="tabpanel" hidden>
+      <div class="sing" id="sing" data-state="idle" role="group" aria-labelledby="singtitle">
+        <div class="singtop"><b id="singtitle">Hum or play a note and hold it</b><span class="schint" id="singhint">The drone rests while you sing. Nothing is recorded.</span></div>
+        <div class="orbbox"><canvas id="singorb" role="img" aria-label="Your voice as an orb: it grows with your level, and its edge ripples until you agree with the drone. Tap it to see the note."></canvas><div class="orbsay" id="orbsay" aria-live="polite"></div><button class="orbcol" id="orbcol" aria-pressed="false" title="One colour for each note; it never says how close you are">Colour by note</button></div>
+        <div class="singpick" id="singpick" role="group" aria-label="Your note is the key's"></div>
+        <div class="singbar"><button class="btn" id="singtune" hidden></button><button class="btn" id="singgo">Stop listening</button></div>
+        <div class="field micfield"><label for="micsels">Microphone</label>
+          <div class="microw"><select id="micsels" class="micsel"><option value="">Automatic</option></select><button class="btn micfind" id="micfinds" title="Turns the microphone on for a moment to list what's connected">Find mics</button></div>
+          <div class="schint micnow" aria-live="polite"></div></div>
       </div>
     </section>
 
@@ -1855,7 +1863,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <button class="lbtn" data-l="hide">Hide</button>
     <button class="lbtn" data-l="show" id="lb-show">Lab</button>
   </div>
-  <div class="bquick" id="bquick" role="group" aria-label="Key, tempo and shuffle"><span class="qgroup"><button class="qbtn" data-q="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="bqkey">C</span><button class="qbtn" data-q="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" data-q="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="bqref"></span></button></span><span class="qgroup"><button class="qbtn" data-q="qbpmdn" aria-label="Slower">−</button><span class="qval" id="bqbpm">96<small>bpm</small></span><button class="qbtn" data-q="qbpmup" aria-label="Faster">+</button></span><span class="qgroup bshuf"><button class="qbtn" data-q="shufbtn" aria-label="Shuffle: next deal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg></button><span class="shufpick"><span class="shufshow" aria-hidden="true">Genre</span><select class="shufsel" id="bshufsel" aria-label="Shuffle genre"></select></span></span></div>
+  <div class="bquick" id="bquick" role="group" aria-label="Key, tempo and shuffle"><span class="qgroup"><button class="qbtn" data-q="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="bqkey">C</span><button class="qbtn" data-q="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" data-q="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="bqref"></span></button><button class="qbtn qsing" data-q="qsing" aria-label="Sing: your voice as an orb"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg></button></span><span class="qgroup"><button class="qbtn" data-q="qbpmdn" aria-label="Slower">−</button><span class="qval" id="bqbpm">96<small>bpm</small></span><button class="qbtn" data-q="qbpmup" aria-label="Faster">+</button></span><span class="qgroup bshuf"><button class="qbtn" data-q="shufbtn" aria-label="Shuffle: next deal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg></button><span class="shufpick"><span class="shufshow" aria-hidden="true">Genre</span><select class="shufsel" id="bshufsel" aria-label="Shuffle genre"></select></span></span></div>
   <div class="bottom"><span class="vpick" id="vpick"><button data-d="-1" aria-label="Previous view">‹</button><span id="vname" aria-live="polite">Grid</span><button data-d="1" aria-label="Next view">›</button></span><span class="labdiag" id="labdiag"></span><span id="bhint">Tap anywhere to stop</span><span class="bstill"><button class="btn" id="bsetup">Setup</button><button class="btn" id="bclose" aria-label="Close full screen">✕</button></span></div>
 </div>
 </div>
