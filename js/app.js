@@ -73,13 +73,17 @@ function mediaMeta(){
 let guideKey = '';
 function update(){
   render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); if(vowelApply()) sylRefresh(); noteChange();
+  if(running && !held) logSetup = sessionSetup();   // live changes (key, click, chords…) don't all restart playback
   const gk = [S.key, S.tinst, S.tlines, S.treg, S.acc].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
   if(!running) tuneIdle();
 }
 
 // ---- the frame loop: the circle shows count-in, bar number, beat dots, and rests ----
 function tick(){
-  if(!running) return;
+  if(!running || held || (runMode === 'groove' && !clock.live)) return;
+  const sid = session;
+  checkEnd();
+  if(sid !== session) return;   // Stop, Shuffle or Before sleep handed the screen to another session
   if(runMode === 'tune'){
     const now = performance.now() / 1000;
     // a ladder's step: the lines, the drone guard and "on D / next: E♭" follow the bar under way
@@ -100,14 +104,14 @@ function tick(){
     const sec = Math.floor(elapsedSec());
     face.noise(waveHeight(ctx.currentTime), Math.floor(sec / 60));
     face.elapsed(Math.floor((performance.now() - sessionStart) / 1000));
-    checkEnd(); face.left(sessionLeft());
+    face.left(sessionLeft());
     raf = requestAnimationFrame(tick); return;
   }
   if(runMode === 'breathe'){
     const bt = Math.max(0, ctx.currentTime - bclock.t0), bw = where(bt);
     face.breath(bw); viewBreath(bw, bt, bclock.d);
     face.elapsed(Math.floor((performance.now() - sessionStart) / 1000));
-    checkEnd(); face.left(sessionLeft());
+    face.left(sessionLeft());
     raf = requestAnimationFrame(tick); return;
   }
   const perf = performance.now(); clockUpdate(perf);
@@ -128,14 +132,23 @@ function tick(){
     }
   }
   face.elapsed(Math.floor((perf - sessionStart) / 1000));
-  checkEnd(); face.left(sessionLeft());
+  face.left(sessionLeft());
   if(lab) lab.labFrame(pos, perf); else viewFrame(pos);
   raf = requestAnimationFrame(tick);
 }
 
 let lock = null;
 // (Noise leaves the screen free to lock: the noise plays on, and a sleep timer shouldn't keep a lit screen by the bed.)
-async function wake(){ try{ if(running && !held && S.mode !== 'noise' && 'wakeLock' in navigator && !lock){ lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } }catch(e){} }
+async function wake(){
+  if(!running || held || runMode === 'noise' || !('wakeLock' in navigator) || lock) return;
+  const sid = session;
+  try{
+    const next = await navigator.wakeLock.request('screen');
+    if(sid !== session || held || lock){ await next.release(); return; }
+    lock = next;
+    next.addEventListener('release', () => { if(lock === next) lock = null; });
+  }catch(e){}
+}
 function sleep(){ if(lock){ lock.release().catch(() => {}); lock = null; } }
 
 // keepWash: settings changed mid-session restart the groove but let the drone keep flowing.
@@ -147,15 +160,15 @@ async function start(keepWash, explained){
   if(!keepWash) settle(bus.wash.gain, droneVol(), .03);   // the drone's level: its own under the noise, the Drone level elsewhere
   clearTimeout(tempoTimer); tapReset();                // a tap or nudge still pending would only restart what is starting now
   const sid = ++session; held = false; pendingRestart = false;
-  running = true; if(ms) ms.playbackState = 'playing'; wake(); quietOn();
+  runMode = S.mode; running = true; if(ms) ms.playbackState = 'playing'; wake(); quietOn();
   face.running(true);
   [window, $('app')].forEach(el => el.scrollTo({ top:0, behavior: reduced ? 'auto' : 'smooth' }));
   sessionStart = performance.now(); lastBeat = lastBar = lastCell = -1; lastStep = null; chordBar = null;
   faceReset(); clockReset(); if(lab) lab.labReset();
   if(!keepWash){ washing = washStart(3); logStart = performance.now(); pausedMs = 0; logId = 's' + Date.now().toString(36); doneBefore = 0; untilCache = null; rt0 = null; }
-  runMode = S.mode; emit('transport', `start ${S.mode}${keepWash ? ' (settings restart)' : ''}`); logName = S.mode === 'noise' ? noiseName() : S.mode === 'breathe' ? `${breathLabel()} breath` : S.mode === 'tune' ? tuneLabel() : grooveLogName();
-  logSetup = { preset:presetString(), ...homeInfo() };          // what Setup's Recents shows and loads (the last settings, like the name)
-  if(!keepWash){ track('start', { mode:runMode, p:logSetup.preset, name:logName, s:usageSnap(), via:via || 'other', part: pgPart != null ? partName(pgPart) : undefined }); via = ''; }
+  emit('transport', `start ${runMode}${keepWash ? ' (settings restart)' : ''}`);
+  logSetup = sessionSetup();
+  if(!keepWash){ track('start', { mode:runMode, p:logSetup.preset, name:logSetup.name, s:usageSnap(), via:via || 'other', part: pgPart != null ? partName(pgPart) : undefined }); via = ''; }
   clearInterval(endTimer); endTimer = setInterval(checkEnd, 250);   // the session length's deadline, checked even with the screen off
   if(runMode === 'noise'){ noiseStart(2); noiseRoutine(noiseRt()); tick(); return; }
   if(runMode === 'breathe'){ breathStart(); tick(); return; }
@@ -166,7 +179,7 @@ async function start(keepWash, explained){
   if(sy && !keepWash && (S.ramp !== '0' || S.tobpm || S.tokey)) toast('Sync plays a steady tempo: the ramp and Arrive wait until Sync is off.', { ms:5000 });
   const ok = await grooveStart(() => sid === session && running, S, rt, sy ? { nudge: () => +S.snudge || 0 } : null);
   if(sid !== session) return;                          // stopped or restarted while loading: that session owns the screen now
-  if(!ok){ face.offline(); return; }
+  if(!ok){ if(held) pendingRestart = true; else face.offline(); return; }
   tick();
 }
 function stop(keepWash){
@@ -203,6 +216,7 @@ function unhold(){
   // settings changed while paused: restart with them. A routine ending at a time of day restarts too, so the glide
   // fits the time left (the pause moved its arrival, not the clock on the wall).
   if(pendingRestart || (runMode === 'groove' && clock.sync) || (S.len[0] === '@' && (runMode === 'groove' ? !!(S.tobpm || S.tokey) : runMode === 'noise' && !!noiseTo()))){ pendingRestart = false; stop(true); start(true); return; }
+  logSetup = sessionSetup();
   if(ms) ms.playbackState = 'playing'; wake(); quietOn(); lastBeat = -1; tick();
 }
 function resumeHeld(){ unlock(); if(ctx.state === 'running') unhold(); }   // otherwise the context's statechange unholds once it runs
@@ -385,12 +399,16 @@ function sessionLeft(){
 
 // ---- the quiet history: one entry per session of 20 s or more (paused time doesn't count; settings restarts don't split it).
 //      Written at every outside pause and when the app goes away too (iOS may end a paused app), then rewritten at stop. ----
-let logStart = 0, pausedMs = 0, heldAt = 0, logName = '', logId = '', logSetup = {};
-const grooveLogName = () => `${S.bpm} bpm ${describe().long}`;
+let logStart = 0, pausedMs = 0, heldAt = 0, logId = '', logSetup = {};
+function sessionSetup(){
+  const { name:home, icon } = homeInfo();
+  const name = runMode === 'noise' ? noiseName() : runMode === 'breathe' ? `${breathLabel()} breath` : runMode === 'tune' ? tuneLabel() : `${S.bpm} bpm ${describe().long}`;
+  return { name, preset:presetString(), home, icon };
+}
 function logIt(){
   const sec = Math.round(((held ? heldAt : performance.now()) - logStart - pausedMs) / 1000);
   if(sec < 20) return;
-  logSession({ id:logId, mode:runMode, name:logName, preset:logSetup.preset, home:logSetup.name, icon:logSetup.icon, start: Date.now() - sec * 1000, seconds: sec }).catch(() => {});
+  logSession({ id:logId, mode:runMode, ...logSetup, start: Date.now() - sec * 1000, seconds: sec }).catch(() => {});
 }
 addEventListener('pagehide', () => { if(running) logIt(); });
 
@@ -506,7 +524,6 @@ addEventListener('keydown', e => {
   if(sheetOpen() || e.metaKey || e.ctrlKey || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
   if(e.code === 'Space'){ e.preventDefault(); toggle('key'); }
   else if(e.key === 'Escape' && document.body.dataset.still && !running){ e.preventDefault(); still(false); }
-  else if(e.key === 'r' && !e.repeat){ e.preventDefault(); recToggle(); }
 });
 // Coming back to the app never un-pauses by itself: a session paused from the lock screen stays paused until you say so.
 document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') return; wake(); if(running && !held && ctx && ctx.state !== 'running') unlock(); });
@@ -755,8 +772,7 @@ for(const [id, f] of [['tlad','tlad'], ['tlscale','lscale'], ['tlspan','lspan'],
 bind('drop', 'change', () => { if(running) rescheduleFromNextBar(); });
 
 // ---- Sound, free tempo, meter, the click pattern, the ramp, the session length ----
-// (the name follows too: a pattern or grouping change renames the groove without a restart, and the history takes the last name)
-const resched = () => { if(running){ rescheduleFromNextBar(); if(runMode === 'groove') logName = grooveLogName(); } };
+const resched = () => { if(running && runMode === 'groove') rescheduleFromNextBar(); };
 // Machine is a drum machine's beat on the click's free tempo: S.sound 'click' with S.beat set (the last one comes back).
 let prevBeat = 'rock';
 const soundNow = () => S.sound === 'click' && S.beat ? 'machine' : S.sound;
@@ -772,9 +788,21 @@ $('soundsw').addEventListener('click', e => {
   restart();
 });
 // the beat and the machine: a new beat plays from the next bar line; a new machine as soon as its sounds are in
-const prefetchKit = () => loadKit(S.kit, getUrlBuf).then(k => { if(!k.count && S.beat) toast(`Couldn’t load the ${kitOf(S.kit).name} sounds. They come from archive.org the first time.`); });
-$('mbeat').addEventListener('change', () => { S.beat = prevBeat = $('mbeat').value; conform(); update(); if(running && runMode === 'groove'){ rescheduleFromNextBar(); logName = grooveLogName(); } });
-$('mkit').addEventListener('change', () => { S.kit = $('mkit').value; conform(); update(); prefetchKit(); if(running && runMode === 'groove') machineChange(); });
+const prefetchKit = async () => {
+  const id = S.kit, k = await loadKit(id, getUrlBuf);
+  if(!k.count && S.mode === 'groove' && S.beat && S.kit === id) toast(`Couldn’t load the ${kitOf(id).name} sounds. They come from archive.org the first time.`);
+};
+$('mbeat').addEventListener('change', () => { S.beat = prevBeat = $('mbeat').value; conform(); update(); resched(); });
+$('mkit').addEventListener('change', () => {
+  S.kit = $('mkit').value; conform(); update();
+  if(!running || runMode !== 'groove'){ prefetchKit(); return; }
+  if(!clock.live){ prefetchKit(); restart(); return; }   // still loading the previous kit or joining Sync
+  machineChange(previous => {
+    const failed = kitOf(S.kit).name;
+    S.kit = previous; conform(); update();
+    toast(`Couldn’t load the ${failed} sounds. Still playing the ${kitOf(previous).name}.`);
+  });
+});
 const bpmfree = $('bpmfree');
 bpmfree.addEventListener('input', () => { S.bpm = +bpmfree.value; update(); });
 bpmfree.addEventListener('change', pickTempo);
@@ -1030,8 +1058,10 @@ addEventListener('hashchange', () => loadPreset(location.hash));
 // A setup from the Setup list's Recents, the same way: the whole preset, mode included.
 function loadPreset(str){
   if(!applyPreset(str)) return;
+  const wasRunning = running;
+  if(wasRunning){ pgPart = null; stop(); }   // log the outgoing setup before update() sees the replacement
   adoptChords(); update();
-  if(running){ stop(); via = 'recents or link'; start(); return; }
+  if(wasRunning){ via = 'recents or link'; start(); return; }
   if(S.mode === 'breathe') breathRest(); else flatSwell();
   if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {});
   if(S.mode === 'tune' && +S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});

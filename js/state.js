@@ -518,15 +518,17 @@ export function synthTokens(){
 export function synthToken(t){
   let g;
   if(t === 'ys') S.dsrc = 'synth';
-  else if((g = /^yn(?::([0-9a-f]{1,16})|([a-z]+))$/.exec(t))){ const p = g[2] && NOTES.find(x => x[0] === g[2]), h = p ? p[2] : g[1] && hexOf(levelsOf(g[1])); if(h && h !== '0') S.snotes = h; }
-  else if((g = /^yt(?::([0-9a-f]{1,16})|([a-z]+))$/.exec(t))){ const p = g[2] && TONES.find(x => x[0] === g[2]), h = p ? p[2] : g[1] && hexOf(levelsOf(g[1])); if(h && h !== '0') S.stone = h; }
+  else if((g = /^yn(?::([0-9a-f]{1,16})|([a-z]+))$/.exec(t))){ const p = g[2] && NOTES.find(x => x[0] === g[2]), h = p ? p[2] : g[1] && hexOf(levelsOf(g[1])); if(h) S.snotes = h; }
+  else if((g = /^yt(?::([0-9a-f]{1,16})|([a-z]+))$/.exec(t))){ const p = g[2] && TONES.find(x => x[0] === g[2]), h = p ? p[2] : g[1] && hexOf(levelsOf(g[1])); if(h) S.stone = h; }
   else if((g = /^yo([123])$/.exec(t))) S.soct = g[1];
   else if(t === 'ye') S.stemp = 'even';
   else return false;
   return true;
 }
 
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, dvol:'0.9', wvol:'0.6', bvol:'0.7', avol:'0.5', cvol:'1', nvol:'0.6', ndvol:'0.3', tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', voice:'bass', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
+const LEVELS = { dv:'dvol', bv:'bvol', av:'avol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' };
+const LEVEL0 = { dvol:'0.9', bvol:'0.7', avol:'0.5', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, ...LEVEL0, tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', voice:'bass', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
 
 // Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
@@ -698,6 +700,7 @@ export function conform(){
   if(!['1','2','4','8'].includes(S.tlbars)) S.tlbars = '2';
   if(!tuningOk(S.a4)) S.a4 = '440';
   if(S.a4mine && (!tuningOk(S.a4mine) || TUNINGS.includes(S.a4mine))) S.a4mine = '';
+  for(const k in LEVEL0) if(S[k] === '' || !(+S[k] >= 0 && +S[k] <= 1)) S[k] = LEVEL0[k];
   if(!/^(0|\d+|l\d+|c\d+|@([01]\d|2[0-3]):[0-5]\d)$/.test(S.len) || (S.mode === 'groove' ? S.len[0] === 'c' : S.len[0] === 'l') || (S.mode === 'noise' && !/^(\d+|@.*)$/.test(S.len))) S.len = '0';
   if(!NCOLORS.some(c => c[0] === S.ncolor)) S.ncolor = 'pink';
   if(!/^-?\d{1,2}(\.-?\d{1,2}){4}$/.test(S.neq)) S.neq = NDEFAULTS.neq;
@@ -813,7 +816,8 @@ const lenFrom = (v, max, prefix) => {                   // a t token's value →
 // A link is a whole preset: missing tokens mean defaults. Accepts "?p" values and old "#" hashes.
 // Returns false (and changes nothing) for anything that isn't a valid preset; a bad token is skipped.
 export function applyPreset(str){
-  const [head, ...tokens] = (str || '').replace(/^#/, '').split('/');
+  if(typeof str !== 'string') return false;
+  const [head, ...tokens] = str.replace(/^#/, '').split('/');
   const nz = /^n-(white|pink|brown|grey|blue|violet)$/.exec(head);
   if(nz){
     Object.assign(S, { mode:'noise' }, NDEFAULTS, { ncolor: nz[1], len:'0' });
@@ -834,7 +838,7 @@ export function applyPreset(str){
   const tn = /^t-([A-G]b?)$/.exec(head);
   if(tn){
     if(!CHROMA.includes(tn[1])) return false;
-    Object.assign(S, { mode:'tune', key:tn[1] }, TDEFAULTS, SDEFAULTS);
+    Object.assign(S, { mode:'tune', key:tn[1], len:'0' }, TDEFAULTS, SDEFAULTS);
     for(const t of tokens){
       let g;
       if(synthToken(t)) continue;
@@ -847,6 +851,7 @@ export function applyPreset(str){
       else if((g = /^u(c|maj|min|pen|wt|lyd|mix|dor|phr)([3458])(?:\.(4|6|8|12|16))?(?:\.b([1248]))?$/.exec(t))){ S.tlad = 'on'; S.lscale = g[1]; S.lspan = g[2]; S.tlsec = g[3] || '8'; S.tlbars = g[4] || '2'; }
     }
     if(!ladderTop(S)) S.lspan = '8';                    // (a span the scale has no note for)
+    conform();
     return true;
   }
   const b = /^b-(\d+(?:\.5)?)-(\d+(?:\.5)?)-(\d+(?:\.5)?)-(\d+(?:\.5)?)-([A-G]b?)$/.exec(head);
@@ -861,6 +866,7 @@ export function applyPreset(str){
       else if(t[0] === 's' && /^\d{1,3}$/.test(t.slice(1)) && +t.slice(1) <= 100) S.swell = String(+t.slice(1));
       else if(t[0] === 't'){ const v = lenFrom(t.slice(1), 200, 'c'); if(v) S.len = v; }
     }
+    conform();
     return true;
   }
   const m = /^(c?)(\d{2,3})-([A-G]b?)$/.exec(head);
@@ -905,8 +911,8 @@ const STORE = 'backtrack';
 // Each mode remembers its own last preset, so switching modes brings back where you were in that mode.
 export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  const presets = { ...(saved.presets || {}), [S.mode]: presetString() };
-  try{ localStorage.setItem(STORE, JSON.stringify({ preset:presetString(), presets, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
+  const preset = presetString(), presets = { ...(saved.presets || {}), [S.mode]: preset };
+  try{ localStorage.setItem(STORE, JSON.stringify({ preset, presets, key:S.key, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
                                                     wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, voice:S.voice, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
@@ -915,8 +921,11 @@ export function switchMode(mode){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const key = S.key, last = (saved.presets || {})[mode];
   const fresh = mode === 'breathe' ? `b-${BDEFAULTS.pattern}-${key}` : mode === 'tune' ? `t-${key}` : mode === 'noise' ? 'n-pink' : `96-${key}`;
-  if(!applyPreset(last || fresh)) applyPreset(fresh);
-  S.key = key;
+  if(!applyPreset(last || fresh) || S.mode !== mode) applyPreset(fresh);
+  if(S.key !== key){
+    S.key = key;
+    if(S.mode === 'groove') conform();   // the carried key may already be the Arrive destination
+  }
   return true;
 }
 // ?p=… (current links), then #… (older links), then the last preset on this device, then the default.
@@ -931,7 +940,7 @@ export function switchMode(mode){
 export function deviceTokens(){
   const t = ['mix'];
   if(S.a4 !== '440') t.push('a' + S.a4);
-  for(const [k, c, d] of [['dvol','dv',.9],['bvol','bv',.7],['avol','av',.5],['wvol','wv',.6],['cvol','cv',1],['nvol','nv',.6],['ndvol','nd',.3]]) if(Math.abs(+S[k] - d) > 1e-6) t.push(c + Math.round(+S[k] * 100));
+  for(const [c, k] of Object.entries(LEVELS)) if(Math.abs(+S[k] - +LEVEL0[k]) > 1e-6) t.push(c + Math.round(+S[k] * 100));
   if(S.tspeed !== '8') t.push('ts' + S.tspeed);
   if(S.tcents !== 'show') t.push('th');
   if(S.tspec !== 'off') t.push('tg');
@@ -940,7 +949,6 @@ export function deviceTokens(){
   if(S.voice !== 'bass') t.push('vo' + S.voice);
   return t;
 }
-const LEVELS = { dv:'dvol', bv:'bvol', av:'avol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' }, LEVEL0 = { dvol:'0.9', bvol:'0.7', avol:'0.5', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3' };
 export let LINK_MIX = false;                            // this launch's link set the levels (desk.js drops its mutes then)
 function seedDevice(saved){
   const d = new URLSearchParams(location.search).get('d'); if(!d) return;
@@ -961,6 +969,7 @@ function seedDevice(saved){
 export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
+  if(CHROMA.includes(saved.key)) S.key = saved.key;   // Noise without a drone omits the key. Any explicit preset key wins.
   for(const k of ['bars','countin','fine','dvol','bvol','avol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','a4mine','kstep','acc','voice','sync','snudge','shuf','shufmin']) if(saved[k] != null) S[k] = String(saved[k]);
   if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
@@ -968,7 +977,6 @@ export function restore(){
   if(!applyPreset(new URLSearchParams(location.search).get('p')) && !applyPreset(location.hash) && !applyPreset(saved.preset || '')){
     S.bpm = 96; S.key = 'C'; conform();
   }
-  if(!VOICES.some(v => v[0] === S.voice)) S.voice = 'bass'; useVoice(S.voice); useSung();
 }
 // The Synth's Sung tone for each Voice (2026-12-19, David chose one Sung tone that follows the Voice setting). A held sung
 // vowel's source before the mouth shapes it: harmonics falling about 5–6 dB an octave (darker in low voices and a child's), plus the ring singers carry near

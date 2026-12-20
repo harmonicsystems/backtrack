@@ -376,7 +376,9 @@ export function writeUrl(){
 // The link to send someone: the setup and your settings as a starting point, without the lab or x-ray flags.
 export function shareUrl(){
   writeUrl();
-  const u = new URL(location.href); u.searchParams.delete('lab'); u.searchParams.delete('xray'); u.searchParams.delete('tap'); u.searchParams.delete('layers'); u.searchParams.delete('desk'); u.hash = '';
+  const u = new URL(location.href);
+  for(const flag of ['lab','xray','tap','feel','layers','desk']) u.searchParams.delete(flag);
+  u.hash = '';
   return u.toString().replace(/%2F/g, '/').replace(/%7E/g, '~');
 }
 // ---- Setup ▸ Programming: Off | On, and the three parts of the day, each with its start time, what it plays, and

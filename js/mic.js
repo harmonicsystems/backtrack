@@ -44,7 +44,7 @@ export function findBuiltin(list){
 }
 const gum = c => navigator.mediaDevices.getUserMedia({ audio:c });
 const withId = id => gum({ ...BASE, deviceId:{ exact:id } });
-function request(){
+async function request(){   // a missing mediaDevices API can throw synchronously: let openStream clean up the route
   const p = micPick(), b = builtinMic(), id = p && p !== 'auto' ? p.id : !p && b ? b.id : null;
   // A chosen mic that's gone (unplugged, or this home-screen app's ids differ) falls back to Automatic rather than
   // failing to open. A real denial fails again at once, without a second prompt.

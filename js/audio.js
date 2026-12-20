@@ -58,7 +58,7 @@ export function ensureCtx(){
     fx = makeFx(ctx, bus.session); bus.drums.disconnect(); bus.drums.connect(fx.drums);
     // the vowel (vowel.js): formants on the drone, the Wash's or the Synth's, before the swell (a breath's brightness)
     vow = makeVowel(ctx, true); vow.set(vowelSpec(S), true);
-    if(!vowTimer) vowTimer = setInterval(() => { if(vow) vow.match(); }, 250); vowKey = JSON.stringify(vowelSpec(S));
+    vowTimer = setInterval(() => vow.match(), 250); vowKey = JSON.stringify(vowelSpec(S));
     bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(fx.drone);
     bus.arp = ctx.createGain(); bus.arp.connect(fx.drone);          // the arpeggio (arp.js) shares the drone's space: its reverb, pan and tape
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
@@ -111,6 +111,7 @@ export function closeCtx(why){
   const old = ctx;
   clearTimeout(idleTimer); idleTimer = 0; washGen++; for(const c of chains){ c.done = true; clearTimeout(c.timer); } chains = []; bank = null;
   clickBus = null; machBus = null; dying.clear(); fx = null; oeq = null;
+  clearInterval(vowTimer); vowTimer = 0; vow = null;
   old.onstatechange = null; ctx = null;
   if(old.sampleRate >= 44100) lastRate = old.sampleRate;             // (a call-quality 16/24 kHz engine mustn't set what renders decode at)
   for(const k in bus) bus[k] = null;
