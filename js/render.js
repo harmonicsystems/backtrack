@@ -1,11 +1,10 @@
 // The offline renderer behind Save as audio: the backing rebuilt on an OfflineAudioContext from the same timeline as the
-// live groove (drums, clicks, count-in, drop-outs, ramps and routines, a machine's beat, the drone and its moves, or
-// Breathe's swell, cues and hum), then written to a 16-bit WAV and shared or downloaded.
+// live groove (drums, clicks, count-in, drop-outs, ramps and routines, a machine's beat, the drone and its moves),
+// then written to a 16-bit WAV and shared or downloaded. (Noise renders in noise.js, with washVoices for its drone.)
 // It reads a setup-shaped object (export.js takeOf(): the fields a take stored when BackTrack recorded), with bar
 // `barIndex` placed at `alignSec` seconds into the render.
-import { durs, droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec, chordOf, sylAt, sylsIn } from './state.js';
+import { droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec, chordOf, sylAt, sylsIn } from './state.js';
 import { makeBank } from './synth.js';
-import { scheduleBreath } from './breath.js';
 import { getBuf, getUrlBuf, clickAt, moveFade, moveStart } from './audio.js';
 import { firstHit } from './groove.js';
 import { setupOf, makeTimeline, scheduleClicks, restIn } from './timeline.js';
@@ -83,18 +82,9 @@ async function washSteps(oc, take, total, out, { tl, T0 }){
   await upTo(W);
   for(let T = W; T < total; T += W) oc.suspend(T).then(async () => { try{ await upTo(T + W + 1); }catch(e){} oc.resume(); });
 }
-async function breathBacking(oc, take, total){
-  const lp = oc.createBiquadFilter(), amp = oc.createGain(), cues = oc.createGain(), hum = oc.createGain(), g = oc.createGain();
-  lp.type = 'lowpass'; lp.Q.value = .5; g.gain.value = take.wvol;
-  g.connect(lp).connect(amp).connect(oc.destination); cues.connect(oc.destination); hum.connect(oc.destination);
-  scheduleBreath({ ctx:oc, lp:lp.frequency, amp:amp.gain, cues, hum },
-                 { t0: take.alignSec, d: durs(take.pattern), swell: take.swell, bsound: take.bsound, bcue: take.bcue, key: take.key, tune: take.washRate || 1 }, 0, total);
-  if(take.bsound === 'wash' && take.wvol > 0) await washVoices(oc, take, total, g);
-}
 // The same timeline as the live groove, placed so that bar `barIndex` lands at `alignSec` of the render; drums,
 // rate steps, drop-outs, count-in and clicks all come from it, so the rebuilt backing can't drift from what was heard.
 export async function backing(oc, take, total){
-  if(take.mode === 'breathe') return breathBacking(oc, take, total);
   const tl = makeTimeline(setupOf(take)), s = tl.setup, A = take.alignSec, B = take.barIndex, T0 = A - tl.barStart(B), tAt = b => T0 + tl.barStart(b);
   const lastBar = tl.at(Math.max(0, total - T0)).bar + 1;
   // the effects (fx.js), as live: the drums and a machine's beat through compression, echo and reverb, the drone through

@@ -1,4 +1,4 @@
-// Tune mode's ears. mpm() finds the pitch of one analyser frame with the McLeod pitch method (McLeod & Wyvill 2005,
+// Sing's ears (and the voice study's). mpm() finds the pitch of one analyser frame with the McLeod pitch method (McLeod & Wyvill 2005,
 // "A smarter way to find pitch"); createTracker() turns one such frame per display frame into what to draw. The
 // phone's own drone and drums reach the mic through the speaker, so the tracker gates on a learned noise floor and
 // makes new notes prove themselves before they're drawn. Pure: no DOM, no Web Audio, so node runs it as-is.

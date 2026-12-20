@@ -307,7 +307,7 @@ function laneEnv(b){
 }
 
 
-// ======== Breathe pictures. B = where() from breath.js ({ n cycle, p phase 0 in · 1 hold · 2 out · 3 hold, f fraction of the
+// ======== Breath pictures (Noise ▸ Pace ▸ Breath's View). B = where() from breath.js ({ n cycle, p phase 0 in · 1 hold · 2 out · 3 hold, f fraction of the
 //          phase, h the tide's height 0..1, C cycle seconds, at seconds into the cycle }) plus d (the four durations)
 //          and t (seconds since the first inhale, for slow ambient movement). Each follows the same eased breath as the
 //          swell you hear. Tide is the app's own circle (DOM); its canvas twin here is for the Setup preview. ========

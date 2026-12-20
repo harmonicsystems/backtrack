@@ -49,6 +49,6 @@
     {"id": "car", "name": "The car's buttons", "v": "v40", "shipped": "2026-11-22", "use": [{"e": "car"}]},
     {"id": "layers", "name": "Layers", "v": "v71", "shipped": "2026-12-05", "use": [{"e": "tap", "where": {"what": "^layers-on$"}}], "on": {"since": "2026-12-20", "s": {"ui": "^layers$"}}},
     {"id": "levels", "name": "Levels (drums, drone)", "v": "v1", "shipped": "2026-09-01", "use": [{"change": ["dvol", "wvol"]}]},
-    {"id": "modes", "name": "Breathe mode (and Tune, removed in v124)", "v": "v13", "shipped": "2026-09-25", "use": [{"e": "start", "where": {"mode": "^(breathe|tune)$"}}, {"change": ["bsound", "tlines", "tspeed", "tdrone", "pattern"]}, {"panel": ["pattern", "sound", "tkey", "tlines", "tsound"]}]}
+    {"id": "modes", "name": "Breathe and Tune modes (Tune removed in v124, Breathe moved into Noise in v130)", "v": "v13", "shipped": "2026-09-25", "use": [{"e": "start", "where": {"mode": "^(breathe|tune)$"}}, {"change": ["bsound", "tlines", "tspeed", "tdrone", "pattern"]}, {"panel": ["pattern", "sound", "tkey", "tlines", "tsound"]}]}
   ]
 }

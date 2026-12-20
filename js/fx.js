@@ -44,7 +44,7 @@ const ROOM = { room:{ rt:.9, pre:.008, dark:.5 }, hall:{ rt:2.4, pre:.022, dark:
 const DRONE_SEND = .6, FEEDBACK = .38;
 const dB = v => Math.pow(10, v / 20);
 
-// Read the effects from S (Groove only: Breathe, Tune and Noise play dry) or from a take-shaped copy of it.
+// Read the effects from S (Groove only: Noise plays dry) or from a take-shaped copy of it.
 export function fxSpec(g){
   if(!g || g.mode !== 'groove') return null;
   const lvl = v => Math.max(0, Math.min(100, +v || 0)) / 100;

@@ -27,7 +27,7 @@ let c = null, out = null, mach = null, kitP = null, timer = 0, raf = 0, lastTick
 
 export const tapRunning = () => phase === 'playing' || phase === 'cal';
 export const tapState = () => ({ phase, beats, clock: c, cal, prefs });   // (for tests in the browser)
-// A call or the lock screen pausing the audio: stop (as Tune does), nothing to resume into.
+// A call or the lock screen pausing the audio: stop, nothing to resume into.
 export function tapPause(){ if(tapRunning()) stop(); }
 
 export function initTap(hooks){

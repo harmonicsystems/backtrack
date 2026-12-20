@@ -79,8 +79,8 @@ export const waveLow = depth => ({ gain: 1 - .65 * depth, freq: 12000 * Math.pow
 const ease = f => .5 - .5 * Math.cos(Math.PI * f);
 export const waveH = f => f < .4 ? ease(f / .4) : 1 - ease((f - .4) / .6);
 const level = (h, low) => ({ gain: low.gain + (1 - low.gain) * h, freq: low.freq * Math.pow(12000 / low.freq, h) });
-// The drone under the noise (Setup ▸ Drone) can ride the same waves, on its own swell (audio.js swellLP → swellAmp,
-// Breathe's): 'with' rises with each wave, 'gap' is the wave upside down (up as the noise washes out). Its swing is
+// The drone under the noise (Setup ▸ Drone) can ride the same waves, on its own swell (audio.js swellLP → swellAmp):
+// 'with' rises with each wave, 'gap' is the wave upside down (up as the noise washes out). Its swing is
 // deeper than the noise's (−14 dB and down to 600 Hz at depth 100), because a steady tone hides a small one; at full
 // height it's flat (no filter, full level), as Steady is.
 export const droneLow = depth => ({ gain: 1 - .8 * depth, freq: 20000 * Math.pow(600 / 20000, depth) });
@@ -89,13 +89,13 @@ const dlevel = (h, low) => ({ gain: low.gain + (1 - low.gain) * h, freq: low.fre
 export const droneRest = (follow, depth) => follow === 'gap' ? { gain: 1, freq: 20000 } : droneLow(depth);
 // ---- Pace ▸ Breath (2026-12-20, Breathe moved into Noise): the breath pattern moves the noise as the waves would (up
 //      and brighter on the in-breath, held, down on the out-breath) and the drone with it ('with') or against it ('gap'),
-//      with Breathe's cues and hum on the same clock (breath.js scheduleBreath, its lanes). Live and in a file. ----
+//      with its cues and hum on the same clock (breath.js scheduleBreath, its lanes). Live and in a file. ----
 export function breathLanes(n, dr, follow, depth){
   const nl = waveLow(depth), dl = droneLow(depth);
   return [{ amp:n.amp, lp:n.lp, at: h => level(h, nl) },
           ...(dr && follow ? [{ amp:dr.amp, lp:dr.lp, at: h => dlevel(follow === 'gap' ? 1 - h : h, dl) }] : [])];
 }
-export const breathSpec = (g, t0) => ({ t0, d: durs(g.nbr), swell: 0, bsound: g.nhum === '1' ? 'hum' : '', bcue: g.ncue, key: g.key || 'C', tune: tuning() });
+export const breathSpec = (g, t0) => ({ t0, d: durs(g.nbr), cue: g.ncue, hum: g.nhum === '1', key: g.key || 'C', tune: tuning() });
 // Put waves on a clock between times a and b. T = { lp, amp (AudioParams) }; spec = { t0, period, depth }; returns the
 // waves placed ([{ start, len }]) so the screen can follow them. Curves end 2 ms early: curves must never touch.
 // spec.period and spec.depth may be functions of a wave's start time (a routine's waves slowing down or deepening).
@@ -289,7 +289,7 @@ export function wavesRestart(){
   step(); waveTimer = setInterval(step, 500);
 }
 // Breathing: glide from wherever things are down to the breath's resting low, arriving as the first inhale begins (0.6 s),
-// then keep two cycles (at least 8 s) on the clock, ending on a cycle boundary, like Breathe's own scheduler.
+// then keep two cycles (at least 8 s) on the clock, ending on a cycle boundary.
 function breathOn(depth){
   const now = ctx.currentTime, t0 = now + .6, follow = droneFollows();
   const lanes = breathLanes({ amp: V.amp.gain, lp: V.lp.frequency }, { amp: bus.swellAmp.gain, lp: bus.swellLP.frequency }, follow, depth);

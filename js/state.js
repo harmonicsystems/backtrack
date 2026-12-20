@@ -107,7 +107,7 @@ export const tuning = () => +S.a4 / 440;
 export const tuningTag = () => S.a4 === '440' ? '' : ` · A=${S.a4}`;
 const WASH_UP = ['Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B','C'];   // the Wash recordings, low to high: D♭2 … C3
 // ---- the ladder: the drone climbs a scale a step at a time to the top of a span, and comes back down to where it
-//      started. A generated progression ('ld'), in Groove (Drone ▸ Moves) and in Tune (g.tlad), from one definition:
+//      started. A generated progression ('ld'), in Groove's Drone ▸ Moves, from one definition:
 //      the scale's degrees up to the span, then back, home once a round. ----
 // A row: code, menu label, the steps in semitones, and for the scales of the major scale's notes (the modes) where home
 // sits in its parent major (Dorian starts on its 2nd: 2). The parent gives the signature, the spelling and the solfège.
@@ -115,13 +115,12 @@ export const LSCALES = [['c','Half steps',[0,1,2,3,4,5,6,7,8,9,10,11,12]],['maj'
   ['pen','Pentatonic',[0,2,4,7,9,12],0],['wt','Whole steps',[0,2,4,6,8,10,12]],
   ['lyd','Lydian',[0,2,4,6,7,9,11,12],5],['mix','Mixolydian',[0,2,4,5,7,9,10,12],7],['dor','Dorian',[0,2,3,5,7,9,10,12],2],['phr','Phrygian',[0,1,3,5,7,8,10,12],4]];
 export const MODES = ['lyd','mix','dor','phr'];
-// How far home sits above its parent major (Dorian: 2, minor: 9); 0 for the rest. A Tune or Groove ladder only.
+// How far home sits above its parent major (Dorian: 2, minor: 9); 0 for the rest. A ladder only.
 export const modeShift = (g = S) => progCode(g) === 'ld' ? lscale(g)[3] || 0 : 0;
 // The parent major's key id (D Dorian: C)
 export const parentKey = (g = S, k = g.key) => CHROMA[(CHROMA.indexOf(k) - modeShift(g) + 12) % 12];
 export const modeWord = (g = S) => progCode(g) !== 'ld' ? 'major' : g.lscale === 'min' ? 'minor' : MODES.includes(g.lscale) ? lscale(g)[1] : 'major';
 export const LSPANS = [['3','a 3rd',4],['4','a 4th',5],['5','a 5th',7],['8','an octave',12]];
-export const LSECS = ['4','6','8','12','16'];
 const lscale = g => LSCALES.find(x => x[0] === g.lscale) || LSCALES[0];
 // The top of the ladder in semitones: the span's note in the scale (a minor scale's 3rd is 3), or 0 when the scale
 // has no such note (a pentatonic has no 4th).
@@ -139,13 +138,13 @@ export const ladderOff = (bar, g = S) => { if(progCode(g) !== 'ld' || bar < 0) r
 // Whether a ladder is on its way down in bar `bar` (the top and home count as going up)
 export const ladderDown = (bar, g = S) => { if(progCode(g) !== 'ld' || bar < 0) return false; const o = ladderOffs(g);
   return Math.floor(bar / progEvery(g)) % o.length > o.indexOf(Math.max(...o)); };
-// Which progression a setup (S or a take) plays: Groove's own, Tune's ladder, none in Breathe and Noise.
-export const progCode = (g = S) => g.mode === 'tune' ? (g.tlad === 'on' ? 'ld' : 'off') : g.mode === 'breathe' || g.mode === 'noise' ? 'off' : g.prog || 'off';
+// Which progression a setup (S or a take) plays: Groove's own; none in Noise.
+export const progCode = (g = S) => g.mode === 'noise' ? 'off' : g.prog || 'off';
 export const progOf = (code = progCode(S)) => PROGS.find(p => p[0] === code) || PROGS[0];
 export const progOffs = (g = S) => progCode(g) === 'ld' ? ladderOffs(g) : progCode(g) === 'x' ? chordSteps(g).map(s => s[0]) : progOf(progCode(g))[2];
 const progQual = g => progCode(g) === 'x' ? chordSteps(g).map(s => s[1]) : (progOf(progCode(g))[4] || []).map(m => m ? 'm' : '');   // each step's quality
-// bars per step (Tune: bars of its drums, or one bar of its silent timeline, which lasts the step's seconds)
-export const progEvery = (g = S) => progOf(progCode(g))[3] || (g.mode === 'tune' ? (+g.tdrums ? +g.tlbars || 2 : 1) : +g.pbars || 4);
+// bars per step
+export const progEvery = (g = S) => progOf(progCode(g))[3] || +g.pbars || 4;
 // The drone in bar `bar` (any context: S or a take): the step's pitch class in the octave nearest home, within B1 … D3
 // (index −2 … 13 here: the D♭2 recording pitch-shifted down one or two half steps for C2 and B1, the top C up one or
 // two for D♭3 and D3; a tie, the tritone, takes the lower). Up and back walks a 4th up and back, or down and back from
@@ -270,7 +269,7 @@ let stepMemo = null;
 function stepIndex(bar, g, R, first){                                  // how many steps start before `bar`
   const off = progCode(g) === 'off';
   if(off) return bar - first;
-  const sig = [first, g.prog, g.pbars, g.pcust, g.key, g.lscale, g.lspan, g.tlad, g.mode, R ? JSON.stringify(R) : ''].join('|');
+  const sig = [first, g.prog, g.pbars, g.pcust, g.key, g.lscale, g.lspan, g.mode, R ? JSON.stringify(R) : ''].join('|');
   let m = stepMemo && stepMemo.sig === sig && stepMemo.bar <= bar ? stepMemo : { sig, bar:first, n:0 };
   for(let b = m.bar; b < bar; b++) if(sylOnset(b, g, R, first)) m = { sig, bar:b + 1, n:m.n + 1 };
   m = { sig, bar, n:m.n }; stepMemo = m; return m.n;
@@ -344,8 +343,8 @@ export function ladderWords(g = S){
   const sp = (LSPANS.find(x => x[0] === g.lspan) || LSPANS[2])[1], sc = lscale(g);
   return sc[0] === 'c' ? `up ${sp} and back` : `${MODES.includes(sc[0]) ? sc[1] : sc[1].toLowerCase()} up ${sp} and back`;
 }
-// How long a ladder's step lasts, in words: "every 8 s" (Tune without drums), "every 2 bars"
-export const ladderEvery = (g = S) => g.mode === 'tune' && !+g.tdrums ? `every ${g.tlsec} s` : `every ${progEvery(g) === 1 ? 'bar' : progEvery(g) + ' bars'}`;
+// How long a ladder's step lasts, in words: "every bar", "every 2 bars"
+export const ladderEvery = (g = S) => `every ${progEvery(g) === 1 ? 'bar' : progEvery(g) + ' bars'}`;
 export function progShort(g = S){
   const p = progOf(progCode(g)), every = ` · every ${progEvery(g)}`;
   if(p[0] === 'ld') return `${ladderWords(g)} · ${ladderEvery(g)}`;
@@ -388,23 +387,17 @@ const ONLY = { b:[2,4], t:[2,4], v:[4], d:[4], r:[4] };
 export const patternOk = (code, M) => { const p = PATTERNS.find(x => x[0] === code); return !!p && !!(M.compound ? p[2] : p[1]) && (!ONLY[code] || ONLY[code].includes(M.top)); };
 export const RAMPS = [['0','Off'],['1-4','+1 every 4'],['2-8','+2 every 8'],['4-8','+4 every 8']];   // bpm every N bars
 
-// ---- Breathe mode (ported from Tide Breath): a pattern of in · hold · out · hold seconds ----
-// [pattern, chip label, home-screen name, icon]
+// ---- a breath (Noise ▸ Pace ▸ Breath; the Breathe mode until v130, ported from Tide Breath): in · hold · out · hold seconds ----
+// [pattern, chip label, name, icon name]
 export const BREATHS = [['4-4-4-4','Box','Box breath','box'],['4-7-8-0','4·7·8','4·7·8 breath','478'],
                         ['5.5-0-5.5-0','Coherent','Coherent breath','coherent'],['4-0-8-0','Long exhale','Long exhale','exhale']];
-export const BDEFAULTS = {pattern:'4-4-4-4', bsound:'wash', bcue:'phase', swell:'60', len:'0'};
 export const PHASES = ['Breathe in', 'Hold', 'Breathe out', 'Hold'];
 export const fmtN = n => (Math.round(n * 2) / 2).toString();
-export const durs = (p = S.pattern) => p.split('-').map(Number);
-export const breath = (p = S.pattern) => BREATHS.find(b => b[0] === p);                       // a named pattern, or undefined
-export const patternLabel = (p = S.pattern) => durs(p).map(fmtN).join('·');
-export const breathLabel = (p = S.pattern) => (breath(p) || [0, patternLabel(p)])[1];        // "4·7·8", "Coherent", or "4·2·6·0"
-export const breathHome = (p = S.pattern) => (breath(p) || [0, 0, patternLabel(p) + ' breath'])[2];
-// ---- Tune mode: the mic listens and draws your pitch over the key's lines ----
-// Instruments: [id, label, semitones from concert to written pitch]. The drone always plays at concert pitch.
-export const INSTS = [['C','Concert',0],['Bb','B♭',2],['Eb','E♭',9],['F','F',7]];
-export const LINES = [['rfo','Root, fifth, octave'],['ro','Root and octave'],['maj','Major scale'],['min','Minor scale']];
-export const TDEFAULTS = {tinst:'C', tlines:'rfo', treg:'auto', tdrone:'wash', tdrums:'0', tlad:'off', tlsec:'8', tlbars:'2', lscale:'c', lspan:'5'};
+export const durs = (p = S.nbr) => p.split('-').map(Number);
+export const breath = (p = S.nbr) => BREATHS.find(b => b[0] === p);                         // a named pattern, or undefined
+export const patternLabel = (p = S.nbr) => durs(p).map(fmtN).join('·');
+export const breathLabel = (p = S.nbr) => (breath(p) || [0, patternLabel(p)])[1];          // "4·7·8", "Coherent", or "4·2·6·0"
+export const breathHome = (p = S.nbr) => (breath(p) || [0, 0, patternLabel(p) + ' breath'])[2];
 // ---- Noise mode (noise.js plays it): a color, a five-band EQ (dB, '.'-joined), waves (period in s, 0 = off) and their
 //      depth (%). The level (nvol) is the phone's own, like the other volumes. ----
 // tosound (a texture or a color), towave, toswell: where a timed session arrives ('' keeps what it started with).
@@ -574,13 +567,9 @@ export function parseGroove(str){
   return out;
 }
 export const CHROMA = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-export const inst = (i = S.tinst) => INSTS.find(x => x[0] === i) || INSTS[0];
-export const writtenKey = (k = S.key, i = S.tinst) => CHROMA[(CHROMA.indexOf(k) + inst(i)[2]) % 12];
-export const tuneLabel = () => `Tune in ${keyLabel(writtenKey())}` + (S.tinst === 'C' ? '' : ` (${inst()[1]})`);      // "Tune in C (B♭)"
-export const tuneHome = () => (S.tinst === 'C' ? '' : inst()[1] + ' ') + `Tune in ${keyShort(writtenKey())}`;        // "B♭ Tune in C": fits under an icon
 
-// what the drone plays depends on the mode: the Wash on/off in Groove, the sound choice in Breathe, on/off in Tune
-export const washWanted = () => S.mode === 'noise' ? S.ndrone !== 'off' : S.mode === 'breathe' ? S.bsound === 'wash' : S.mode === 'tune' ? S.tdrone === 'wash' : S.wash === 'on';
+// whether the drone plays: Drone on in Groove, the drone under the noise in Noise
+export const washWanted = () => S.mode === 'noise' ? S.ndrone !== 'off' : S.wash === 'on';
 
 // The beat-view lab: read before the first render rewrites the URL, and carried along in it afterwards.
 export const LAB = new URLSearchParams(location.search).has('lab');
@@ -600,9 +589,8 @@ export const DESK = new URLSearchParams(location.search).has('desk') || (() => {
 export const LAYERS = !DESK && (new URLSearchParams(location.search).has('layers') || (() => { try{ return localStorage.getItem(LAYERS_ON) === '1'; }catch(e){ return false; } })());
 
 // The live settings. Values are strings as the controls hold them, except bpm.
-// tspeed (seconds across the pitch line) and tcents (show the cents) are per-device, like the volumes.
-// ---- the drone's source in Groove, Breathe and Tune: the Wash, or the harmonic synth (synth.js). Part of each mode's
-//      preset. snotes / stone: the Notes (harmonics of the root) and the Tone (each note's harmonics) as hex levels;
+// ---- the drone's source in Groove: the Wash, or the harmonic synth (synth.js). Part of the
+//      preset (Noise's drone is the Wash). snotes / stone: the Notes (harmonics of the root) and the Tone (each note's harmonics) as hex levels;
 //      soct: the fundamental's octave (1 low · 2 middle · 3 high); stemp: pure or even. A new synth is a reed shruti box. ----
 export const SDEFAULTS = { dsrc:'wash', snotes:'0fb9', stone:'f08050402020101', soct:'2', stemp:'pure' };
 export const synthOn = (g = S) => g.dsrc === 'synth';
@@ -659,14 +647,14 @@ export function synthToken(t){
 
 const LEVELS = { dv:'dvol', bv:'bvol', av:'avol', wv:'wvol', cv:'cvol', nv:'nvol', nd:'ndvol' };
 const LEVEL0 = { dvol:'0.9', bvol:'0.7', avol:'0.5', wvol:'0.6', cvol:'1', nvol:'0.6', ndvol:'0.3' };
-export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...BDEFAULTS, ...TDEFAULTS, ...NDEFAULTS, ...SDEFAULTS, ...LEVEL0, tspeed:'8', tcents:'show', tspec:'off', a4:'440', a4mine:'', kstep:'1', acc:'key', voice:'bass', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
+export const S = { mode:'groove', bpm:96, key:'C', ...DEFAULTS, ...NDEFAULTS, ...SDEFAULTS, ...LEVEL0, a4:'440', a4mine:'', kstep:'1', acc:'key', voice:'bass', sync:'0', snudge:'0', shuf:'', shufmin:'3' };
 
 // Each major key's signature: sharps (+) or flats (−). G♭ is six flats; with note names on Sharps it is written F♯ (keyWritten).
 export const SIG = { C:0, G:1, D:2, A:3, E:4, B:5, Gb:-6, F:-1, Bb:-2, Eb:-3, Ab:-4, Db:-5 };
 export const sigLabel = (n, short = false) => n === 0 ? (short ? 'no ♯ or ♭' : 'no sharps or flats') : short ? `${Math.abs(n)}${n > 0 ? '♯' : '♭'}`
   : `${Math.abs(n)} ${n > 0 ? 'sharp' : 'flat'}${Math.abs(n) === 1 ? '' : 's'}`;
 // ---- Note names (2026-12-01, David: "view as sharps or flats or both globally"): S.acc, the phone's own setting like the
-//      tuning (Drone ▸ Key, Sound ▸ Key, Tune ▸ Key all show it; `ns`/`nf`/`nb` in &d=). 'key' (the default, as before):
+//      tuning (Drone ▸ Key and Noise's Drone ▸ Key show it; `ns`/`nf`/`nb` in &d=). 'key' (the default, as before):
 //      the key menu in flats, notes and chords spelled for the key (C♯ in A, B♭ in F). 'sharp' / 'flat': every black key
 //      named that way, everywhere. 'both': "C♯/D♭" for a key or a single pitch; chords and the staff stay spelled for the
 //      key. The staff always shows a real signature (keyWritten). ----
@@ -826,13 +814,10 @@ export function conform(){
   S.pname = S.prog === 'x' ? cleanName(S.pname) : '';
   if(!LSCALES.some(x => x[0] === S.lscale)) S.lscale = 'c';
   if(!ladderTop(S)) S.lspan = ladderSpans(S).some(x => x[0] === '5') ? '5' : '8';   // the scale has no such note: its 5th, or the octave
-  if(S.tlad !== 'on') S.tlad = 'off';
-  if(!LSECS.includes(S.tlsec)) S.tlsec = '8';
-  if(!['1','2','4','8'].includes(S.tlbars)) S.tlbars = '2';
   if(!tuningOk(S.a4)) S.a4 = '440';
   if(S.a4mine && (!tuningOk(S.a4mine) || TUNINGS.includes(S.a4mine))) S.a4mine = '';
   for(const k in LEVEL0) if(S[k] === '' || !(+S[k] >= 0 && +S[k] <= 1)) S[k] = LEVEL0[k];
-  if(!/^(0|\d+|l\d+|c\d+|@([01]\d|2[0-3]):[0-5]\d)$/.test(S.len) || (S.mode === 'groove' ? S.len[0] === 'c' : S.len[0] === 'l') || (S.mode === 'noise' && !/^(\d+|@.*)$/.test(S.len))) S.len = '0';
+  if(!/^(0|\d+|l\d+|@([01]\d|2[0-3]):[0-5]\d)$/.test(S.len) || (S.mode === 'noise' && S.len[0] === 'l')) S.len = '0';   // loops are Groove's
   if(!NCOLORS.some(c => c[0] === S.ncolor)) S.ncolor = 'pink';
   if(!NMIXES.includes(S.nmix) || !mixNext(S.ncolor)) S.nmix = '0';
   if(!/^-?\d{1,2}(\.-?\d{1,2}){4}$/.test(S.neq)) S.neq = NDEFAULTS.neq;
@@ -856,9 +841,7 @@ export function conform(){
 //      e.g. ?p=72-Eb/b8/d4.1/k1  (b = loop bars, c0 = no count-in, d = drop-out on.off, k = click pattern, w0 = no drone, f = fine %).
 //      A click preset has a c in front: ?p=c132-C/m7.223/k2/r2.8.160/t10 (m = meter.grouping, r = ramp step.every.cap,
 //      t = session length in minutes or tl8 loops, nn / ns = count numbers / syllables). ----
-// Breathe presets: "b-4-7-8-0-C" plus h (hum) / n (no drone), k (count cues) / q (no cues), s45 (swell %), t5 / tc12 (length).
-// Tune presets: "t-Bb" (the concert key: the drone's) plus iBb/iEb/iF (instrument), n (no drone),
-// g72 (drums at 72), lr/lmaj/lmin (root and octave / major / minor scale lines), r1/r2/r3 (lines low / middle / high).
+// Breathe ("b-4-7-8-0-C…") and Tune ("t-Bb…") links are only read now: applyPreset turns them into Noise and Groove.
 export function presetString(mode = S.mode){
   if(mode === 'noise'){                                   // n-pink plus e2.0.-3.-6.-9 (EQ) · w10 (waves, s) · s60 (depth) · t45 (minutes)
     const t = [`n-${S.ncolor}`];
@@ -870,26 +853,6 @@ export function presetString(mode = S.mode){
     if(S.tosound || S.towave !== '' || S.toswell !== '') t.push('a' + S.tosound + (S.towave !== '' ? '.w' + S.towave : '') + (S.toswell !== '' ? '.s' + S.toswell : ''));
     if(S.ndrone !== 'off') t.push('d' + NDCODE[S.ndrone] + '.' + S.key);        // the drone and its key: ds.C, dw.Eb, db.A
     if(S.nbr){ t.push('b' + S.nbr); if(S.ncue === 'count') t.push('k'); else if(S.ncue === 'off') t.push('q'); if(S.nhum === '1') t.push('h'); }   // b4-7-8-0 · k counts / q no cues · h hum
-    return t.join('/');
-  }
-  if(mode === 'tune'){
-    const t = [`t-${S.key}`];
-    if(S.tinst !== 'C') t.push('i' + S.tinst);
-    if(S.tdrone === 'off') t.push('n');
-    t.push(...synthTokens());
-    if(S.tdrums !== '0') t.push('g' + S.tdrums);
-    if(S.tlines !== 'rfo') t.push(S.tlines === 'ro' ? 'lr' : 'l' + S.tlines);
-    if(S.treg !== 'auto') t.push('r' + S.treg);
-    if(S.tlad === 'on') t.push('u' + S.lscale + S.lspan + (S.tlsec === '8' ? '' : '.' + S.tlsec) + (S.tlbars === '2' ? '' : '.b' + S.tlbars));   // uc5, umaj8.12, uc5.b4
-    return t.join('/');
-  }
-  if(mode === 'breathe'){
-    const t = [`b-${durs().map(fmtN).join('-')}-${S.key}`];
-    if(S.bsound === 'hum') t.push('h'); else if(S.bsound === 'off') t.push('n');
-    t.push(...synthTokens());
-    if(S.bcue === 'count') t.push('k'); else if(S.bcue === 'off') t.push('q');
-    if(S.swell !== BDEFAULTS.swell) t.push('s' + S.swell);
-    if(S.len !== '0') t.push('t' + lenToken(S.len));
     return t.join('/');
   }
   const click = isClick(), t = [`${click ? 'c' : ''}${S.bpm}-${S.key}`];
@@ -1031,7 +994,7 @@ export function save(){
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const preset = presetString(), presets = { ...(saved.presets || {}), [S.mode]: preset };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset, presets, key:S.key, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
-                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, voice:S.voice, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
+                                                    wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, voice:S.voice, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
 }
 // The Synth's sound, kept on this phone (2026-12-20, from Astra's review: draw a Synth sound, choose the Wash, reload,
 // choose the Synth again, and the sound you drew was gone, because a preset with the Wash carries no Synth fields and a
@@ -1061,7 +1024,7 @@ export function switchMode(mode){
   if(mode === S.mode) return false;
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const key = S.key, last = (saved.presets || {})[mode];
-  const fresh = mode === 'breathe' ? `b-${BDEFAULTS.pattern}-${key}` : mode === 'noise' ? 'n-pink' : `96-${key}`;
+  const fresh = mode === 'noise' ? 'n-pink' : `96-${key}`;
   if(!applyPreset(last || fresh) || S.mode !== mode) applyPreset(fresh);
   if(S.key !== key){
     S.key = key;
@@ -1074,7 +1037,8 @@ export function switchMode(mode){
 // ---- the phone's own settings travel in a link as a starting point (&d=…, only what isn't default): iOS gives each
 //      home-screen shortcut its own storage, so a shortcut made from this page, or someone opening a shared link for the
 //      first time, adopts each setting it hasn't saved yet, once. Anything saved wins. (The View adds its own: viewer.js.)
-//      a432 tuning (a446.3 matched) · dv/wv/cv/nv volumes in % · ts12 Tune's speed · th cents hidden ----
+//      a432 tuning (a446.3 matched) · dv/wv/cv/nv volumes in % · k4 key steps by 4ths · ns/nf/nb note names · vo… the Voice.
+//      (ts…, th and tg, Tune's speed, cents and spectrogram until v124, are skipped.) ----
 // `mix` (2026-12-15, David: a saved link "did not sound the same"): the levels and the tuning are the link's own, not a
 // starting point. A link with `mix` sets all seven levels and A from its tokens (a missing one is its default), whatever
 // this phone has saved; a link without it (older ones) still only seeds them. The other &d= settings stay starting points.
@@ -1082,9 +1046,6 @@ export function deviceTokens(){
   const t = ['mix'];
   if(S.a4 !== '440') t.push('a' + S.a4);
   for(const [c, k] of Object.entries(LEVELS)) if(Math.abs(+S[k] - +LEVEL0[k]) > 1e-6) t.push(c + Math.round(+S[k] * 100));
-  if(S.tspeed !== '8') t.push('ts' + S.tspeed);
-  if(S.tcents !== 'show') t.push('th');
-  if(S.tspec !== 'off') t.push('tg');
   if(S.kstep === '5') t.push('k4');
   if(S.acc !== 'key') t.push('n' + S.acc[0]);
   if(S.voice !== 'bass') t.push('vo' + S.voice);
@@ -1099,9 +1060,6 @@ function seedDevice(saved){
     let m;
     if((m = /^a(\d{3}(?:\.\d)?)$/.exec(t)) && tuningOk(m[1])){ if(mix || saved.a4 == null){ S.a4 = m[1]; if(!TUNINGS.includes(m[1])) S.a4mine = m[1]; } }
     else if((m = /^(dv|bv|av|wv|cv|nv|nd)(\d{1,3})$/.exec(t))){ const k = LEVELS[m[1]]; if(mix || saved[k] == null) S[k] = String(Math.min(100, +m[2]) / 100); }
-    else if((m = /^ts(4|8|12)$/.exec(t))){ if(saved.tspeed == null) S.tspeed = m[1]; }
-    else if(t === 'th'){ if(saved.tcents == null) S.tcents = 'hide'; }
-    else if(t === 'tg'){ if(saved.tspec == null) S.tspec = 'on'; }
     else if(t === 'k4'){ if(saved.kstep == null) S.kstep = '5'; }
     else if((m = /^vo([a-z]+)$/.exec(t)) && VOICES.some(v => v[0] === m[1])){ if(saved.voice == null) S.voice = m[1]; }
     else if((m = /^n([sfb])$/.exec(t))){ if(saved.acc == null) S.acc = { s:'sharp', f:'flat', b:'both' }[m[1]]; }
@@ -1111,7 +1069,7 @@ export function restore(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   if(CHROMA.includes(saved.key)) S.key = saved.key;   // Noise without a drone omits the key. Any explicit preset key wins.
-  for(const k of ['bars','countin','fine','dvol','bvol','avol','wash','wvol','cvol','nvol','ndvol','drop','click','tspeed','tcents','tspec','a4','a4mine','kstep','acc','voice','sync','snudge','shuf','shufmin']) if(saved[k] != null) S[k] = String(saved[k]);
+  for(const k of ['bars','countin','fine','dvol','bvol','avol','wash','wvol','cvol','nvol','ndvol','drop','click','a4','a4mine','kstep','acc','voice','sync','snudge','shuf','shufmin']) if(saved[k] != null) S[k] = String(saved[k]);
   if(!ACCS.some(a => a[0] === S.acc)) S.acc = 'key';
   seedDevice(saved);
   if(S.click === 'on') S.click = '1';                   // saved before the click had patterns
