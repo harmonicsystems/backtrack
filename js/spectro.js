@@ -1,6 +1,6 @@
 // Live spectrograms: what an analyser hears, scrolling right to left on a note axis (log frequency: an octave is the
-// same height everywhere), brighter where it's louder. Tune draws one behind your pitch line from the mic; Groove's
-// View ▸ Spectrogram draws one of the app's own output from the output EQ's analyser. Light on purpose: the browser's
+// same height everywhere), brighter where it's louder. Groove's View ▸ Spectrogram
+// draws one of the app's own output from the output EQ's analyser. Light on purpose: the browser's
 // own FFT (getFloatFrequencyData) at most 30 times a second, one column of pixels written per read into a small
 // ring canvas, and each frame one or two scaled drawImage calls. Nothing allocates per frame. No DOM, no settings.
 const RATE = 30;                                   // columns a second

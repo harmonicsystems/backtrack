@@ -1,5 +1,5 @@
 // Everything on screen: readouts, the circle and the four-beat view, the Setup sheet, night mode, the shortcut card.
-import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, STUDY, LAYERS, DESK, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
+import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, STUDY, LAYERS, DESK, BREATHS, PHASES, durs, fmtN, breathLabel, patternLabel,
          isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, npace, noiseBreathLine, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, CHORDS, chordOf, chordSuffix, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, noiseSlope, colorWords, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
@@ -40,7 +40,6 @@ export function swap(el, text, dir){
 }
 
 export function initControls(){
-  $('pchips').innerHTML = BREATHS.map(([p, label]) => `<button class="btn" data-p="${p}">${label}</button>`).join('');
   $('nbpat').innerHTML = BREATHS.map(([p, label]) => `<button class="btn" data-np="${p}">${label}</button>`).join('');
   $('ncolors').innerHTML = NCOLORS.map(([c, label]) => `<button class="btn" data-ncolor="${c}">${label}</button>`).join('');
   $('ndrone').innerHTML = NDRONES.map(([d, label]) => `<button class="btn" data-nd="${d}">${label}</button>`).join('');
@@ -179,10 +178,10 @@ function renderTape(){
   if($('tapenote').textContent !== note) $('tapenote').textContent = note;
   tapeGrain($('tapegrain'), S.mode === 'groove' && where ? { where: S.fxt, hiss: +S.fxth / 100, wow: +S.fxtw / 100, flut: +S.fxtf / 100, sat: +S.fxts / 100, age: +S.fxta / 100 } : null);
 }
-// The tuning menus (Drone, Sound; Layers copies Drone's): the three standard A's, plus the one matched to your
-// instrument (Setup ▸ Drone ▸ Sing ▸ Tune A to it) once there is one.
+// The tuning menu (Drone; Layers and the Desk copy it): the three standard A's, plus the one matched to your
+// instrument (Setup ▸ Sing ▸ Tune A to it) once there is one.
 function tuningMenus(){
-  for(const id of ['ga4', 'ba4']){
+  for(const id of ['ga4']){
     const sel = $(id); let o = sel.querySelector('option[data-mine]');
     if(!S.a4mine){ if(o) o.remove(); continue; }
     if(!o){ o = document.createElement('option'); o.dataset.mine = ''; sel.append(o); }
@@ -219,9 +218,9 @@ function renderVowel(){
 }
 export function render(){
   renderFx(); renderMotion(); renderVowel(); renderTape(); renderShuffle(); renderBass();
-  const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', noise = S.mode === 'noise';
+  const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
-  const brOn = noise && S.nbr ? 'on' : '';                            // Noise breathing: Breathe's curve, pictures and View row
+  const brOn = noise && S.nbr ? 'on' : '';                            // Noise breathing: the breath's curve, pictures and View row
   if(document.body.dataset.mode !== S.mode || (document.body.dataset.breath || '') !== brOn){ document.body.dataset.mode = S.mode; document.body.dataset.breath = brOn; syncTabs(); }
   const snd = S.sound === 'click' && S.beat ? 'machine' : S.sound;   // the Sound switch: Drums | Click | Machine (a beat on the click's timeline)
   document.body.dataset.sound = snd;
@@ -229,10 +228,10 @@ export function render(){
   if(go.dataset.running !== 'true') go.setAttribute('aria-label', 'Start');
   // controls follow the state (links and restores change it without touching them)
   if(gi >= 0) tempo.value = gi; $('bpmfree').value = S.bpm;
-  for(const id of ['bars','countin','fine','dvol','key','wvol','drop','bcue','swell','cvol','count','prog','pbars','nvol','ndvol','nwave','nswell','kstep','sync','snudge']) $(id).value = S[id];
+  for(const id of ['bars','countin','fine','dvol','key','wvol','drop','cvol','count','prog','pbars','nvol','ndvol','nwave','nswell','kstep','sync','snudge']) $(id).value = S[id];
   fillProg(); $('prog').value = S.prog === 'x' && S.pname && keptFind(S.pname) ? '~' + keptFind(S.pname).n : S.prog;   // (after the menu is rebuilt) one of yours shows by its name
-  const synth = S.dsrc === 'synth';                                // each mode's Drone menu: Wash · Synth · Off (Hum in Breathe)
-  $('wash').value = S.wash === 'off' ? 'off' : S.dsrc; $('bsound').value = S.bsound === 'wash' ? S.dsrc : S.bsound;
+  const synth = S.dsrc === 'synth';                                // Groove's Drone menu: Wash · Synth · Off
+  $('wash').value = S.wash === 'off' ? 'off' : S.dsrc;
   renderSynth(); renderChords();
   // Noise: the color and texture chips, the EQ, the timer (a link's other minutes get their own menu line)
   const tex = textureOf();
@@ -259,9 +258,9 @@ export function render(){
   $('nkey').disabled = $('ndvol').disabled = S.ndrone === 'off';
   $('ndnote').textContent = S.nbr && droneFollows() ? (S.ndrone === 'with' ? 'Breathing, the drone rises and brightens with each in-breath and sinks on the out-breath.' : 'Breathing, the drone comes up as you breathe out and tucks under as you breathe in.')
     : (NDRONES.find(d => d[0] === S.ndrone) || NDRONES[0])[2] + (droneFollows() && S.nwave === '0' ? ' Waves are off, so for now it stays steady.' : '');
-  // the session length: minutes, loops or cycles, or a time of day (the time field shows beside the menu)
+  // the session length: minutes or loops (Groove), or a time of day (the time field shows beside the menu)
   const at = S.len[0] === '@';
-  for(const [sel, f, inp, row] of [['len', 'lenatf', 'lenat', 'lenrow'], ['blen', 'blenatf', 'blenat', null], ['nlen', 'nlenatf', 'nlenat', null]]){
+  for(const [sel, f, inp, row] of [['len', 'lenatf', 'lenat', 'lenrow'], ['nlen', 'nlenatf', 'nlenat', null]]){
     $(f).hidden = !at; if(row){ $(row).classList.toggle('two', !at); $(row).classList.toggle('three', at); }
     if(at){ $(sel).value = '@'; $(inp).value = S.len.slice(1); }
   }
@@ -278,13 +277,9 @@ export function render(){
   const spans = ladderSpans().map(x => `<option value="${x[0]}">${x[1]}${ladderFits({ ...S, lspan:x[0] }) ? '' : ' · Synth'}</option>`).join('');
   for(const id of ['lspan']){ const el = $(id); if(el.dataset.html !== spans){ el.dataset.html = spans; el.innerHTML = spans; } el.value = S.lspan; }
   $('lscale').value = S.lscale;
-  $('bkey').value = S.key; $('bwvol').value = S.wvol;
-  durs().forEach((v, i) => $('d' + i).value = fmtN(v));             // rendered on change only, so this also corrects a rejected or clamped entry
-  document.querySelectorAll('#pchips [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === S.pattern));
-  $('swellrow').hidden = S.bsound !== 'wash';
   tuningMenus();
   accNames();
-  $('ga4').value = $('ba4').value = S.a4;                           // the tuning: one setting, a menu in each mode
+  $('ga4').value = S.a4;                                            // the tuning: one setting, for every mode
   // sound, meter and grouping
   document.querySelectorAll('#soundsw [data-sound]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sound === snd));
   if(S.beat){ $('mbeat').value = beatOf(S.beat).id; $('mkit').value = kitOf(S.kit).id; }   // (the beat's note shows on the Click panel, as a feel's does)
@@ -323,12 +318,11 @@ export function render(){
     : GROOVES.map(([t, g]) => `<option value="${t}">${t} · ${g}</option>`).join('')); }
   pickOption(tob, S.tobpm, `${S.tobpm} bpm`); $('tokey').value = S.tokey;
   // the session length (a link can carry a count the menus don't offer: it gets its own line)
-  const isL = S.len[0] === 'l', isC = S.len[0] === 'c';
-  if(!at){ pickOption($('len'), isC ? '0' : S.len, lenLabel()); pickOption($('blen'), isL ? '0' : S.len, lenLabel()); }
+  if(!at) pickOption($('len'), S.len, lenLabel());
   document.querySelectorAll('input[type=range]').forEach(fill);
 
-  $('code').textContent = noise ? noiseName() + (S.len !== '0' ? ` · ${lenLabel()}` : '') : breathe ? `${patternLabel()} · ${k}` : S.beat ? `${S.bpm} bpm · ${describe().short} · ${k}` : click ? `${S.bpm} bpm · ${M.label} · ${k}` : `${S.bpm} bpm · ${k}`;
-  $('countlabel').textContent = breathe ? 'Cycles' : 'Bars'; $('countwrap').hidden = noise;
+  $('code').textContent = noise ? noiseName() + (S.len !== '0' ? ` · ${lenLabel()}` : '') : S.beat ? `${S.bpm} bpm · ${describe().short} · ${k}` : click ? `${S.bpm} bpm · ${M.label} · ${k}` : `${S.bpm} bpm · ${k}`;
+  $('countwrap').hidden = noise;
   const preset = presetString();
   $('hashview').textContent = '?p=' + preset;
   audSync();
@@ -343,18 +337,12 @@ export function render(){
     swap($('ptitle'), noiseName(), 'fade');
     swap($('partist'), (S.nbr ? noiseBreathLine().replace(/^./, c => c.toUpperCase()) : S.nwave !== '0' ? `Waves every ${S.nwave} s` : 'Steady') + (S.len !== '0' ? (at ? ` · ${lenLabel()}` : ` · ${S.len} min timer`) : '') + (nto && S.len !== '0' ? ` · to ${nto.line}` : '') + (S.ndrone !== 'off' ? ' · ' + noiseDroneLine().replace(' · with', ' with').replace(' · between', ' between') : ''), 'fade');
     setMeta(noiseName());
-  } else if(breathe){
-    swap($('ptitle'), breathLabel(), 'fade');
-    swap($('partist'), (S.bsound === 'wash' ? `${droneWord()} in ${k}` : S.bsound === 'hum' ? `Hum on exhale in ${k}` : 'Silent') + (S.bsound === 'off' ? '' : tuningTag()), 'fade');
-    setMeta(`${breathLabel()} · ${k}`);
-    drawCurve(durs());
   } else {
     swap($('ptitle'), titleLine(S.bpm), 'fade');
     const [on, off] = S.drop.split('-').map(Number);
     swap($('partist'), (S.wash === 'on' ? droneLine(S, k) + tuningTag() : click ? (d.silent ? 'Screen only' : 'Click only') : 'Drums only') + (on ? ` · ${on} on / ${off} off` : '') + (S.len !== '0' && arriveLine() ? ` · ${arriveLine()}` : ''), 'fade');
     setMeta(metaLine(S.bpm));
   }
-  $('swellout').textContent = S.swell; $('bwvolout').textContent = Math.round(S.wvol * 100);
   $('fineout').textContent = (S.fine > 0 ? '+' : '') + S.fine + '%';
   $('dvolout').textContent = Math.round(S.dvol * 100); $('wvolout').textContent = Math.round(S.wvol * 100); $('cvolout').textContent = Math.round(S.cvol * 100);
  
@@ -415,7 +403,7 @@ const ACCTAG = { sharp:'♯ names', flat:'♭ names', both:'♯/♭ names' }, PA
 const glanceHooks = { load(){}, async sessions(){ return []; } };
 export const setGlanceHooks = h => Object.assign(glanceHooks, h);
 function renderGlance(){
-  const k = keyLabel(), click = isClick(), M = meter(), breathe = S.mode === 'breathe', noise = S.mode === 'noise', synth = S.dsrc === 'synth';
+  const k = keyLabel(), click = isClick(), M = meter(), noise = S.mode === 'noise', synth = S.dsrc === 'synth';
   if(noise){
     // Noise: the color (its icon) and texture, the level; the EQ's shape; the waves; the timer
     const tex = textureOf(), color = colorWords(), eq = eqOf();
@@ -429,7 +417,7 @@ function renderGlance(){
       : S.nwave === '0' ? gcell(gword('Still'), 'steady') : gcell(gnum(S.nwave) + gword('s'), `waves · depth ${S.nswell}`));
     const nto = noiseTo(), at = S.len[0] === '@';
     gput('gv-ntimer', S.len === '0' ? gcell(gword('Off'), 'no timer') : gcell(at ? gword(lenLabel().replace('until ', '')) : '<i class="gring"></i>' + gnum(S.len), (at ? 'ends' : 'min') + (nto ? ` · to ${nto.name || 'other waves'}` : ' · fades out')));
-  } else if(!breathe){
+  } else {
     // Groove: the tempo (its stop on the seven-groove scale when the drums play), the drums' level
     const scale = `<i class="gscale">${TEMPOS.map(t => `<i${t === S.bpm ? ' class="on"' : ''}></i>`).join('')}</i>`;
     gput('gv-groove', gcell(gnum(S.bpm) + (click ? '' : scale), `bpm · ${describe().long}`)
@@ -453,13 +441,6 @@ function renderGlance(){
     gput('gv-practice', gcell(gnum(S.bars) + sq, (on ? `bars · ${on} on ${off} off` : 'bars') + (S.countin === '0' ? ' · no count-in' : ''))
       + (S.len === '0' ? (r ? gcell(gnum(r.cap), `ramp to · bpm`) : gcell(gword('Open'), 'no timer'))
          : gcell(at ? gword(lenLabel().replace('until ', '')) : '<i class="gring"></i>' + gnum(S.len.replace('l', '')), (at ? 'ends' : isL ? 'loops' : 'min') + (r ? ` · ramp to ${r.cap}` : arr ? ` · ${arr}` : ''))));
-  } else if(breathe){
-    const isC = S.len[0] === 'c', at = S.len[0] === '@', b = breath();
-    gput('gv-pattern', gcell(gnum(patternLabel()), b ? b[2].toLowerCase() : 'seconds in · hold · out · hold')
-      + (S.len === '0' ? '' : at ? gcell(gword(lenLabel().replace('until ', '')), 'ends') : gcell('<i class="gring"></i>' + gnum(S.len.replace('c', '')), isC ? 'cycles' : 'min')));
-    const snd = S.bsound === 'wash' ? (synth ? droneWord().toLowerCase() : 'wash') : S.bsound === 'hum' ? 'hum on the out-breath' : 'silent';
-    const cue = S.bcue === 'phase' ? 'cues' : S.bcue === 'count' ? 'counts' : 'no cues';
-    gput('gv-sound', gcell(gbadge(k), `${snd} · ${cue}` + (S.a4 === '440' ? '' : ` · A ${S.a4}`)) + (S.bsound === 'wash' ? gcell(gbar(+S.wvol), `${synth ? 'synth' : 'wash'} ${pct(+S.wvol)} · swell ${S.swell}`) : ''));
   }
   if(!noise || S.nbr){
     gput('gv-view', viewText[0] ? gcell(gword(viewText[0]), viewText[1]) + gtags(viewText[2] || []) : '');
@@ -475,7 +456,7 @@ const RARE_ON = {
   click: () => S.click !== 'off' || S.sync === '1',
   practice: () => S.len !== '0' || S.ramp !== '0' || !!S.tobpm || !!S.tokey || S.drop !== '0-0' || S.countin === '0' || S.bars !== '16',
   prog: () => programming().on,
-  neq: () => eqOf().some(v => v),                       // Noise (v128): the EQ when shaped, the timer when set
+  neq: () => eqOf().some(v => v),                       // Noise (v130): the EQ when shaped, the timer when set
   ntimer: () => S.len !== '0',
 };
 let quietShown = '';
@@ -578,9 +559,8 @@ if(!isIOS){ manifestLink = document.createElement('link'); manifestLink.rel = 'm
 // so the Setup list's Recents can show a played setup as its tile.
 export function homeInfo(){
   const k = keyShort();
-  const name = S.mode === 'noise' ? noiseName() : S.mode === 'breathe' ? breathHome() : grooveHome(S, k);
-  const icon = S.mode === 'noise' ? `icons/n/${S.ncolor}.png` : S.mode === 'breathe' ? `icons/b/${(breath() || [0, 0, 0, 'custom'])[3]}.png`
-    : isClick() ? `icons/c/${S.bpm}.png` : `icons/p/${S.bpm}-${S.key}.png`;
+  const name = S.mode === 'noise' ? noiseName() : grooveHome(S, k);
+  const icon = S.mode === 'noise' ? `icons/n/${S.ncolor}.png` : isClick() ? `icons/c/${S.bpm}.png` : `icons/p/${S.bpm}-${S.key}.png`;
   return { name, icon };
 }
 // Note names (S.acc, one setting with a small menu beside each Key): the menus' short text, and the key menus' names
@@ -588,8 +568,8 @@ let accShown = '';
 function accNames(){
   if(accShown === S.acc) return; accShown = S.acc;
   const short = { key:'by key', sharp:'♯', flat:'♭', both:'♯/♭' }[S.acc], word = (ACCS.find(a => a[0] === S.acc) || ACCS[0])[1];
-  for(const id of ['gacc', 'bacc', 'nacc']){ const sel = $(id); sel.value = S.acc; sel.previousElementSibling.textContent = short; sel.setAttribute('aria-label', `Note names: ${word}`); }
-  for(const id of ['key', 'bkey', 'nkey']) for(const o of $(id).options) o.textContent = keyLabel(o.value);
+  for(const id of ['gacc', 'nacc']){ const sel = $(id); sel.value = S.acc; sel.previousElementSibling.textContent = short; sel.setAttribute('aria-label', `Note names: ${word}`); }
+  for(const id of ['key', 'nkey']) for(const o of $(id).options) o.textContent = keyLabel(o.value);
   for(const o of $('tokey').options) if(o.value) o.textContent = keyLabel(o.value);
 }
 function homeScreen(preset){
@@ -618,13 +598,11 @@ const audKey = () => [presetString(), S.a4, S.dvol, S.bvol, S.avol, S.wvol, S.cv
 const mbOf = bytes => `${Math.max(1, Math.round(bytes / 1048576))} MB`;
 function audible(){                                                // a silent setup makes no file
   if(S.mode === 'noise') return true;
-  if(S.mode === 'breathe') return (S.bsound === 'wash' && +S.wvol > 0) || S.bsound === 'hum' || S.bcue !== 'off';
   const st = setupOf(S);
   return ((st.sound === 'drums' || st.beat) && +S.dvol > 0) || (S.wash === 'on' && +S.wvol > 0) || (S.bass !== 'off' && +S.bvol > 0) || (S.arp !== 'off' && +S.avol > 0) || (+S.cvol > 0 && Array.from(st.cells).some(c => c > 0));
 }
 function audWhat(){
-  if(S.mode === 'noise'){ const to = noiseTo(); return to ? `A WAV moving to ${to.name || 'other waves'}` : 'A WAV that loops seamlessly'; }
-  if(S.mode === 'breathe') return 'A WAV that ends after a full breath';
+  if(S.mode === 'noise'){ const to = noiseTo(); return to ? `A WAV moving to ${to.name || 'other waves'}` : S.nbr ? `A WAV breathing ${breathLabel(S.nbr)}` : 'A WAV that loops seamlessly'; }
   return arriveLine() ? `A WAV moving ${arriveLine()}` : 'A WAV that ends on a phrase';
 }
 function audSync(){
@@ -713,7 +691,7 @@ export const face = {
     go.setAttribute('aria-label', on ? 'Stop' : 'Start'); go.dataset.running = String(on); document.body.dataset.running = String(on);
     $('sheetgo').setAttribute('aria-label', on ? 'Stop' : 'Start');
     put(hint, 'Tap the circle to stop');
-    if(on){ delete document.body.dataset.still; beats.setAttribute('aria-label', 'Stop'); put($('bhint'), 'Tap anywhere to stop'); put(word, S.mode === 'breathe' || (S.mode === 'noise' && S.nbr) ? 'Breathe in' : S.mode === 'noise' ? noiseName() : 'Loading'); put(barno, '·'); return; }
+    if(on){ delete document.body.dataset.still; beats.setAttribute('aria-label', 'Stop'); put($('bhint'), 'Tap anywhere to stop'); put(word, S.mode === 'noise' && S.nbr ? 'Breathe in' : S.mode === 'noise' ? noiseName() : 'Loading'); put(barno, '·'); return; }
     go.classList.remove('beat','down','rest','faded'); beats.classList.remove('rest','count'); cells.forEach(c => c.classList.remove('on'));
     put(word, 'Tap to start'); dots.forEach(d => d.classList.remove('on')); litCell = litBeat = -1; face.drone('');
     pulse.style.transform = ''; tfill.style.transform = ''; lightCurve(-1);
@@ -731,7 +709,7 @@ export const face = {
     const t = !info ? '' : info.sec != null ? (info.sec > 60 ? `${Math.ceil(info.sec / 60)} min left` : 'Last minute') : info.count > 1 ? `${info.count} ${info.unit}s left` : `Last ${info.unit}`;
     put(hint, t ? `${t} · Tap the circle to stop` : 'Tap the circle to stop'); put($('bhint'), t ? `${t} · tap anywhere to stop` : 'Tap anywhere to stop');
   },
-  // Breathe: w = where() — the disc (and the full-screen tide) is the breath, eased exactly like the swell you hear
+  // Noise breathing: w = where() — the disc (and the full-screen tide) is the breath, eased exactly like what you hear
   breath(w){
     const sc = .55 + .45 * w.h;
     pulse.style.transform = tfill.style.transform = `scale(${sc.toFixed(4)})`;
@@ -1081,11 +1059,10 @@ function renderTones(){
 }
 function renderSynth(){
   if(!noteBars) return;
-  const on = S.dsrc === 'synth', gOn = on && S.wash === 'on', bOn = on && S.bsound === 'wash';
+  const gOn = S.dsrc === 'synth' && S.wash === 'on';
   const label = `<span>${toneName()} · ${notesName()}</span><span aria-hidden="true">›</span>`;
-  for(const id of ['gsynth', 'bsynth']) if($(id).dataset.label !== label){ $(id).dataset.label = label; $(id).innerHTML = label; }
+  if($('gsynth').dataset.label !== label){ $('gsynth').dataset.label = label; $('gsynth').innerHTML = label; }
   $('gsynth').hidden = !gOn; document.querySelector('#panel-drone .tones').hidden = gOn;   // a synth is its own reference tone
-  $('bsynthf').hidden = !bOn;
   document.querySelectorAll('#synthsw [data-sv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sv === sview));
   $('sv-notes').hidden = sview !== 'notes'; $('sv-tone').hidden = sview !== 'tone';
   const np = notesPreset(S.snotes), tp = tonePreset(S.stone);

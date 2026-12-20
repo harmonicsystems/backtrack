@@ -17,7 +17,7 @@ let src = null, out = null, schedTimer = 0, scheduled = 0;   // scheduled = bars
 const muteAt = new Map();                                     // bar → drum level scheduled for it (1 playing, 0 drop-out)
 // A routine's glide crosses loops: curLoop is the recording playing (its bpm), prep the next one decoding ahead.
 let curLoop = 0, prep = null, lastRate = 0;
-// The groove's settings: S in Groove mode; Tune's drums pass their own (a plain 16-bar loop, no count-in or drop-outs).
+// The groove's settings: S (grooveStart's g; Tune's drums passed their own until v124).
 let G = S;
 
 export const barIsRest = bar => restIn(G.drop, bar);
@@ -37,7 +37,7 @@ const liveT = () => ({ t0: clock.t0, click: (t, f, l) => clickAt(ctx, clickDest(
 // an open hat scheduled in an earlier pass.
 let mk = null; const mT = { open:[] };
 const liveM = tl => Object.assign(mT, { c:ctx, dest:machDest(), t0:clock.t0, kit: mk && mk.id === tl.setup.kit ? mk.kit : null });
-// The bass (bass.js): Groove's own line (not Tune's drums), on the chord the drone's progression has for each bar.
+// The bass (bass.js): Groove's own line, on the chord the drone's progression has for each bar.
 const bassOn = () => G === S && S.mode === 'groove' && !!lineFor(S);
 const liveB = tl => ({ c:ctx, dest:bassDest(), t0:clock.t0, line:lineFor(S), swing: tl.setup.beat ? beatOf(tl.setup.beat).swing : 50, rest:barIsRest,
   chordAt: b => ({ pc: PC[droneAt(b, S, walk()).note], iv: chordOf(progChord(b, S))[2] }), hz: m => 440 * Math.pow(2, (m - 69) / 12) * tuning() });
@@ -72,13 +72,12 @@ export async function machineChange(onUnavailable){
   rescheduleFromNextBar();
 }
 
-// ---- a drone progression (Groove's, or Tune's ladder: progCode(S) knows which; the drone's settings are always S,
-//      whatever groove G plays): the Wash moves on bar b's line
+// ---- a drone progression (progCode(S)): the Wash moves on bar b's line
 //      exactly when bar b's drone differs from bar b−1's. Each bar is issued once (a pattern change mid-session
 //      reschedules bars, and must not move the drone twice). ----
 const droneIssued = new Set();
 const walking = () => !!(clock.tl && clock.tl.routine && clock.tl.routine.to !== clock.tl.routine.from);   // a routine's key walk
-const moving = () => (G === S ? S.mode === 'groove' : S.mode === 'tune') && (progCode(S) !== 'off' || walking()) && washWanted();
+const moving = () => G === S && S.mode === 'groove' && (progCode(S) !== 'off' || walking()) && washWanted();
 export const walk = () => clock.tl ? clock.tl.routine : null;   // the session's routine (the walk for droneAt), if any
 // The key or the drone changed mid-session: issue the moves again for the bars already on the clock (washStart has just
 // put the current bar's drone back; the moves it queued before were dropped with the old drone).

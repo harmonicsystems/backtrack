@@ -7,12 +7,12 @@ import { makeOutEq } from './outeq.js';
 
 export let ctx = null;
 let fx = null;   // the backing's effects (fx.js), built with each context
-// wash → swellLP (brightness) → swellAmp (level) → master: flat in Groove, the breath's swell in Breathe.
+// wash → swellLP (brightness) → swellAmp (level) → master: flat in Groove, Noise's waves or breath when the drone follows.
 // Everything a session plays (drums, click, the drone's swell chain, the breath cues) runs through bus.session, so a
 // session length can fade the whole thing out on the audio clock; reference tones go straight to master.
 export const bus = { master:null, session:null, drums:null, wash:null, click:null, swellLP:null, swellAmp:null, noise:null, bass:null, arp:null };   // noise: Noise mode (noise.js); bass: bass.js's line (dry, into the session's fade)
 
-// The transport (app.js) tells the engine what "playing" means (and what else keeps it busy while stopped: Tune's
+// The transport (app.js) tells the engine what "playing" means (and what else keeps it busy while stopped: Sing's
 // mic); the engine reports outside pauses back.
 const hooks = { running: () => false, held: () => false, busy: () => false, drone: () => null, voicing: () => null, hold(){}, unhold(){} };
 export function setHooks(h){ Object.assign(hooks, h); }
@@ -222,7 +222,7 @@ export function getBuf(n){
 //      begin in time order however long each recording takes to decode. ----
 const XF = 4, EQ_IN = Float32Array.from({length:32}, (_, i) => Math.sin(i / 31 * Math.PI / 2)), EQ_OUT = EQ_IN.slice().reverse();
 let chains = [], washGen = 0, washQ = Promise.resolve();
-// The tuning retunes the drone in every mode (A = 442: +7.9 cents, 432: −31.8), and Tune draws its lines for that A4.
+// The tuning retunes the drone in every mode (A = 442: +7.9 cents, 432: −31.8).
 export const washRate = tuning;
 // Phase (Setup ▸ Drone ▸ Motion): a twin of each voice plays the same recording a little slower, so at the root it
 // sounds `hz` lower and the two drift in and out of step `hz` times a second (higher partials faster): tape phasing,
@@ -267,7 +267,7 @@ function chainEnd(c, t, d){
 const liveChain = () => chains.filter(c => !c.done).pop();
 // The drone playing now (or about to): its recording and pitch shift, the progression's own terms (washRate() aside).
 export const droneNow = () => { if(bank) return bank.d; const c = liveChain(); return c ? { key: c.key, rate: c.rate / washRate() } : null; };
-// ---- the synth drone (S.dsrc = 'synth'): a bank from synth.js into bus.wash, so the Drone level, Breathe's swell, the
+// ---- the synth drone (S.dsrc = 'synth'): a bank from synth.js into bus.wash, so the Drone level, Noise's swell, the
 //      session fade and the x-ray's meter treat it as they do the Wash. Nothing to decode, so it starts and moves at once.
 let bank = null;
 // Where the drone starts when no bar is under way: the progression's first step (the key itself, unless a progression
@@ -291,7 +291,7 @@ export const synthNotes = () => {
 };
 export const synthTone = () => { if(bank) bank.morph(synthSpec(), bank.at(ctx.currentTime + .03)); };
 // Start the drone: the progression's drone for the bar playing (hooks.drone), otherwise the key's. Resolves once it's
-// on the clock (Tune re-learns the room's floor after it).
+// on the clock.
 export function washStart(fade){
   if(!washWanted()) return Promise.resolve();
   if(S.dsrc === 'synth' && S.mode !== 'noise'){ washGen++; synthStart(fade); return Promise.resolve(); }   // (under the noise it's always the Wash)

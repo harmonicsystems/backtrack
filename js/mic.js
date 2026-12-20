@@ -1,12 +1,12 @@
-// Tune's microphone: one shared stream, opened only while Tune listens (or for a moment to name the inputs), and
-// which input to use. Nothing is recorded or stored: Tune reads the mic through an analyser (app.js).
+// Sing's microphone (and the voice study's): one shared stream, opened only while something listens (or for a moment
+// to name the inputs), and which input to use. Nothing is recorded or stored: Sing reads the mic through an analyser.
 import { ctx, unlock, ensureCtx, setRouting, setAudioSession, idle, emit } from './audio.js';   // (ensureCtx: listing mics mustn't wake the audio)
 
 const LAST = 'backtrack-mic-last';
 const readJSON = k => { try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ return null; } };
 export const currentInput = () => mic ? mic.input : (readJSON(LAST) || '');   // the live input's label, or the last one used
-// ---- the mic: one shared stream, open only while something holds a lease on it (Tune listening, Find mics).
-//      Voice processing is off: it mangles instruments, and Tune wants the voice as it is. ----
+// ---- the mic: one shared stream, open only while something holds a lease on it (Sing listening, the voice study, Find mics).
+//      Voice processing is off: it mangles instruments, and Sing wants the voice as it is. ----
 let mic = null, opening = null, routeTimer = 0;
 const micHooks = { ended(){}, input(){} };
 export const setMicHooks = h => Object.assign(micHooks, h);

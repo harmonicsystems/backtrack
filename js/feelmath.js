@@ -89,7 +89,7 @@ export function harmonicDb(spec, binHz, f0, k){
 // ---- one frame: { db, voiced, f0, clarity, cents, harm } ----
 // x: the newest time-domain samples (any length ≥ PITCH_SAMPLES); spec: the analyser's dB per bin (bin i at i·sr/fftSize);
 // roomDb: the room just before the hold (null: no gate on level). The detector gets no drone guard: the voice sings the
-// drone's own pitch class here, which Tune's guard exists to ignore; the room gate keeps the drone's leak out instead.
+// drone's own pitch class here, which the tracker's drone guard exists to ignore; the room gate keeps the drone's leak out instead.
 export function frame(x, sr, spec, fftSize, { midi, a4 = 440, roomDb = null } = {}){
   const db = rmsDb(x), out = { db, voiced: false, f0: null, clarity: 0, cents: null, harm: null };
   if(roomDb != null && !(db >= roomDb + GATE_DB)) return out;
