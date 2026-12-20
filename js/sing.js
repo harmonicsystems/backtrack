@@ -11,7 +11,7 @@
 // The mic opens in the tap that opened the panel (getUserMedia must), and closes when the panel goes, the page hides,
 // the context stops running (a call, the lock screen), or Stop listening. Nothing is recorded or kept.
 import { ctx, hush } from './audio.js';
-import { openMic, releaseMic, micSource } from './mic.js';
+import { openMic, releaseMic, micSource, listMics, findMics, micPick, setMicPick, micOpen, builtinMic, findBuiltin, currentInput } from './mic.js';
 import { createTracker } from './pitch.js';
 import { createOrb } from './orb.js';
 import { S, keyLabel, a4Of } from './state.js';
@@ -74,6 +74,7 @@ async function listen(){
   lp.type = 'lowpass'; lp.frequency.value = 4000; lp.Q.value = .707; an.fftSize = 2048; sink.gain.value = 0;   // silent, but it must reach the destination to run
   micSource(cap).connect(lp).connect(an).connect(sink).connect(ctx.destination);
   L = { cap, graph:{ lp, an, sink, buf: new Float32Array(an.fftSize) }, tracker: createTracker(), run:[], t0: performance.now() / 1000 };
+  refreshMics();                                                      // the browser names the inputs once the mic is on
 }
 function loop(){ if(!raf) raf = requestAnimationFrame(frame); }
 function frame(now){
@@ -148,4 +149,40 @@ export function initSing(h){
   $('singgo').addEventListener('click', () => { if(box().dataset.state !== 'idle'){ stop(); state('idle'); } else listen(); });
   document.addEventListener('visibilitychange', () => { if(document.hidden && L){ stop(); state('idle'); } });
   new MutationObserver(() => orb.theme()).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+}
+
+// ---- which microphone: the phone's own (the default: with AirPods, iOS would otherwise use theirs and turn them into a
+//      call-quality headset), Automatic, or another named input. Browsers only name inputs once the mic has been on in
+//      this page load, so until then the list is the default, Automatic and any saved choice; "Find mics" opens it briefly. ----
+export async function refreshMics(){ fillMics(await listMics()); }
+function fillMics(list){
+  const b = (list.length && findBuiltin(list)) || builtinMic();
+  let pick = micPick();
+  if(pick && pick !== 'auto' && !list.some(d => d.deviceId === pick.id)){   // same mic, new id (e.g. another home-screen app): keep the choice
+    const same = list.find(d => d.label === pick.label); if(same){ pick = { id:same.deviceId, label:same.label }; setMicPick(pick); }
+  }
+  const opts = [['', `${b ? b.label : 'Built-in mic'} (recommended)`], ['auto', 'Automatic (AirPods’ own mic when connected)'],
+    ...list.filter(d => !b || d.deviceId !== b.id).map(d => [d.deviceId, d.label])];
+  if(pick && pick !== 'auto' && !opts.some(o => o[0] === pick.id)) opts.push([pick.id, pick.label]);
+  const val = !pick ? '' : pick === 'auto' ? 'auto' : pick.id;
+  document.querySelectorAll('.micsel').forEach(sel => { sel.replaceChildren(...opts.map(([v, t]) => new Option(t, v))); sel.value = val; });
+  document.querySelectorAll('.micfind').forEach(el => el.hidden = list.length > 0);
+  const now = currentInput();                                              // what's actually live (or was, last time)
+  document.querySelectorAll('.micnow').forEach(el => el.textContent = now ? `${micOpen() ? 'Listening with' : 'Last used'}: ${now}` : '');
+}
+export function initMicPicker(){
+  document.querySelectorAll('.micsel').forEach(sel => sel.addEventListener('change', () => {
+    const o = sel.selectedOptions[0];
+    setMicPick(sel.value === 'auto' ? 'auto' : sel.value ? { id:sel.value, label:o.textContent } : null);
+    document.querySelectorAll('.micsel').forEach(s => s.value = sel.value);
+    if(micOpen()) toast('The new microphone is used the next time the mic opens.');
+  }));
+  document.querySelectorAll('.micfind').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try{ const list = await findMics(); fillMics(list); if(!list.length) toast('No named microphones yet. Try again once Sing has listened.'); }
+    catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Microphone access is off for BackTrack.' : 'Couldn’t open the microphone.'); }
+    b.disabled = false;
+  }));
+  if(navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', refreshMics);
+  refreshMics();
 }

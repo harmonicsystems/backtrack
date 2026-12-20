@@ -62,8 +62,8 @@ test('malformed saved presets and keys fall back to usable defaults', () => {
   localStorage.setItem('backtrack', JSON.stringify({ preset: {}, presets:{ tune:42, breathe:'t-F' } }));
   restore();
   assert.equal(presetString(), '96-C');
-  switchMode('tune');
-  assert.equal(presetString(), 't-C');
+  switchMode('tune');                                    // (Tune is gone: it stays in Groove)
+  assert.equal(presetString(), '96-C');
   switchMode('breathe');
   assert.equal(presetString(), 'b-4-4-4-4-C');
 
@@ -73,10 +73,10 @@ test('malformed saved presets and keys fall back to usable defaults', () => {
 });
 
 test('every mode validates the stored levels and tuning without losing a deliberate mute', () => {
-  for(const preset of ['72-C', 'n-pink', 'b-4-7-8-0-A', 't-F']){
+  for(const [preset, now] of [['72-C', '72-C'], ['n-pink', 'n-pink'], ['b-4-7-8-0-A', 'b-4-7-8-0-A'], ['t-F', '96-F']]){
     localStorage.setItem('backtrack', JSON.stringify({ preset, a4:'bad', wvol:'bad', dvol:2, cvol:-1, bvol:0 }));
     restore();
-    assert.equal(presetString(), preset);
+    assert.equal(presetString(), now);
     assert.equal(S.a4, '440');
     assert.deepEqual(deviceTokens(), ['mix', 'bv0']);
   }
@@ -89,10 +89,13 @@ test('a shared mix overrides stored levels, restoring omitted ones to their defa
   assert.deepEqual(deviceTokens(), ['mix', 'a432', 'bv0', 'av25', 'wv40']);
 });
 
-test('Tune leaves the Groove timer behind and Groove gets it back', () => {
-  applyPreset('96-F/tl8'); save();
-  switchMode('tune'); save();
-  assert.equal(S.len, '0');
-  switchMode('groove');
-  assert.equal(S.len, 'l8');
+test('an old Tune link opens Groove in its key, from the last Groove setup', () => {
+  storage.clear();
+  applyPreset('c120-D/gfunk'); save();
+  assert.equal(applyPreset('t-Bb/iBb/uc5'), true);
+  assert.equal(S.mode, 'groove');
+  assert.equal(presetString(), 'c120-Bb/gfunk');
+  storage.clear();
+  applyPreset('t-E');
+  assert.equal(presetString(), '96-E');
 });
