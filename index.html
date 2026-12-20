@@ -15,12 +15,19 @@
 <!-- night mode and the turned layout before the first paint (modules run after it; a bright flash in a dark room is the
      thing to avoid). They used to be one setting, so a phone that had Night keeps it turned until it says otherwise. -->
 <script>try{ const n = localStorage.getItem('backtrack-night'), t = localStorage.getItem('backtrack-turn');
-  if(navigator.standalone) document.documentElement.classList.add('homeapp'); if(n) document.documentElement.dataset.theme = 'night'; if(t === null ? n : t) document.documentElement.dataset.turn = 'on'; }catch(e){}</script>
+  if(navigator.standalone) document.documentElement.classList.add('homeapp');
+  /* the screen stays blank (the theme's own background) until app.js has drawn the settings and, with the Desk, the Desk:
+     otherwise the page's plain markup (the circle, the old Groove layout) shows for a moment first. 4 s is the fallback. */
+  document.documentElement.classList.add('boot'); setTimeout(() => document.documentElement.classList.remove('boot'), 4000); if(n) document.documentElement.dataset.theme = 'night'; if(t === null ? n : t) document.documentElement.dataset.turn = 'on'; }catch(e){}</script>
 <link rel="modulepreload" href="js/timeline.js"><link rel="modulepreload" href="js/state.js"><link rel="modulepreload" href="js/audio.js"><link rel="modulepreload" href="js/grid.js"><link rel="modulepreload" href="js/groove.js"><link rel="modulepreload" href="js/ui.js"><link rel="modulepreload" href="js/clock.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
+/* first paint: nothing until app.js is ready (the head script sets .boot, app.js's reveal() takes it off); a short fade,
+   none under Reduce Motion */
+html.boot #app{opacity:0}
+@media (prefers-reduced-motion:no-preference){ html.reveal #app{transition:opacity .22s ease-out} }
 /* Tokens from the Harmonic Systems design-system playground (shared with Tide Breath). */
 :root{
   --font-heading:'Inter',system-ui,-apple-system,sans-serif;

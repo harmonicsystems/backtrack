@@ -38,9 +38,9 @@ const feelOn = () => !!(feelc && feelc.feelRunning());
 if(STUDY) import('./feel.js').then(m => { feelc = m; m.initFeel({ running: () => running, stopApp: () => { if(running) stop(); } }); }).catch(() => {});
 if(TAP) import('./tap.js').then(m => { tapc = m; m.initTap({ running: () => running, stopApp: () => { if(running) stop(); } }); }).catch(() => {});
 // Layers loads only with ?layers: the sound as a stack of rows under the circle, each a mirror of its Setup controls.
-if(LAYERS) import('./layers.js').then(m => m.initLayers()).catch(e => console.error(e));
+if(LAYERS) import('./layers.js').then(m => m.initLayers()).catch(e => console.error(e)).finally(reveal);
 // The Desk loads only with ?desk (or its switch): a transport strip, channel strips and two XY pads, each a mirror of Setup.
-if(DESK) import('./desk.js').then(m => { m.initDesk(); hearShow(); }).catch(e => console.error(e));
+if(DESK) import('./desk.js').then(m => { m.initDesk(); hearShow(); }).catch(e => console.error(e)).finally(reveal);
 if(XRAY) import('./xray.js').then(m => m.initXray({ running: () => running, held: () => held, runMode: () => runMode, close: () => {
   if(micActive()) return 'The mic is open: stop Sing first.';
   if(running) stop();
@@ -1077,3 +1077,17 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.ready.then(() => { $('offline').hidden = false; });
 }
+
+// The first paint: index.html's head script hides #app (.boot) so the plain markup never flashes before the settings
+// (and, with the Desk on, the Desk) are drawn. Shown here once the module has run, after the fonts (at most 0.4 s, so
+// the text doesn't jump from the system font to Inter), with a short fade (none under Reduce Motion).
+function reveal(){
+  const de = document.documentElement;
+  if(!de.classList.contains('boot')) return;
+  const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  Promise.race([fonts, new Promise(r => setTimeout(r, 400))]).then(() => requestAnimationFrame(() => {
+    de.classList.add('reveal'); de.classList.remove('boot');
+    setTimeout(() => de.classList.remove('reveal'), 400);
+  }));
+}
+if(!DESK && !LAYERS) reveal();
