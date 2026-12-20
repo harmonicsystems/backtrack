@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tools/test-*.mjs"
+    "test": "node --test tools/test-*.mjs",
+    "perf": "node tools/perf.mjs"
   }
 }

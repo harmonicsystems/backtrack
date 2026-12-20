@@ -322,7 +322,7 @@ const font = (wt, px) => `${wt} ${px}px Inter, system-ui, sans-serif`;
 // a text's lines at a width, in the font set on g: remembered, since a view asks for the same ones on every frame
 // (measured again once a web font has loaded: the first frames may have been measured in the fallback)
 const wraps = new Map();
-if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => wraps.clear());
+if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { wraps.clear(); drawn = new WeakMap(); });
 function wrap(g, text, w){
   const key = g.font + '|' + Math.round(w) + '|' + text; let out = wraps.get(key); if(out) return out;
   out = []; let line = '';
@@ -799,9 +799,24 @@ export function drawBreath(cv, style, B){
 //      own width and height), so the frame loop never reads layout ----
 const sizes = new Map(), ro = window.ResizeObserver ? new ResizeObserver(es => { for(const e of es) sizes.set(e.target, [e.contentRect.width, e.contentRect.height]); }) : null;
 export function observe(cv){ if(ro) ro.observe(cv); }
+// The chord pictures (Staff, Frets, Power, Keys, Holes, Chord holes) are drawn from one bar's information (viewer.js
+// caches it per bar), the size and the palette, and from nothing that moves within the bar: redrawn only when one of
+// those changes, not 60 times a second (2026-12-20 performance audit: Keys full screen cost ten times the main screen).
+const STILL = { staff:'staff', keys:'keys', fret:'fret', power:'fret', holes:'wind', hchord:'wind' };
+let drawn = new WeakMap();
 export function drawViz(cv, style, F){
   const [w, h] = sizes.get(cv) || [0, 0]; if(!w || !h) return false;
   const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(w*dpr), H = Math.round(h*dpr);
+  if(STILL[style]){
+    const I = F[STILL[style]], m = drawn.get(cv);
+    if(m && m.style === style && m.I === I && m.W === W && m.H === H && m.P === P && cv.width === W && cv.height === H) return true;
+    drawn.set(cv, { style, I, W, H, P });
+  } else if(style === 'spectro' && F.spec && F.spec.s){
+    // the Spectrogram's columns arrive 30 times a second: repainting the whole canvas between them only moves it a pixel
+    const m = drawn.get(cv), t = performance.now();
+    if(m && m.style === style && t - m.t < 30 && cv.width === W && cv.height === H) return true;
+    drawn.set(cv, { style, t });
+  } else drawn.delete(cv);
   if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   g.globalAlpha = 1; g.setLineDash([]); g.lineCap = 'butt';

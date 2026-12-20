@@ -328,20 +328,36 @@ export function vowelResponse(spec, hzs, sr = 48000){
 export function makeVowel(c, live, level = .12){
   const input = c.createGain(), out = c.createGain(), dry = c.createGain(), wet = c.createGain(), body = c.createGain(), trim = c.createGain();
   const env = c.createGain();                                           // the voice's level: a consonant dims or silences it
-  input.connect(dry).connect(env); wet.connect(trim).connect(env); env.connect(out); input.connect(body).connect(wet); body.gain.value = BODY;
+  input.connect(dry).connect(env); wet.connect(trim).connect(env); env.connect(out); body.connect(wet); body.gain.value = BODY;
   // the consonants' noise: seeded white noise (the same every time) → a bandpass → its envelope → the drone's level
   const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), nd = nb.getChannelData(0);
   let seed = 0x5eed; for(let i = 0; i < nd.length; i++){ seed = (seed * 1664525 + 1013904223) >>> 0; nd[i] = seed / 2147483648 - 1; }
-  const nsrc = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(), nlev = c.createGain();
-  nsrc.buffer = nb; nsrc.loop = true; nf.type = 'bandpass'; ng.gain.value = 0; nlev.gain.value = level;
-  nsrc.connect(nf).connect(ng).connect(nlev).connect(out); nsrc.start();
+  const nf = c.createBiquadFilter(), ng = c.createGain(), nlev = c.createGain();
+  nf.type = 'bandpass'; ng.gain.value = 0; nlev.gain.value = level;
+  nf.connect(ng).connect(nlev).connect(out);
   let aIn = null, aOut = null, bIn, bOut, on = false, t = 1;
-  if(live){ aIn = c.createAnalyser(); aOut = c.createAnalyser(); aIn.fftSize = aOut.fftSize = 4096; input.connect(aIn); trim.connect(aOut);
+  if(live){ aIn = c.createAnalyser(); aOut = c.createAnalyser(); aIn.fftSize = aOut.fftSize = 4096;
     bIn = new Float32Array(4096); bOut = new Float32Array(4096); }
   const power = (a, b) => { a.getFloatTimeDomainData(b); let s = 0; for(let i = 0; i < b.length; i++) s += b[i] * b[i]; return s / b.length; };
   wet.gain.value = 0;
   const bp = [0, 1, 2].map(k => { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass';
-    f.frequency.value = [500, 1500, 2500][k]; f.Q.value = 5; g.gain.value = 0; input.connect(f).connect(g).connect(wet); return { f, g }; });
+    f.frequency.value = [500, 1500, 2500][k]; f.Q.value = 5; g.gain.value = 0; f.connect(g).connect(wet); return { f, g }; });
+  // The filter is wired only while a vowel is on (2026-12-20 performance audit): off, the drone passes the dry gain
+  // alone, and the formant filters, the analysers and the consonants' noise take no audio-thread time (they ran in every
+  // context, Noise overnight included). Off waits for the dry/wet glide before it unplugs, so nothing clicks.
+  let wired = false, nsrc = null, unwire = 0;
+  const wire = yes => {
+    clearTimeout(unwire); unwire = 0;
+    if(yes === wired) return; wired = yes;
+    const ins = [body, ...bp.map(b => b.f), ...(aIn ? [aIn] : [])];
+    if(yes){
+      for(const n of ins) input.connect(n); if(aOut) trim.connect(aOut);
+      nsrc = c.createBufferSource(); nsrc.buffer = nb; nsrc.loop = true; nsrc.connect(nf); nsrc.start();
+    } else {
+      for(const n of ins) try{ input.disconnect(n); }catch(e){} if(aOut) try{ trim.disconnect(aOut); }catch(e){}
+      if(nsrc){ try{ nsrc.stop(); nsrc.disconnect(); }catch(e){} nsrc = null; }
+    }
+  };
   const glide = (p, v, at, now) => { if(now){ p.cancelScheduledValues(0); p.value = v; } else { p.cancelScheduledValues(at); p.setTargetAtTime(v, at, TAU); } };
   return {
     input, out,
@@ -355,13 +371,17 @@ export function makeVowel(c, live, level = .12){
     },
     set(spec, now){
       const at = c.currentTime; on = !!spec;
-      if(!spec){ glide(dry.gain, 1, at, now); glide(wet.gain, 0, at, now); return; }
+      if(!spec){ glide(dry.gain, 1, at, now); glide(wet.gain, 0, at, now);
+        if(now) wire(false); else if(wired && !unwire) unwire = setTimeout(() => { unwire = 0; if(!on) wire(false); }, 600);
+        return; }
+      wire(true);
       const f = spec.f, a = levels(f), g = makeup(f, a, c.sampleRate);
       bp.forEach((b, k) => { glide(b.f.frequency, f[k], at, now); glide(b.f.Q, f[k] / BW[k], at, now); glide(b.g.gain, SIGN[k] * a[k], at, now); });
       glide(dry.gain, 0, at, now); glide(wet.gain, g, at, now);
     },
     say(syl, at, room = 1, voice = VOICE){
       const p = sylParts(syl); if(!p) return;
+      wire(true);
       const F = formants(vowelOf(p.v), voice), cn = p.c, k = Math.min(1, .35 * room / Math.max(.05, cn ? cn.pre : .05));
       const t1 = Math.max(c.currentTime, at - (cn ? cn.pre * k : 0));
       const all = [...bp.flatMap(b => [b.f.frequency, b.f.Q, b.g.gain]), wet.gain, dry.gain, env.gain, ng.gain, nf.frequency, nf.Q];
