@@ -892,23 +892,14 @@ export function applyPreset(str){
   const [head, ...tokens] = str.replace(/^#/, '').split('/');
   const nz = parseNoise(str);
   if(nz){ Object.assign(S, { mode:'noise' }, nz); conform(); return true; }
+  // Tune is gone (2026-12-20, David: Tune becomes Sing, inside Groove). An old Tune link or home-screen shortcut opens
+  // Groove in its key: this phone's last Groove setup, or 96 on drums. (Its instrument, drums and ladder are dropped.)
   const tn = /^t-([A-G]b?)$/.exec(head);
   if(tn){
     if(!CHROMA.includes(tn[1])) return false;
-    Object.assign(S, { mode:'tune', key:tn[1], len:'0' }, TDEFAULTS, SDEFAULTS);
-    for(const t of tokens){
-      let g;
-      if(synthToken(t)) continue;
-      if(t[0] === 'i' && INSTS.some(x => x[0] === t.slice(1))) S.tinst = t.slice(1);
-      // (a442/a432 in older links: the tuning is the phone's own setting now, so a link no longer changes it)
-      else if(t === 'n') S.tdrone = 'off';
-      else if(t[0] === 'g' && TEMPOS.includes(+t.slice(1))) S.tdrums = t.slice(1);
-      else if(t === 'lr') S.tlines = 'ro'; else if(t === 'lmaj' || t === 'lmin') S.tlines = t.slice(1);
-      else if(/^r[123]$/.test(t)) S.treg = t[1];
-      else if((g = /^u(c|maj|min|pen|wt|lyd|mix|dor|phr)([3458])(?:\.(4|6|8|12|16))?(?:\.b([1248]))?$/.exec(t))){ S.tlad = 'on'; S.lscale = g[1]; S.lspan = g[2]; S.tlsec = g[3] || '8'; S.tlbars = g[4] || '2'; }
-    }
-    if(!ladderTop(S)) S.lspan = '8';                    // (a span the scale has no note for)
-    conform();
+    let last = ''; try{ last = ((JSON.parse(localStorage.getItem(STORE) || '{}') || {}).presets || {}).groove || ''; }catch(e){}
+    if(!(last && !/^[tbn]-/.test(last) && applyPreset(last) && S.mode === 'groove')) applyPreset(`96-${tn[1]}`);
+    S.key = tn[1]; conform();
     return true;
   }
   const b = /^b-(\d+(?:\.5)?)-(\d+(?:\.5)?)-(\d+(?:\.5)?)-(\d+(?:\.5)?)-([A-G]b?)$/.exec(head);
@@ -996,10 +987,11 @@ export function recallSynth(){
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){
+  if(mode === 'tune') mode = 'groove';                 // (Tune is gone)
   if(mode === S.mode) return false;
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const key = S.key, last = (saved.presets || {})[mode];
-  const fresh = mode === 'breathe' ? `b-${BDEFAULTS.pattern}-${key}` : mode === 'tune' ? `t-${key}` : mode === 'noise' ? 'n-pink' : `96-${key}`;
+  const fresh = mode === 'breathe' ? `b-${BDEFAULTS.pattern}-${key}` : mode === 'noise' ? 'n-pink' : `96-${key}`;
   if(!applyPreset(last || fresh) || S.mode !== mode) applyPreset(fresh);
   if(S.key !== key){
     S.key = key;
