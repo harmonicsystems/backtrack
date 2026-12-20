@@ -41,6 +41,7 @@
     {"id": "langs", "name": "Vowels of other languages", "v": "v116", "shipped": "2026-12-19", "use": [{"e": "desk", "where": {"what": "^vlang$"}}, {"change": ["vowel"], "match": "\"(sv|es|fr|de|nl|ko|tr|ja)-[a-z]+\"\\]"}], "on": {"mode": "groove", "p": "^v(sv|es|fr|de|nl|ko|tr|ja)-"}},
     {"id": "hear", "name": "Hear the drone", "v": "v120", "shipped": "2026-12-20", "use": [{"e": "hear", "where": {"on": "true"}}]},
     {"id": "noisedesk", "name": "Noise Desk and Favorites", "v": "v122", "shipped": "2026-12-20", "use": [{"e": "desk", "where": {"tab": "^(n-|save$|load$|name$|remove$|share$)"}}, {"change": ["nmix"]}], "on": {"mode": "noise", "p": "^x(25|50|75)$"}},
+    {"id": "nbreath", "name": "Noise ▸ Pace ▸ Breath (Breathe moved into Noise)", "v": "v128", "shipped": "2026-12-20", "use": [{"change": ["nbr", "ncue", "nhum"]}], "on": {"mode": "noise", "p": "^b\\d"}},
     {"id": "noise", "name": "Noise sound, EQ, waves, timer", "v": "v29", "shipped": "2026-10-01", "use": [{"change": ["ncolor", "neq", "nwave", "nswell", "tosound", "towave", "toswell", "nvol"]}, {"panel": ["nsound", "neq", "nwave", "ntimer"]}]},
     {"id": "sing", "name": "Sing", "v": "v50", "shipped": "2026-12-01", "use": [{"e": "sing"}]},
     {"id": "car", "name": "The car's buttons", "v": "v40", "shipped": "2026-11-22", "use": [{"e": "car"}]},

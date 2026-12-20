@@ -44,7 +44,10 @@ if(!savedView){
 setViewTokens(() => [...Object.keys(VT).filter(k => String(V[k]) !== String(DEF[k])).map(k => `${VT[k]}-${V[k]}`), ...stringsToken(), ...windToken()]);
 const bigCv = $('bigviz'), prevCv = $('vprev'), thumbCv = $('gvthumb'), beats = $('beats'), panel = $('panel-view'), list = $('panel-list');
 [bigCv, prevCv, thumbCv].forEach(observe);
-const breathing = () => S.mode === 'breathe';
+// Breathe's pictures: Breathe (until v128), or Noise breathing (Pace ▸ Breath), from that mode's pattern
+const breathing = () => S.mode === 'breathe' || (S.mode === 'noise' && !!S.nbr);
+const bpat = () => durs(S.mode === 'noise' ? S.nbr || '4-4-4-4' : S.pattern);
+const breathy = () => S.mode === 'groove' || breathing();
 
 // The view's grid: the bar's pulses × a subdivision (or the click pattern's), over 1–4 bars, at most 32 cells. Grid is
 // the beats view's own cells (one bar of the click's), so its preview uses those. Worked out when settings change
@@ -65,6 +68,7 @@ function shape(k = V.style){
   return r;
 }
 let chipMode = '';
+const chipKey = () => S.mode === 'noise' ? 'breathe' : S.mode;   // Noise lists Breathe's pictures
 // The Staff view's chords for the bar under way: worked out when the bar (or the timeline, or a setting) changes
 let stf = null;
 function withStaff(F, tl, pos, k = V.style){
@@ -73,7 +77,7 @@ function withStaff(F, tl, pos, k = V.style){
   if(!stf || stf.tl !== tl || stf.bar !== bar || stf.style !== k) stf = { tl, bar, style:k, I: k === 'staff' ? staffInfo(bar, tl.routine || null) : k === 'keys' ? keysInfo(bar, tl.routine || null, V.voice) : isWind(k) ? windInfo(bar, tl.routine || null, k === 'hchord') : fretInfo(bar, tl.routine || null, k === 'power') };
   F[k === 'power' ? 'fret' : isWind(k) ? 'wind' : k] = stf.I; return F;
 }
-export function viewChanged(){ sh = null; bd = null; stf = null; if(S.mode !== chipMode) sync(); else stickNote(); }
+export function viewChanged(){ sh = null; bd = null; stf = null; if(chipKey() !== chipMode) sync(); else stickNote(); }
 // drop-out lookups, cached for the few bars on screen (a view asks for every cell, every frame)
 const rb = new Float64Array(8).fill(NaN), rv = new Uint8Array(8); let rtl = null;
 function restMemo(b){
@@ -89,10 +93,10 @@ function sync(){
   if(isHarm(V.style)) V.harm = V.style;
   try{ localStorage.setItem('backtrack-view', JSON.stringify(V)); }catch(e){}
   writeUrl();                                                        // the View is part of the link's starting point
-  const br = breathing(), sw = !br && isSway(V.style), st = !br && isStick(V.style);
+  const br = chipKey() === 'breathe', sw = !br && isSway(V.style), st = !br && isStick(V.style);
   document.body.dataset.view = LAB ? 'lab' : V.style; document.body.dataset.bview = V.bstyle; document.body.dataset.full = V.full; document.body.dataset.border = V.border;
-  if(chipMode !== S.mode){                                             // each mode lists its own pictures
-    chipMode = S.mode;
+  if(chipMode !== chipKey()){                                          // each mode lists its own pictures
+    chipMode = chipKey();
     const chip = k => `<button class="btn" data-v="${k}">${br ? BSTYLES[k] : k === 'sway' ? 'Sway' : k === 'sticks' ? 'Sticking' : k === 'staff' ? 'Chords' : VIEWS[k]}</button>`;
     // Breathe's seven keep the even grid
     $('vchips').classList.toggle('rows', !br);
@@ -235,14 +239,14 @@ export function viewStop(){ live = null; kick(); }
 // ---- the preview in Setup ▸ View: live while playing; otherwise a silent run of the current settings ----
 const previewing = () => sheetOpen() && !panel.hidden && !panel.classList.contains('behind');
 // the View row's small picture in the Setup list: the same picture, running whenever the list shows (Groove, Breathe)
-const listing = () => sheetOpen() && !list.classList.contains('behind') && (S.mode === 'groove' || S.mode === 'breathe') && !LAB;
+const listing = () => sheetOpen() && !list.classList.contains('behind') && breathy() && !LAB;
 let prevRaf = 0, prevKey = '', prevTl = null, prevStart = performance.now();
 function previewLoop(perf){
   prevRaf = 0;
   const prev = previewing(), th = listing();
   if((!prev && !th) || document.hidden || live) return;
   if(breathing()){                                                   // the pattern as it stands, breathing silently
-    if(!bd){ bd = durs(); prevStart = perf; }
+    if(!bd){ bd = bpat(); prevStart = perf; }
     const t = (perf - prevStart) / 1000;
     Object.assign(B, where(t, bd)); B.d = bd; B.t = t;
     if(prev) drawBreath(prevCv, V.bstyle, B);
@@ -261,12 +265,12 @@ function previewLoop(perf){
 }
 // ---- stopped from the full-screen view, the picture stays (2026-12-14, David: "a way to start and stop when I have a full
 //      screen view"): one still frame, the first downbeat of the settings as they stand, drawn again when the View changes ----
-const stillShown = () => document.body.dataset.still === 'true' && !LAB && (S.mode === 'groove' || S.mode === 'breathe');
+const stillShown = () => document.body.dataset.still === 'true' && !LAB && breathy();
 let stillRaf = 0;
 function stillFrame(){
   stillRaf = 0;
   if(live || !stillShown() || !beats.clientWidth) return;
-  if(breathing()){ if(V.bstyle !== 'tide'){ const d = durs(); Object.assign(B, where(0, d)); B.d = d; B.t = 0; drawBreath(bigCv, V.bstyle, B); } return; }
+  if(breathing()){ if(V.bstyle !== 'tide'){ const d = bpat(); Object.assign(B, where(0, d)); B.d = d; B.t = 0; drawBreath(bigCv, V.bstyle, B); } return; }
   const setup = setupOf(S), tl = makeTimeline(setup), rest = b => restIn(S.drop, b);
   if(V.border === 'on'){ bigB.key = ''; borderAt(bigB, tl, 0, +S.bars, rest); }
   if(V.style === 'grid') return;
@@ -280,7 +284,7 @@ export function kick(){ if(!stillRaf){ stillTries = 0; stillRaf = requestAnimati
 
 export function initViewer(){
   $('vchips').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if(!b) return;
-    if(breathing()) setView({ bstyle: b.dataset.v }); else setView({ style: b.dataset.v === 'sway' ? V.sway : b.dataset.v === 'sticks' ? V.stick : b.dataset.v === 'staff' ? V.harm : b.dataset.v }); });
+    if(chipKey() === 'breathe') setView({ bstyle: b.dataset.v }); else setView({ style: b.dataset.v === 'sway' ? V.sway : b.dataset.v === 'sticks' ? V.stick : b.dataset.v === 'staff' ? V.harm : b.dataset.v }); });
   $('vharm').addEventListener('change', () => setView({ style: $('vharm').value }));
   $('vvoice').addEventListener('change', () => { stf = null; setView({ voice: $('vvoice').value }); });
   $('vwind').innerHTML = Object.entries(WINDS).map(([k, w]) => `<option value="${k}">${w.name}</option>`).join('');
@@ -303,7 +307,7 @@ export function initViewer(){
   $('vfull').addEventListener('change', () => setView({ full: $('vfull').checked ? 'always' : 'side' }));
   $('vborder').addEventListener('change', () => setView({ border: $('vborder').checked ? 'on' : 'off' }));
   // in the full-screen view: ‹ View › (a tap there doesn't stop), a sideways swipe, or ←/→ — Groove and Breathe
-  const mine = () => !LAB && (S.mode === 'groove' || S.mode === 'breathe');
+  const mine = () => !LAB && breathy();
   $('vpick').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if(b) step(+b.dataset.d); });
   // (the full-screen view has touch-action:none, so a finger's drag reaches us instead of becoming a scroll)
   let sw = null, swiped = false;

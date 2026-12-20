@@ -1,8 +1,9 @@
 // Noise mode: colored noise from a looped buffer, a five-band EQ, and waves (a slow swell in level and brightness),
 // scheduled ahead on the audio clock like the breath, so anything that moves stays on the one clock (later: waves that
 // follow the breath, changes on a bar line). The buffers, the EQ table and the wave maths are pure; the voice is live.
-import { S, NCOLORS, droneFollows, ncolorKey, mixNext } from './state.js';
+import { S, NCOLORS, droneFollows, ncolorKey, mixNext, durs, tuning } from './state.js';
 import { ctx, bus, settle, fadeTo, watch } from './audio.js';
+import { scheduleBreath, where } from './breath.js';
 
 const COLORS = NCOLORS;
 // The EQ: [type, frequency, label]. Peaking bands are an octave and a bit wide (Q 1).
@@ -86,6 +87,15 @@ export const droneLow = depth => ({ gain: 1 - .8 * depth, freq: 20000 * Math.pow
 const dlevel = (h, low) => ({ gain: low.gain + (1 - low.gain) * h, freq: low.freq * Math.pow(20000 / low.freq, h) });
 // The drone's resting level between waves (h = 0): low riding with them, full between them.
 export const droneRest = (follow, depth) => follow === 'gap' ? { gain: 1, freq: 20000 } : droneLow(depth);
+// ---- Pace ▸ Breath (2026-12-20, Breathe moved into Noise): the breath pattern moves the noise as the waves would (up
+//      and brighter on the in-breath, held, down on the out-breath) and the drone with it ('with') or against it ('gap'),
+//      with Breathe's cues and hum on the same clock (breath.js scheduleBreath, its lanes). Live and in a file. ----
+export function breathLanes(n, dr, follow, depth){
+  const nl = waveLow(depth), dl = droneLow(depth);
+  return [{ amp:n.amp, lp:n.lp, at: h => level(h, nl) },
+          ...(dr && follow ? [{ amp:dr.amp, lp:dr.lp, at: h => dlevel(follow === 'gap' ? 1 - h : h, dl) }] : [])];
+}
+export const breathSpec = (g, t0) => ({ t0, d: durs(g.nbr), swell: 0, bsound: g.nhum === '1' ? 'hum' : '', bcue: g.ncue, key: g.key || 'C', tune: tuning() });
 // Put waves on a clock between times a and b. T = { lp, amp (AudioParams) }; spec = { t0, period, depth }; returns the
 // waves placed ([{ start, len }]) so the screen can follow them. Curves end 2 ms early: curves must never touch.
 // spec.period and spec.depth may be functions of a wave's start time (a routine's waves slowing down or deepening).
@@ -144,8 +154,12 @@ export async function renderNoise(g, min, sr, tick, to = null, drone = null){
       g2.gain.setValueAtTime(0, 0); sg.gain.setValueCurveAtTime(out, P, L - .002); g2.gain.setValueCurveAtTime(inn, P, L - .002);
     }
   }
-  const p0 = +g.nwave, p1 = to ? +to.nwave : p0, d0 = +g.nswell / 100, d1 = to ? +to.nswell / 100 : d0;
-  if(to && (p0 || p1)){
+  const p0 = g.nbr ? 0 : +g.nwave, p1 = g.nbr ? 0 : to ? +to.nwave : p0, d0 = +g.nswell / 100, d1 = to ? +to.nswell / 100 : d0;
+  if(g.nbr){                                             // breathing: whole cycles of the pattern, cues and hum into the file
+    const lanes = breathLanes({ amp: amp.gain, lp: lp.frequency }, D && follow ? { amp: D.amp.gain, lp: D.lp.frequency } : null, follow, d0);
+    const cues = oc.createGain(), hum = oc.createGain(); cues.connect(oc.destination); hum.connect(oc.destination);
+    scheduleBreath({ ctx: oc, lanes, cues, hum }, breathSpec(g, P), 0, P + L);
+  } else if(to && (p0 || p1)){
     const period = t => p0 && p1 ? lerp(p0, p1, pAt(t)) : p0 || p1, depth = t => lerp(p0 ? d0 : 0, p1 ? d1 : 0, pAt(t)), low = waveLow(depth(P));
     lp.frequency.setValueAtTime(low.freq, 0); amp.gain.setValueAtTime(low.gain, 0); rest(depth(P));
     scheduleWaves(Tw, { t0: P, period, depth, follow }, P, P + L);
@@ -163,7 +177,14 @@ export async function renderNoise(g, min, sr, tick, to = null, drone = null){
 // ---- the live voice: source(s) → five biquads → waves (lowpass, gain) → fade → bus.noise (→ session → master); an
 //      analyser on the fade's output feeds the EQ panel's spectrum. A color change crossfades two sources (0.4 s). ----
 let V = null, waveTimer = 0, waves = [], wnext = null, R = null;   // R: the routine in progress (noiseRoutine)
-watch(t => { if(t === 'close'){ clearInterval(waveTimer); V = null; waves = []; R = null; } });   // the context went: nothing to stop
+let B = null;                                                    // the breath in progress: { t0, d, C, cues, hum }
+watch(t => { if(t === 'close'){ clearInterval(waveTimer); V = null; waves = []; R = null; B = null; } });   // the context went: nothing to stop
+// The breath's cues and hum already scheduled: faded out (a new pattern, cues or stop schedules its own)
+function breathOff(){
+  if(!B) return; const b = B; B = null;
+  if(ctx) for(const n of [b.cues, b.hum]){ n.gain.setTargetAtTime(0, ctx.currentTime, .08); setTimeout(() => { try{ n.disconnect(); }catch(e){} }, 700); }
+}
+export const noiseBreath = () => B && { t0: B.t0, d: B.d };
 const ndb = () => eqLive();
 function source(color, fadeIn){
   const s = ctx.createBufferSource(), g = ctx.createGain(), now = ctx.currentTime;
@@ -187,7 +208,7 @@ export function noiseStart(fade = 2){
   wavesRestart();
 }
 export function noiseStop(fade = 2){
-  clearInterval(waveTimer); waves = []; wnext = null; R = null;
+  clearInterval(waveTimer); waves = []; wnext = null; R = null; breathOff();
   if(!V || !ctx) { V = null; return; }
   const v = V, now = ctx.currentTime; V = null;
   fadeTo(v.out.gain, 0, fade);
@@ -241,9 +262,10 @@ export const noiseRoutineOn = () => !!R;
 // In a routine the period and depth are read at each wave's start: from one side's waves to the other's, a side with
 // none lends its period and its depth starts (or ends) at 0.
 export function wavesRestart(){
-  clearInterval(waveTimer); waves = []; wnext = null;
+  clearInterval(waveTimer); waves = []; wnext = null; breathOff();
   if(!V) return;
   const now = ctx.currentTime;
+  if(S.nbr){ breathOn(R ? R.from.nswell : +S.nswell / 100); return; }
   const w0 = R ? R.from.nwave : +S.nwave, w1 = R ? R.to.nwave : w0, s0 = R ? R.from.nswell : +S.nswell / 100, s1 = R ? R.to.nswell : s0;
   const period = R && (w0 || w1) ? t => (w0 && w1 ? lerp(w0, w1, pAt(t)) : w0 || w1) : w0, depth = R && (w0 || w1) ? t => lerp(w0 ? s0 : 0, w1 ? s1 : 0, pAt(t)) : s0;
   const follow = period ? droneFollows() : '';
@@ -266,8 +288,34 @@ export function wavesRestart(){
   };
   step(); waveTimer = setInterval(step, 500);
 }
-// The wave height now (0 … 1; 1 with no waves), for the circle.
+// Breathing: glide from wherever things are down to the breath's resting low, arriving as the first inhale begins (0.6 s),
+// then keep two cycles (at least 8 s) on the clock, ending on a cycle boundary, like Breathe's own scheduler.
+function breathOn(depth){
+  const now = ctx.currentTime, t0 = now + .6, follow = droneFollows();
+  const lanes = breathLanes({ amp: V.amp.gain, lp: V.lp.frequency }, { amp: bus.swellAmp.gain, lp: bus.swellLP.frequency }, follow, depth);
+  if(!follow){ settle(bus.swellLP.frequency, 20000, .3); settle(bus.swellAmp.gain, 1, .3); }   // a steady drone (or none)
+  for(const ln of lanes){ const L = ln.at(0);
+    for(const [p, v] of [[ln.lp, L.freq], [ln.amp, L.gain]]){
+      if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); }
+      p.linearRampToValueAtTime(v, t0 - .002);
+    } }
+  const d = durs(S.nbr), C = d.reduce((a, b) => a + b, 0), cues = ctx.createGain(), hum = ctx.createGain();
+  cues.connect(bus.session); hum.connect(bus.session);
+  B = { t0, d, C, cues, hum };
+  const b = B, spec = breathSpec(S, t0), T = { ctx, lanes, cues, hum };
+  let through = t0;
+  const step = () => {
+    if(!V || B !== b) return;
+    const want = ctx.currentTime + Math.max(8, 2 * C), end = t0 + Math.ceil((want - t0) / C) * C;
+    if(end <= through) return;
+    try{ scheduleBreath(T, spec, Math.max(through, ctx.currentTime + .02), end); }catch(e){}
+    through = end;
+  };
+  step(); waveTimer = setInterval(step, 500);
+}
+// The wave height now (0 … 1; 1 with no waves), for the circle. Breathing, the breath's tide.
 export function waveHeight(t){
+  if(V && B) return t < B.t0 ? 0 : where(t - B.t0, B.d).h;
   if(!V || !(R ? R.from.nwave || R.to.nwave : +S.nwave)) return 1;
   const w = waves.find(x => t >= x.start && t < x.start + x.len);
   return w ? waveH((t - w.start) / w.len) : 0;

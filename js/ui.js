@@ -1,6 +1,6 @@
 // Everything on screen: readouts, the circle and the four-beat view, the Setup sheet, night mode, the shortcut card.
 import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, STUDY, LAYERS, DESK, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
-         isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
+         isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, npace, noiseBreathLine, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, CHORDS, chordOf, chordSuffix, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, noiseSlope, colorWords, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
          programming, partAt, presetLabel, progCode } from './state.js';
@@ -41,6 +41,7 @@ export function swap(el, text, dir){
 
 export function initControls(){
   $('pchips').innerHTML = BREATHS.map(([p, label]) => `<button class="btn" data-p="${p}">${label}</button>`).join('');
+  $('nbpat').innerHTML = BREATHS.map(([p, label]) => `<button class="btn" data-np="${p}">${label}</button>`).join('');
   $('ncolors').innerHTML = NCOLORS.map(([c, label]) => `<button class="btn" data-ncolor="${c}">${label}</button>`).join('');
   $('ndrone').innerHTML = NDRONES.map(([d, label]) => `<button class="btn" data-nd="${d}">${label}</button>`).join('');
   $('ntex').innerHTML = TEXTURES.map(([t, label]) => `<button class="btn" data-tex="${t}">${label}</button>`).join('');
@@ -220,7 +221,8 @@ export function render(){
   renderFx(); renderMotion(); renderVowel(); renderTape(); renderShuffle(); renderBass();
   const k = keyLabel(), click = isClick(), M = meter(), g = groove(), gi = TEMPOS.indexOf(S.bpm), breathe = S.mode === 'breathe', noise = S.mode === 'noise';
   const d = describe(), genre = d.long, classical = termLine(click ? termFor(S.bpm).name : g[2]);
-  if(document.body.dataset.mode !== S.mode){ document.body.dataset.mode = S.mode; syncTabs(); }
+  const brOn = noise && S.nbr ? 'on' : '';                            // Noise breathing: Breathe's curve, pictures and View row
+  if(document.body.dataset.mode !== S.mode || (document.body.dataset.breath || '') !== brOn){ document.body.dataset.mode = S.mode; document.body.dataset.breath = brOn; syncTabs(); }
   const snd = S.sound === 'click' && S.beat ? 'machine' : S.sound;   // the Sound switch: Drums | Click | Machine (a beat on the click's timeline)
   document.body.dataset.sound = snd;
   document.querySelectorAll('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === S.mode));
@@ -237,13 +239,26 @@ export function render(){
   document.querySelectorAll('#ncolors [data-ncolor]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ncolor === S.ncolor));
   document.querySelectorAll('#ntex [data-tex]').forEach(b => b.setAttribute('aria-pressed', !!tex && b.dataset.tex === tex[0]));
   eqOf().forEach((db, i) => { $('neq' + i).value = db; $('neq' + i + 'out').textContent = (db > 0 ? '+' : '') + db; });
-  $('nvolout').textContent = Math.round(S.nvol * 100); $('nswellout').textContent = S.nswell; $('nswell').disabled = S.nwave === '0';
+  $('nvolout').textContent = Math.round(S.nvol * 100); $('nswellout').textContent = S.nswell; $('nswell').disabled = npace() === 'still';
+  // Pace: Still · Waves · Breath; the waves' period, or the breath's pattern, cues and hum
+  const pace = npace();
+  document.querySelectorAll('#npace [data-pace]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pace === pace));
+  $('npwaves').hidden = pace !== 'waves'; $('npbreath').hidden = pace !== 'breath';
+  if(pace === 'breath'){
+    document.querySelectorAll('#nbpat [data-np]').forEach(b => b.setAttribute('aria-pressed', b.dataset.np === S.nbr));
+    durs(S.nbr).forEach((v, i) => { const f = $('nbd' + i); if(document.activeElement !== f) f.value = fmtN(v); });
+    $('ncue').value = S.ncue; $('nhum').value = S.nhum;
+  }
+  $('npnote').textContent = pace === 'breath' ? 'Seconds in · hold · out · hold. Cues: octave in, fifth to hold, root out.'
+    : pace === 'waves' ? 'A slow swell in level and brightness, each wave a little different, like surf. Depth is how far it ebbs between waves.' : 'The noise holds one level and brightness.';
+  if(pace === 'breath') drawCurve(durs(S.nbr));
   $('nnote').textContent = +S.nmix ? `${colorWords()}: between the two, set on the Desk’s Sound pad. A color here takes it back to one.` : NNOTES[S.ncolor];
   // the drone under the noise: its feel, key and level; the note says what it does (and that it waits for waves)
   document.querySelectorAll('#ndrone [data-nd]').forEach(b => b.setAttribute('aria-pressed', b.dataset.nd === S.ndrone));
   $('nkey').value = S.key; $('ndvolout').textContent = Math.round(S.ndvol * 100);
   $('nkey').disabled = $('ndvol').disabled = S.ndrone === 'off';
-  $('ndnote').textContent = (NDRONES.find(d => d[0] === S.ndrone) || NDRONES[0])[2] + (droneFollows() && S.nwave === '0' ? ' Waves are off, so for now it stays steady.' : '');
+  $('ndnote').textContent = S.nbr && droneFollows() ? (S.ndrone === 'with' ? 'Breathing, the drone rises and brightens with each in-breath and sinks on the out-breath.' : 'Breathing, the drone comes up as you breathe out and tucks under as you breathe in.')
+    : (NDRONES.find(d => d[0] === S.ndrone) || NDRONES[0])[2] + (droneFollows() && S.nwave === '0' ? ' Waves are off, so for now it stays steady.' : '');
   // the session length: minutes, loops or cycles, or a time of day (the time field shows beside the menu)
   const at = S.len[0] === '@';
   for(const [sel, f, inp, row] of [['len', 'lenatf', 'lenat', 'lenrow'], ['blen', 'blenatf', 'blenat', null], ['nlen', 'nlenatf', 'nlenat', null]]){
@@ -326,7 +341,7 @@ export function render(){
   document.querySelectorAll('#ticks span').forEach(t => t.classList.toggle('on', +t.dataset.bpm === S.bpm));
   if(noise){
     swap($('ptitle'), noiseName(), 'fade');
-    swap($('partist'), (S.nwave !== '0' ? `Waves every ${S.nwave} s` : 'Steady') + (S.len !== '0' ? (at ? ` · ${lenLabel()}` : ` · ${S.len} min timer`) : '') + (nto && S.len !== '0' ? ` · to ${nto.line}` : '') + (S.ndrone !== 'off' ? ' · ' + noiseDroneLine().replace(' · with', ' with').replace(' · between', ' between') : ''), 'fade');
+    swap($('partist'), (S.nbr ? noiseBreathLine().replace(/^./, c => c.toUpperCase()) : S.nwave !== '0' ? `Waves every ${S.nwave} s` : 'Steady') + (S.len !== '0' ? (at ? ` · ${lenLabel()}` : ` · ${S.len} min timer`) : '') + (nto && S.len !== '0' ? ` · to ${nto.line}` : '') + (S.ndrone !== 'off' ? ' · ' + noiseDroneLine().replace(' · with', ' with').replace(' · between', ' between') : ''), 'fade');
     setMeta(noiseName());
   } else if(breathe){
     swap($('ptitle'), breathLabel(), 'fade');
@@ -410,7 +425,8 @@ function renderGlance(){
       .map(([db, l]) => `${l === 'Low' ? 'lows' : l === 'High' ? 'highs' : l} ${db > 0 ? '+' : '−'}${Math.abs(db)}`);
     gput('gv-ndrone', S.ndrone === 'off' ? gcell(gword('Off'), 'noise alone') : gcell(gbadge(k), (NDRONES.find(d => d[0] === S.ndrone) || NDRONES[0])[1].toLowerCase() + (S.a4 === '440' ? '' : ` · A ${S.a4}`)) + gcell(gbar(+S.ndvol), `wash ${pct(+S.ndvol)}`));
     gput('gv-neq', gcell(gword(marks.length ? 'Shaped' : 'Flat'), marks.length ? marks.join(' · ') : 'no EQ'));
-    gput('gv-nwave', S.nwave === '0' ? gcell(gword('Off'), 'steady') : gcell(gnum(S.nwave) + gword('s'), `waves · depth ${S.nswell}`));
+    gput('gv-nwave', S.nbr ? gcell(gnum(patternLabel(S.nbr)), `breath · ${S.ncue === 'count' ? 'counts' : S.ncue === 'off' ? 'no cues' : 'cues'}${S.nhum === '1' ? ' · hum' : ''} · depth ${S.nswell}`)
+      : S.nwave === '0' ? gcell(gword('Still'), 'steady') : gcell(gnum(S.nwave) + gword('s'), `waves · depth ${S.nswell}`));
     const nto = noiseTo(), at = S.len[0] === '@';
     gput('gv-ntimer', S.len === '0' ? gcell(gword('Off'), 'no timer') : gcell(at ? gword(lenLabel().replace('until ', '')) : '<i class="gring"></i>' + gnum(S.len), (at ? 'ends' : 'min') + (nto ? ` · to ${nto.name || 'other waves'}` : ' · fades out')));
   } else if(!breathe){
@@ -445,7 +461,7 @@ function renderGlance(){
     const cue = S.bcue === 'phase' ? 'cues' : S.bcue === 'count' ? 'counts' : 'no cues';
     gput('gv-sound', gcell(gbadge(k), `${snd} · ${cue}` + (S.a4 === '440' ? '' : ` · A ${S.a4}`)) + (S.bsound === 'wash' ? gcell(gbar(+S.wvol), `${synth ? 'synth' : 'wash'} ${pct(+S.wvol)} · swell ${S.swell}`) : ''));
   }
-  if(!noise){
+  if(!noise || S.nbr){
     gput('gv-view', viewText[0] ? gcell(gword(viewText[0]), viewText[1]) + gtags(viewText[2] || []) : '');
   }
   const { name, icon } = homeInfo();
@@ -459,10 +475,12 @@ const RARE_ON = {
   click: () => S.click !== 'off' || S.sync === '1',
   practice: () => S.len !== '0' || S.ramp !== '0' || !!S.tobpm || !!S.tokey || S.drop !== '0-0' || S.countin === '0' || S.bars !== '16',
   prog: () => programming().on,
+  neq: () => eqOf().some(v => v),                       // Noise (v128): the EQ when shaped, the timer when set
+  ntimer: () => S.len !== '0',
 };
 let quietShown = '';
 function quietRows(){
-  const groove = S.mode === 'groove', quiet = [];
+  const groove = S.mode === 'groove' || S.mode === 'noise', quiet = [];
   for(const t of document.querySelectorAll('#glance [data-rare]')){
     const q = groove && !t.hidden && !RARE_ON[t.dataset.tab]();
     t.classList.toggle('quiet', q); if(q) quiet.push(t);
@@ -695,7 +713,7 @@ export const face = {
     go.setAttribute('aria-label', on ? 'Stop' : 'Start'); go.dataset.running = String(on); document.body.dataset.running = String(on);
     $('sheetgo').setAttribute('aria-label', on ? 'Stop' : 'Start');
     put(hint, 'Tap the circle to stop');
-    if(on){ delete document.body.dataset.still; beats.setAttribute('aria-label', 'Stop'); put($('bhint'), 'Tap anywhere to stop'); put(word, S.mode === 'breathe' ? 'Breathe in' : S.mode === 'noise' ? noiseName() : 'Loading'); put(barno, '·'); return; }
+    if(on){ delete document.body.dataset.still; beats.setAttribute('aria-label', 'Stop'); put($('bhint'), 'Tap anywhere to stop'); put(word, S.mode === 'breathe' || (S.mode === 'noise' && S.nbr) ? 'Breathe in' : S.mode === 'noise' ? noiseName() : 'Loading'); put(barno, '·'); return; }
     go.classList.remove('beat','down','rest','faded'); beats.classList.remove('rest','count'); cells.forEach(c => c.classList.remove('on'));
     put(word, 'Tap to start'); dots.forEach(d => d.classList.remove('on')); litCell = litBeat = -1; face.drone('');
     pulse.style.transform = ''; tfill.style.transform = ''; lightCurve(-1);
@@ -762,7 +780,7 @@ export const sheetOpen = () => sheetState === 'open';
 // one-time mic explainer was one, removed with Tune). In Setup, `currentTab` is 'list' or a section's panel.
 const MODES = {};
 let currentTab = 'list';
-const modeTabs = () => tabs.filter(t => (t.dataset.modes || '').split(' ').includes(S.mode) && !(t.dataset.tab === 'lab' && !LAB) && !(t.dataset.tab === 'view' && LAB));   // the lab has its own view controls
+const modeTabs = () => tabs.filter(t => (t.dataset.modes || '').split(' ').includes(S.mode) && !(t.dataset.tab === 'lab' && !LAB) && !(t.dataset.tab === 'view' && (LAB || (S.mode === 'noise' && !S.nbr))));   // (Noise's View is its breath's pictures)   // the lab has its own view controls
 // Called when the mode changes: show that mode's rows; a section panel open from another mode goes back to the list.
 export function syncTabs(){
   const shown = modeTabs();
