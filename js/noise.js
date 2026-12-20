@@ -1,7 +1,7 @@
 // Noise mode: colored noise from a looped buffer, a five-band EQ, and waves (a slow swell in level and brightness),
 // scheduled ahead on the audio clock like the breath, so anything that moves stays on the one clock (later: waves that
 // follow the breath, changes on a bar line). The buffers, the EQ table and the wave maths are pure; the voice is live.
-import { S, NCOLORS, droneFollows } from './state.js';
+import { S, NCOLORS, droneFollows, ncolorKey, mixNext } from './state.js';
 import { ctx, bus, settle, fadeTo, watch } from './audio.js';
 
 const COLORS = NCOLORS;
@@ -41,17 +41,31 @@ function colored(color, seed, n){
   return x;
 }
 const cache = new Map();
+// A color may be a blend, "brown~50": half way from brown to the next brighter color. The two are unrelated noise, so
+// adding them at cos and sin of the way keeps the level; each is seamless over the same length, so the sum is too.
 export function noiseBuffer(color, sr){
-  const key = `${color}@${sr}`; if(cache.has(key)) return cache.get(key);
-  const xf = Math.round(sr / 4), ci = COLORS.findIndex(c => c[0] === color), buf = new AudioBuffer({ numberOfChannels:2, length:LEN, sampleRate:sr });
-  for(let ch = 0; ch < 2; ch++){
-    const x = colored(color, 1 + ci * 2 + ch, LEN + xf), out = buf.getChannelData(ch);
-    out.set(x.subarray(0, LEN));
-    for(let i = 0; i < xf; i++){ const a = (i + .5) / xf * Math.PI / 2; out[i] = x[i] * Math.sin(a) + x[LEN + i] * Math.cos(a); }   // the loop's join
-    let s = 0; for(let i = 0; i < LEN; i++) s += out[i] * out[i];
-    const k = TARGET / Math.sqrt(s / LEN); for(let i = 0; i < LEN; i++) out[i] *= k;
+  const key = `${color}@${sr}`;
+  if(cache.has(key)){ const b = cache.get(key); cache.delete(key); cache.set(key, b); return b; }   // (the newest last)
+  const [base, mix] = color.split('~'), buf = new AudioBuffer({ numberOfChannels:2, length:LEN, sampleRate:sr });
+  if(mix){
+    const A = noiseBuffer(base, sr), B = noiseBuffer(mixNext(base), sr), th = +mix / 100 * Math.PI / 2, ca = Math.cos(th), cb = Math.sin(th);
+    for(let ch = 0; ch < 2; ch++){
+      const a = A.getChannelData(ch), b = B.getChannelData(ch), out = buf.getChannelData(ch);
+      let s = 0; for(let i = 0; i < LEN; i++){ const v = a[i] * ca + b[i] * cb; out[i] = v; s += v * v; }
+      const k = TARGET / Math.sqrt(s / LEN); for(let i = 0; i < LEN; i++) out[i] *= k;
+    }
+  } else {
+    const xf = Math.round(sr / 4), ci = COLORS.findIndex(c => c[0] === color);
+    for(let ch = 0; ch < 2; ch++){
+      const x = colored(color, 1 + ci * 2 + ch, LEN + xf), out = buf.getChannelData(ch);
+      out.set(x.subarray(0, LEN));
+      for(let i = 0; i < xf; i++){ const a = (i + .5) / xf * Math.PI / 2; out[i] = x[i] * Math.sin(a) + x[LEN + i] * Math.cos(a); }   // the loop's join
+      let s = 0; for(let i = 0; i < LEN; i++) s += out[i] * out[i];
+      const k = TARGET / Math.sqrt(s / LEN); for(let i = 0; i < LEN; i++) out[i] *= k;
+    }
   }
-  for(const k of cache.keys()) if(!k.endsWith('@' + sr)) cache.delete(k);                          // one rate in memory (~2 MB a color)
+  for(const k of [...cache.keys()]) if(!k.endsWith('@' + sr)) cache.delete(k);                     // one rate in memory (~2 MB a color)
+  while(cache.size >= 8) cache.delete(cache.keys().next().value);                                  // and the eight used last
   cache.set(key, buf);
   return buf;
 }
@@ -109,7 +123,7 @@ export function scheduleWaves(T, spec, a, b, from = { i: 0, start: spec.t0 }){
 export async function renderNoise(g, min, sr, tick, to = null, drone = null){
   const pre = Math.round(sr / 2), n = Math.max(1, Math.round(min * 60 * sr / LEN)) * LEN, P = pre / sr, L = n / sr;
   const oc = new OfflineAudioContext(2, pre + n, sr), src = oc.createBufferSource(), db = eqLive(g);
-  src.buffer = noiseBuffer(g.ncolor, sr); src.loop = true;
+  src.buffer = noiseBuffer(ncolorKey(g), sr); src.loop = true;
   const eq = BANDS.map(([type, f], i) => { const b = oc.createBiquadFilter(); b.type = type; b.frequency.value = f; if(type === 'peaking') b.Q.value = 1; b.gain.value = db[i]; return b; });
   const lp = oc.createBiquadFilter(), amp = oc.createGain();
   lp.type = 'lowpass'; lp.Q.value = .5; lp.frequency.value = 20000;
@@ -123,7 +137,7 @@ export async function renderNoise(g, min, sr, tick, to = null, drone = null){
   if(to){
     const db1 = eqLive({ ...g, ncolor: to.color, neq: to.neq });
     eq.forEach((b, i) => { b.gain.setValueAtTime(db[i], P); b.gain.linearRampToValueAtTime(db1[i], P + L); });
-    if(to.color !== g.ncolor){
+    if(to.color !== ncolorKey(g)){
       const s2 = oc.createBufferSource(), g2 = oc.createGain(), N = 512;
       s2.buffer = noiseBuffer(to.color, sr); s2.loop = true; s2.connect(g2).connect(eq[0]); s2.start(0, s2.buffer.duration / 3);
       const out = Float32Array.from({ length:N }, (_, i) => Math.cos(i / (N - 1) * Math.PI / 2)), inn = Float32Array.from({ length:N }, (_, i) => Math.sin(i / (N - 1) * Math.PI / 2));
@@ -169,7 +183,7 @@ export function noiseStart(fade = 2){
   V = { eq, lp, amp, out, an, src: null };
   noiseEq(true);
   const now = ctx.currentTime; out.gain.setValueAtTime(0, now); out.gain.linearRampToValueAtTime(1, now + fade);
-  V.src = source(S.ncolor, 0);
+  V.src = source(ncolorKey(), 0);
   wavesRestart();
 }
 export function noiseStop(fade = 2){
@@ -190,9 +204,9 @@ export function noiseEq(now){
 // 0.4 s (an exponential fade-out against a sine fade-in dipped ~4 dB a tenth of a second in).
 const XIN = Float32Array.from({ length:32 }, (_, i) => Math.sin(i / 31 * Math.PI / 2)), XOUT = XIN.slice().reverse();
 export function noiseColor(){
-  if(!V || V.src.color === S.ncolor) { noiseEq(); return; }
+  if(!V || V.src.color === ncolorKey()) { noiseEq(); return; }
   const old = V.src, now = ctx.currentTime, x = .4, p = old.g.gain, v = p.value;
-  V.src = source(S.ncolor, x); noiseEq();
+  V.src = source(ncolorKey(), x); noiseEq();
   if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(v, now); }
   try{ p.setValueCurveAtTime(XOUT.map(c => c * v), now + 1 / ctx.sampleRate, x); }catch(e){ fadeTo(p, 0, x); }
   try{ old.s.stop(now + x + .1); }catch(e){}
@@ -208,7 +222,7 @@ function dropDst(){ if(!V || !V.dst) return; const d = V.dst; V.dst = null; fade
 export function noiseRoutine(r){
   if(!V){ R = null; return; }
   if(!r){ if(R){ R = null; dropDst(); noiseEq(); wavesRestart(); } return; }
-  const from = { color:S.ncolor, eq:eqLive(S), nwave:+S.nwave, nswell:+S.nswell / 100 };
+  const from = { color:ncolorKey(), eq:eqLive(S), nwave:+S.nwave, nswell:+S.nswell / 100 };
   const to = { color:r.to.color, eq:eqLive({ ...S, ncolor:r.to.color, neq:r.to.neq }), nwave:+r.to.nwave, nswell:+r.to.nswell / 100 };
   R = { from, to, c0: ctx.currentTime, D: Math.max(1, r.left) }; lastP = -1;
   if(to.color !== from.color){ if(!V.dst || V.dst.color !== to.color){ dropDst(); V.dst = source(to.color, 0); V.dst.g.gain.value = 0; } }

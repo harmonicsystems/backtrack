@@ -1,6 +1,6 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt } from './state.js';
+         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
@@ -660,7 +660,7 @@ function stepKey(d){
   return S.mode === 'groove' ? keySig(k) : keyLabel(k);
 }
 function stepTexture(d){
-  const n = TEXTURES.length, cur = TEXTURES.findIndex(t => t[2] === S.ncolor && t[3] === S.neq && (t[4] === '0' || (t[4] === S.nwave && t[5] === S.nswell)));
+  const n = TEXTURES.length, cur = TEXTURES.indexOf(textureOf());
   const t = TEXTURES[cur < 0 ? (d > 0 ? 0 : n - 1) : (cur + d + n) % n];
   const b = $('ntex').querySelector(`[data-tex="${t[0]}"]`); if(b) b.click();
   return t[1];
@@ -897,10 +897,10 @@ $('cgrid').addEventListener('click', e => {
 bind('cvol', 'input', () => { if(ctx) fadeTo(bus.click.gain, +S.cvol, .05); });
 
 // ---- Noise: everything changes live (no restart): a color crossfades, the EQ glides, waves start over from where they are ----
-$('ncolors').addEventListener('click', e => { const b = e.target.closest('[data-ncolor]'); if(!b) return; S.ncolor = b.dataset.ncolor; update(); if(running){ noiseColor(); noiseSync(); } });
+$('ncolors').addEventListener('click', e => { const b = e.target.closest('[data-ncolor]'); if(!b) return; S.ncolor = b.dataset.ncolor; S.nmix = '0'; update(); if(running){ noiseColor(); noiseSync(); } });
 $('ntex').addEventListener('click', e => {
   const b = e.target.closest('[data-tex]'), t = b && TEXTURES.find(x => x[0] === b.dataset.tex); if(!t) return;
-  Object.assign(S, { ncolor: t[2], neq: t[3], nwave: t[4], nswell: t[5] }); update();
+  Object.assign(S, { ncolor: t[2], nmix:'0', neq: t[3], nwave: t[4], nswell: t[5] }); update();
   if(running){ noiseColor(); wavesRestart(); noiseSync(); }
 });
 bind('nvol', 'input', () => { if(ctx && bus.noise) fadeTo(bus.noise.gain, +S.nvol, .05); });
@@ -926,6 +926,43 @@ $('nkey').addEventListener('change', () => {
   if(running && runMode === 'noise' && washWanted()){ washStop(2.5); washStart(2.5); }
 });
 bind('ndvol', 'input', () => { if(ctx && S.mode === 'noise') fadeTo(bus.wash.gain, +S.ndvol, .05); });
+// The Desk's Sound pad (ndesk.js) writes "place.depth" into a hidden field: the color's place on the line brown … violet
+// (0–16, a quarter of the way between neighbours at a time) and the waves' depth (0 = still). A drag sends input (the
+// color crossfades as it crosses a step, the waves start or stop); letting go sends change (the waves are laid again).
+let lastWave = '10';
+function nxy(end){
+  const m = /^(\d{1,2})\.(\d{1,3})$/.exec($('nxy').value); if(!m) return;
+  const c = posColor(+m[1]), depth = Math.min(100, +m[2]), was = ncolorKey(), waved = S.nwave !== '0';
+  S.ncolor = c.ncolor; S.nmix = c.nmix;
+  if(depth){ S.nswell = String(depth); if(!waved) S.nwave = lastWave; }
+  else if(waved){ lastWave = S.nwave; S.nwave = '0'; }
+  conform(); update();
+  if(!running || runMode !== 'noise') return;
+  if(ncolorKey() !== was) noiseColor();
+  if(end || waved !== (S.nwave !== '0')) wavesRestart();
+  if(end) noiseSync();
+}
+$('nxy').addEventListener('input', () => nxy(false));
+$('nxy').addEventListener('change', () => nxy(true));
+// A favorite from the Desk's library: "preset|noise level|drone level". The whole Noise preset and the two levels it was
+// saved with, live as every Noise change is: the color crossfades, the EQ glides, the waves and the drone start over.
+$('nfavp').addEventListener('change', () => {
+  if(!$('nfavp').value){ update(); return; }             // the list itself changed (kept, named, removed): the name on screen follows
+  const [p, nv, nd] = $('nfavp').value.split('|');
+  if(S.mode !== 'noise' || !parseNoise(p)) return;
+  const was = { drone:S.ndrone, key:S.key, len:S.len };
+  applyPreset(p);
+  if(nv) S.nvol = nv; if(nd) S.ndvol = nd;
+  conform(); update(); prefetchDrones();
+  if(ctx && bus.noise) fadeTo(bus.noise.gain, +S.nvol, .3);
+  if(running && runMode === 'noise'){
+    noiseColor(); noiseEq(); wavesRestart();
+    if(S.ndrone === 'off'){ if(was.drone !== 'off') washStop(2); }
+    else if(was.drone === 'off'){ settle(bus.wash.gain, droneVol(), .03); washStart(2); }
+    else { fadeTo(bus.wash.gain, droneVol(), .3); if(was.key !== S.key){ washStop(2.5); washStart(2.5); } }
+  }
+  if(S.len !== was.len) lenChanged(); else noiseSync();
+});
 // where the Noise timer arrives: the sound, the waves, their depth
 for(const id of ['tosound', 'towave', 'toswell']) $(id).addEventListener('change', () => { S[id] = $(id).value; conform(); update(); noiseSync(); });
 $('ramps').addEventListener('click', e => {

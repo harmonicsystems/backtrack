@@ -2,7 +2,7 @@
 import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, STUDY, LAYERS, DESK, BREATHS, PHASES, durs, fmtN, breath, breathLabel, breathHome, patternLabel,
          LINES, inst, writtenKey, tuneLabel, tuneHome, isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, CHORDS, chordOf, chordSuffix, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
-         NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
+         NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, noiseSlope, colorWords, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
          programming, partAt, presetLabel, progCode } from './state.js';
 import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, harmonicInfo } from './synth.js';
 import { cleanName } from './state.js';
@@ -241,7 +241,7 @@ export function render(){
   document.querySelectorAll('#ntex [data-tex]').forEach(b => b.setAttribute('aria-pressed', !!tex && b.dataset.tex === tex[0]));
   eqOf().forEach((db, i) => { $('neq' + i).value = db; $('neq' + i + 'out').textContent = (db > 0 ? '+' : '') + db; });
   $('nvolout').textContent = Math.round(S.nvol * 100); $('nswellout').textContent = S.nswell; $('nswell').disabled = S.nwave === '0';
-  $('nnote').textContent = NNOTES[S.ncolor];
+  $('nnote').textContent = +S.nmix ? `${colorWords()}: between the two, set on the Desk’s Sound pad. A color here takes it back to one.` : NNOTES[S.ncolor];
   // the drone under the noise: its feel, key and level; the note says what it does (and that it waits for waves)
   document.querySelectorAll('#ndrone [data-nd]').forEach(b => b.setAttribute('aria-pressed', b.dataset.nd === S.ndrone));
   $('nkey').value = S.key; $('ndvolout').textContent = Math.round(S.ndvol * 100);
@@ -421,7 +421,7 @@ function renderGlance(){
   const k = keyLabel(), click = isClick(), M = meter(), breathe = S.mode === 'breathe', tune = S.mode === 'tune', noise = S.mode === 'noise', synth = S.dsrc === 'synth';
   if(noise){
     // Noise: the color (its icon) and texture, the level; the EQ's shape; the waves; the timer
-    const tex = textureOf(), color = NCOLORS.find(c => c[0] === S.ncolor)[1], eq = eqOf();
+    const tex = textureOf(), color = colorWords(), eq = eqOf();
     gput('gv-nsound', `<img class="gtile" src="icons/n/${S.ncolor}.png" alt="">` + gcell(gword(tex ? tex[1] : color), tex ? color.toLowerCase() + ' noise' : 'noise')
       + gcell(gbar(+S.nvol), `level ${pct(+S.nvol)}`));
     const marks = eq.map((db, i) => [db, BANDS[i][2]]).filter(([db]) => db).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])).slice(0, 2)
@@ -1136,7 +1136,6 @@ function makeBars(el, o){
 //      stopped: the color's slope plus the EQ. Both are drawn relative to 1 kHz on a ±30 dB scale, so the shape reads
 //      the same either way. Drawn only while the panel shows, at most 30 times a second. ----
 const specCv = $('nspec'), FREQS = Float32Array.from({ length:120 }, (_, i) => 20 * Math.pow(1000, i / 119));
-const SLOPE = { white:0, pink:-3, brown:-6, grey:-3, blue:3, violet:6 };
 let specRaf = 0, specAt = 0, eqOC = null, eqF = null, specBins = null;
 function eqCurve(){                                                 // the five bands' dB at FREQS (grey's lift included)
   if(!eqOC){ eqOC = new OfflineAudioContext(1, 1, 48000); eqF = BANDS.map(([type, f]) => { const b = eqOC.createBiquadFilter(); b.type = type; b.frequency.value = f; if(type === 'peaking') b.Q.value = 1; return b; }); }
@@ -1151,33 +1150,33 @@ function liveShape(an){                                             // the analy
   return Array.from(FREQS, f => { const a = Math.max(1, Math.floor(f / k6 / hz)), b = Math.min(specBins.length - 1, Math.max(a, Math.ceil(f * k6 / hz)));
     let p = 0; for(let i = a; i <= b; i++) p += Math.pow(10, specBins[i] / 10); return 10 * Math.log10(p / (b - a + 1) || 1e-12); });
 }
+// One frame of that picture on any canvas: Setup's, and the Desk's EQ tab (its own dB range, so its dots have room).
+export function paintNoiseSpectrum(cv, range = 30, tint = '--primary'){
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if(!w || !h) return;
+  if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const X = f => w * Math.log(f / 20) / Math.log(1000), Y = db => h * .5 - db * (h / (2 * range)), eq = eqCurve(), an = noiseAnalyser();
+  const at1k = FREQS.findIndex(f => f >= 1000), slope = noiseSlope();
+  let shape = an ? liveShape(an) : Array.from(FREQS, (f, i) => slope * Math.log2(f / 1000) + eq[i]);
+  if(an){ const ref = shape[at1k] - eq[at1k]; shape = shape.map(v => v - ref); }       // the live shape, its 1 kHz where the EQ puts it
+  g.strokeStyle = col('--border-color'); g.lineWidth = 1; g.setLineDash([3, 3]);
+  for(const f of [100, 1000, 10000]){ g.beginPath(); g.moveTo(X(f), 0); g.lineTo(X(f), h); g.stroke(); }
+  g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(w, Y(0)); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(0, h);
+  FREQS.forEach((f, i) => g.lineTo(X(f), Math.max(0, Math.min(h, Y(shape[i])))));
+  g.lineTo(w, h); g.closePath(); g.globalAlpha = .28; g.fillStyle = col(tint); g.fill(); g.globalAlpha = 1;
+  g.beginPath(); FREQS.forEach((f, i) => { const y = Math.max(1, Math.min(h - 1, Y(eq[i]))); i ? g.lineTo(X(f), y) : g.moveTo(X(f), y); });
+  g.strokeStyle = col(tint); g.lineWidth = 1.6; g.stroke();
+  g.fillStyle = col('--text-muted'); g.font = '10px ' + (col('--font-mono') || 'monospace');
+  [['100', 100], ['1k', 1000], ['10k', 10000]].forEach(([t, f]) => g.fillText(t, X(f) + 3, h - 4));
+}
 function drawSpectrum(){
   specRaf = 0;
   if(!sheetOpen() || currentTab !== 'neq' || document.hidden) return;
   const now = performance.now();
-  if(now - specAt >= 33){
-    specAt = now;
-    const w = specCv.clientWidth, h = specCv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-    if(w && h){
-      if(specCv.width !== Math.round(w * dpr) || specCv.height !== Math.round(h * dpr)){ specCv.width = Math.round(w * dpr); specCv.height = Math.round(h * dpr); }
-      const g = specCv.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-      const X = f => w * Math.log(f / 20) / Math.log(1000), Y = db => h * .5 - db * (h / 60), eq = eqCurve(), an = noiseAnalyser();
-      const at1k = FREQS.findIndex(f => f >= 1000);
-      let shape = an ? liveShape(an) : Array.from(FREQS, (f, i) => SLOPE[S.ncolor] * Math.log2(f / 1000) + eq[i]);
-      if(an){ const ref = shape[at1k] - eq[at1k]; shape = shape.map(v => v - ref); }       // the live shape, its 1 kHz where the EQ puts it
-      g.strokeStyle = col('--border-color'); g.lineWidth = 1; g.setLineDash([3, 3]);
-      for(const f of [100, 1000, 10000]){ g.beginPath(); g.moveTo(X(f), 0); g.lineTo(X(f), h); g.stroke(); }
-      g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(w, Y(0)); g.stroke(); g.setLineDash([]);
-      g.beginPath(); g.moveTo(0, h);
-      FREQS.forEach((f, i) => g.lineTo(X(f), Math.max(0, Math.min(h, Y(shape[i])))));
-      g.lineTo(w, h); g.closePath(); g.globalAlpha = .28; g.fillStyle = col('--primary'); g.fill(); g.globalAlpha = 1;
-      g.beginPath(); FREQS.forEach((f, i) => { const y = Math.max(1, Math.min(h - 1, Y(eq[i]))); i ? g.lineTo(X(f), y) : g.moveTo(X(f), y); });
-      g.strokeStyle = col('--primary'); g.lineWidth = 1.6; g.stroke();
-      g.fillStyle = col('--text-muted'); g.font = '10px ' + (col('--font-mono') || 'monospace');
-      [['100', 100], ['1k', 1000], ['10k', 10000]].forEach(([t, f]) => g.fillText(t, X(f) + 3, h - 4));
-    }
-  }
+  if(now - specAt >= 33){ specAt = now; paintNoiseSpectrum(specCv); }
   specRaf = requestAnimationFrame(drawSpectrum);
 }
 // ---- Setup ▸ Output EQ (outeq.js): a curve per speaker on everything the app plays. The picture: what leaves the app,

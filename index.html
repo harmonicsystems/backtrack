@@ -787,18 +787,23 @@ body:not([data-mode="groove"]) .lstack{display:none}
 /* (2026-12-16) Two workspaces: Desk (the mixer, building the accompaniment) and Focus (the chord in the circle, playing
    along), switched in the nav. Neither shows the main circle or its guide line: the strip has the tempo and play, the
    head line names what plays, so nothing is said twice. Colours: one per layer, always with its name; Night keeps its reds. */
+:root{--ch-noise:#2E7D74; --nc-brown:#8A6A4F; --nc-pink:#B0667D; --nc-white:#8A9097; --nc-grey:#6C737A; --nc-blue:#4C7FB8; --nc-violet:#7A66B0}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-noise:#5DB5AA; --nc-brown:#C29A78; --nc-pink:#D88FA4; --nc-white:#B4BAC1; --nc-grey:#959CA4; --nc-blue:#7FA9DB; --nc-violet:#A795DA} }
+:root[data-theme="dark"]{--ch-noise:#5DB5AA; --nc-brown:#C29A78; --nc-pink:#D88FA4; --nc-white:#B4BAC1; --nc-grey:#959CA4; --nc-blue:#7FA9DB; --nc-violet:#A795DA}
+:root[data-theme="night"]{--ch-noise:#D9452F; --nc-brown:#8E2A1F; --nc-pink:#B8432F; --nc-white:#D9452F; --nc-grey:#A8382A; --nc-blue:#E85A48; --nc-violet:#F08070}
 :root{--ch-click:#626970; --ch-beat:#C74739; --ch-bass:#A27432; --ch-drone:#3475B9; --ch-arp:#6083A5; --lg-nl:#C8641F; --lg-ko:#2A8463; --lg-tr:#AE3D84; --lg-ja:#7354BA}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3} }
 :root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3}
 :root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48; --lg-nl:#D4503C; --lg-ko:#A8382A; --lg-tr:#F08070; --lg-ja:#C24A3A}
-:root:not([data-turn]) body.desk[data-mode="groove"] .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
-body.desk[data-mode="groove"] :is(#quick, #thumbs, .stage, .guide, #code){display:none}
-body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
+:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(#quick, #thumbs, .stage, .guide, #code){display:none}
+body:not([data-mode="groove"]) :is(#desk, #dstrip, #dfull, .focus, .dws){display:none}
+body:not([data-mode="noise"]) :is(#ndesk, #nstrip){display:none}
 :root[data-turn] :is(.desk, .dstrip, .focus){grid-column:2}
 .dws{flex:none; width:auto} .dws button{padding:6px 12px; font-size:14px}
-@media (max-width:380px){ .dws button{padding:5px 8px; font-size:13px} body.desk[data-mode="groove"] .nav{gap:6px} body.desk[data-mode="groove"] .logo{font-size:17px} body.desk[data-mode="groove"] #night{padding-inline:8px} }
-:root:not([data-turn]) body.desk[data-mode="groove"] .wrap{display:flex; flex-direction:column; min-height:calc(100dvh - 73px)}
-:root:not([data-turn]) body.desk[data-mode="groove"] .dstrip{margin-top:auto}
+@media (max-width:380px){ .dws button{padding:5px 8px; font-size:13px} body.desk:is([data-mode="groove"], [data-mode="noise"]) .nav{gap:6px} body.desk:is([data-mode="groove"], [data-mode="noise"]) .logo{font-size:17px} body.desk:is([data-mode="groove"], [data-mode="noise"]) #night{padding-inline:8px} }
+:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{display:flex; flex-direction:column; min-height:calc(100dvh - 73px)}
+:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .dstrip{margin-top:auto}
 :root:not([data-turn]) body.desk[data-mode="groove"] .focus{flex:1 0 auto; align-content:space-evenly}
 .dhead{margin:0; font-size:14px; color:var(--text-muted); line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
 .dhead b{color:var(--text); font-weight:600}
@@ -853,22 +858,22 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
 .desk{display:grid; gap:var(--sp-2); user-select:none; -webkit-user-select:none}
 /* v113, the top in one line and the source at the bottom (David's "B, chords low"): Groove ▾ · Desk | Focus · ⋯ over
    the pad, then the Desk tabs, then the strip with what plays, the chords, key, tempo and play. Groove with the Desk only. */
-body.desk[data-mode="groove"] :is(.nav .logo, .nav .spacer, #modes, #night, #turn){display:none}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(.nav .logo, .nav .spacer, #modes, #night, #turn){display:none}
 .dmode, .dmore{display:none}
-body.desk[data-mode="groove"] .dmode{display:flex; position:relative; flex:1 1 auto; min-width:0; align-items:center; gap:6px; min-height:40px; padding:0 12px; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface); font-weight:600; font-size:16px; transition:opacity .4s ease}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) .dmode{display:flex; position:relative; flex:1 1 auto; min-width:0; align-items:center; gap:6px; min-height:40px; padding:0 12px; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface); font-weight:600; font-size:16px; transition:opacity .4s ease}
 .dmode::after{content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-2px) rotate(45deg); opacity:.7}
 .dmode select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
 .dmode.off{opacity:.45}
-body.desk[data-mode="groove"] .dmore{display:block; position:relative}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) .dmore{display:block; position:relative}
 .dmorebtn{font-size:20px; line-height:1; letter-spacing:.05em}
 .dmenu{position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:grid; gap:4px; min-width:170px; padding:6px; background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:12px; box-shadow:var(--shadow-lg)}
 .dmenu[hidden]{display:none}
 .dmitem{min-height:44px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--text); font:inherit; font-weight:600; text-align:left}
 .dmitem[aria-pressed="true"]{background:var(--primary-soft); color:var(--primary-strong)}
 .dmitem[aria-pressed="true"]::after{content:" · on"; font-weight:400}
-body.desk[data-mode="groove"] .nav{opacity:1}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) .nav{opacity:1}
 .homeapp .nav{padding-top:calc(env(safe-area-inset-top) + 14px)}   /* a home-screen app: iOS blurs a band just under the status bar */
-body[data-space="focus"] .dstrip > .dtabs{display:none}
+body[data-space="focus"] #dstrip > .dtabs{display:none}
 .dstrip > .dhead{font-size:13px; -webkit-line-clamp:1; padding:0 4px}
 .dstrip > .dprog{margin-bottom:2px}
 body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords{display:none}
@@ -971,7 +976,7 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dval small{font-size:11px; font-weight:500; color:var(--text-muted)}
 .dkey{position:relative; display:grid; border-radius:8px} .dkey select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
 .dkey:focus-within{outline:2px solid var(--primary)} .dkey .dval{text-decoration:underline dotted var(--text-muted); text-underline-offset:4px}
-.dtune{flex:0 0 108px} .dsetup{width:auto; min-width:44px; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center; overflow:hidden; white-space:nowrap}
+.dtune{flex:0 0 108px} .dsetup{width:auto; min-width:44px; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center; overflow:hidden; white-space:nowrap; justify-content:center}
 .dstrip .dgrp .dbtn{width:40px}
 /* sized by the strip's own width, not the screen's: a home-screen shortcut can draw in the system font (wider than Inter) */
 @container dstrip (max-width:372px){ .drow{gap:4px} .dgrp .dbtn{width:36px} .dval{min-width:3ch} .dsetup{padding:0 8px} }
@@ -982,6 +987,93 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dgo .st, .dgo[data-run="true"] .pl{display:none}
 .dgo[data-run="true"] .st{display:inline}
 body.desk[data-running="true"] .thumbs{opacity:1}
+/* ---- The Noise Desk (ndesk.js, v119): the Desk's shell for Noise. Sound | EQ | Mixer under the same one-line top, a
+   strip with the sound's name (the library opens from it), a heart, the timer, the drone and play. Teal is Noise's
+   layer colour; a cover's colours are the noise colours (--nc-…), reds in Night. ---- */
+.ndesk{--primary-n:var(--ch-noise)}
+:root:not([data-turn]) body.desk[data-mode="noise"] .ndesk{flex:1 0 auto; align-content:start}
+.nhead{margin-bottom:8px; min-height:24px}
+.nlab{font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ch-noise)}
+.nlab.ndl{color:var(--ch-drone)}
+.nread{margin-left:auto !important; text-align:right}
+.dpad.dnoise{height:clamp(190px, 42dvh, 380px); background-image:linear-gradient(to top, color-mix(in srgb, var(--ch-noise) 3%, transparent), color-mix(in srgb, var(--ch-noise) 14%, transparent)); background-size:100% 100%; background-repeat:no-repeat}
+.dnoise .ddot{z-index:1; background:var(--ch-noise); box-shadow:0 0 0 8px color-mix(in srgb, var(--ch-noise) 20%, transparent)}
+.dnoise .ddot.near{background:transparent; border-color:var(--ch-noise); box-shadow:none}
+.nvl{position:absolute; top:0; bottom:0; width:0; border-left:1px dashed var(--border-color); pointer-events:none}
+.nhl{position:absolute; left:0; right:0; height:0; border-top:1px dashed var(--border-color); pointer-events:none}
+.dnoise .dax-x1{right:8px; bottom:3px}
+.ncols{position:relative; height:20px; margin-top:4px}
+.ncols span{position:absolute; top:0; transform:translateX(-50%); font-size:12px; color:var(--text-muted); white-space:nowrap}
+.nwrow{display:flex; align-items:center; gap:10px; margin-top:8px}
+.nwrow .dk{margin:0; flex:none}
+.nwseg{width:auto; flex:1 1 auto}
+.nwseg button{font-size:14px; padding:8px 2px; min-height:36px}
+.ncolchips{margin-bottom:12px; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:5px}
+.ncolchips .dchip{padding:0; font-size:13px; min-width:0}
+@media (max-width:360px){ .ncolchips{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+.ndesk .dchip[aria-pressed="true"]{background:var(--ch-noise); border-color:var(--ch-noise); color:var(--surface)}
+.nflat{margin-left:auto; min-height:30px}
+.nflat:disabled{opacity:.4}
+.neqbox{position:relative; height:clamp(170px, 30dvh, 280px); border-radius:12px; border:var(--border-w) solid var(--border-color); background:var(--bg); touch-action:none; cursor:ns-resize}
+.neqbox canvas{position:absolute; inset:0; width:100%; height:100%; border-radius:12px}
+.neqh{background:var(--ch-noise); cursor:ns-resize}
+.neqh::after{content:attr(data-v); position:absolute; left:50%; bottom:calc(100% + 5px); transform:translateX(-50%); font:600 11px var(--font-mono, monospace); color:var(--text); white-space:nowrap}
+.neqh:focus-visible{outline-color:var(--ch-noise)}
+.dmix.nmix{grid-template-columns:repeat(2, minmax(0, 120px)); justify-content:space-evenly; padding:6px}
+.nmix .dfader{height:clamp(130px, 24dvh, 220px); width:52px}
+.nmix .dchhead{min-height:24px}
+.nmixp .nhead{margin-top:10px; flex-wrap:nowrap} .nmixp .nhead .nkeysel{margin-left:auto; flex:0 0 70px}
+.nfeel{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr))}
+.ndesk .nfeel .dchip[aria-pressed="true"]{background:var(--ch-drone); border-color:var(--ch-drone)}
+/* the strip */
+.ngrp{flex:1 1 auto; min-width:0} .nstrip .ngrp .dbtn{width:38px; flex:none}
+.nnameb{position:relative; flex:1 1 auto; min-width:0; height:44px; border:0; border-radius:10px; background:var(--bg-raised); color:var(--text); font:600 16px var(--font-body); padding:0 22px 0 10px; cursor:pointer; text-align:left}
+.nnameb::after{content:""; position:absolute; right:10px; top:50%; width:6px; height:6px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-70%) rotate(45deg); opacity:.7}
+.nnameb[aria-expanded="true"]{background:color-mix(in srgb, var(--ch-noise) 16%, var(--surface))}
+.nnameb[aria-expanded="true"]::after{transform:translateY(-20%) rotate(-135deg)}
+.nnamev{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nheart{flex:none}
+.nheart svg{width:22px; height:22px}
+.nheart[aria-pressed="true"]{color:var(--ch-noise)}
+.nheart[aria-pressed="true"] svg{fill:currentColor}
+.nstrip .ntimer{flex:0 0 108px} .nstrip .ndsel{flex:1 1 auto} .nstrip .nkeysel{flex:0 0 66px}
+.nstrip .dsetup{flex:none; width:44px; padding:0; gap:0} .nstrip .dsetup svg{width:22px; height:22px; flex:none}
+.nstrip .dsel select{height:44px; padding-block:0}
+.nstrip .dgo{background:var(--ch-noise); color:var(--surface)}
+.nstrip .dtabs button[aria-pressed="true"]{color:var(--ch-noise)}
+@container dstrip (max-width:372px){ .nstrip .ntimer{flex-basis:102px} .nstrip .dsel select{padding-left:6px} .nstrip .ngrp .dbtn{width:34px} }
+@container dstrip (max-width:330px){ .nstrip .ntimer{flex-basis:104px} .nstrip .nkeysel{flex-basis:58px} .nstrip .ngrp .dbtn{display:none} .nstrip .dsetup{width:40px} }   /* a small phone: the name alone (the library browses), no ‹ › */
+body.desk[data-mode="noise"]:not(:has(dialog.sheet[open])) .toast{bottom:calc(212px + env(safe-area-inset-bottom))}   /* over the strip, not on its buttons */
+.nsort select{padding-block:6px}
+/* covers, the library, one favorite */
+.ncover{display:block; width:100%; height:100%; border-radius:inherit; background:color-mix(in srgb, var(--ci) 16%, var(--surface))}
+.ncover .nch{fill:var(--ci)} .ncover .ncw{fill:none; stroke:var(--ci); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; opacity:.65}
+.ncover .ncd{fill:var(--ch-drone)} .ncover .nck{fill:var(--surface); font:700 12px var(--font-body)}
+.nlibtop{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:40px}
+.nlibh{margin:0; font-size:20px; font-weight:700}
+.nsort{flex:0 1 150px} .nsort[hidden]{display:none}
+.nlibseg{width:100%; margin:8px 0 6px}
+.nlibhint{margin:0 2px 10px}
+.ngrid{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px 10px}
+@media (min-width:480px){ .ngrid{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+.ntile{display:grid; gap:2px; padding:6px; border:var(--border-w) solid transparent; border-radius:16px; background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; min-width:0}
+.ntile[aria-current="true"]{border-color:var(--ch-noise); background:color-mix(in srgb, var(--ch-noise) 7%, transparent)}
+.nart{display:block; aspect-ratio:1; border-radius:12px; overflow:hidden; margin-bottom:4px}
+.ntn{font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nti{font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nback{border:0; background:none; color:var(--ch-noise); font:600 15px var(--font-body); padding:6px 4px; margin:-4px 0 6px -4px; cursor:pointer; min-height:36px}
+.nfav{display:grid; grid-template-columns:minmax(0, 132px) minmax(0, 1fr); gap:10px 14px; align-items:start}
+.nfav > .nback{grid-column:1 / -1; justify-self:start}
+.nfart{aspect-ratio:1; border-radius:16px; overflow:hidden; grid-row:span 2}
+.nname{display:grid; gap:2px; min-width:0; user-select:text; -webkit-user-select:text}
+.nname input{width:100%; min-width:0; font:600 16px var(--font-body); padding:8px 10px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); color:var(--text)}
+.nsaved{margin:0; font-size:13px; color:var(--text-muted)} .nsaved b{color:var(--text); font-weight:600}
+.nrows{grid-column:1 / -1; margin:2px 0 0; display:grid; gap:0}
+.nrows div{display:grid; grid-template-columns:64px minmax(0, 1fr); gap:10px; padding:7px 0; border-top:var(--border-w) solid var(--border-color); font-size:14px}
+.nrows dt{color:var(--text-muted)} .nrows dd{margin:0}
+.nacts{grid-column:1 / -1; display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; margin-top:4px}
+.nacts .btn{min-height:44px; padding:0 8px}
+.nacts .nplay{background:var(--ch-noise); border-color:var(--ch-noise); color:var(--surface)}
 /* the full-screen view's transport is the Desk's strip (in place of its quick row), not pinned, a card of its own */
 body.desk .beats .bquick, .beats .dstrip{display:none}
 body.desk[data-mode="groove"]:not(.lab) .beats .dstrip{display:grid}
@@ -1323,7 +1415,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="schint" id="prognote" hidden></div>
       <button class="btn synthbtn" id="gchords" data-opens="chords" hidden></button>
       <div class="srow mrow"><label class="slider"><span>Drone</span><span class="track"><input type="range" id="wvol" min="0" max="1" step="0.05" value="0.6"></span><output id="wvolout">60</output></label><button class="btn fxbtn" id="gmo" data-opens="dmo"></button></div>
-      <div class="fields vrow"><div class="field"><div class="flab"><label for="gvowel">Vowel</label><span class="accsel"><span class="accshow" aria-hidden="true">bass</span><select id="gvoice" class="acc" aria-label="Voice"></select></span></div><select id="gvowel" aria-describedby="gvnote"></select></div><p class="schint" id="gvnote"></p><div class="field" id="gvpatf" hidden><div class="flab"><label for="gvpat">Syllables</label><span class="accsel"><span class="accshow" aria-hidden="true">a beat</span><select id="gvper" class="acc" aria-label="One syllable a beat"><option value="b">one a beat</option><option value="s">one a step</option></select></span></div><input id="gvpat" class="cname" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="done" aria-describedby="gvnote"></div><input type="hidden" id="vxy"></div>
+      <div class="fields vrow"><div class="field"><div class="flab"><label for="gvowel">Vowel</label><span class="accsel"><span class="accshow" aria-hidden="true">bass</span><select id="gvoice" class="acc" aria-label="Voice"></select></span></div><select id="gvowel" aria-describedby="gvnote"></select></div><p class="schint" id="gvnote"></p><div class="field" id="gvpatf" hidden><div class="flab"><label for="gvpat">Syllables</label><span class="accsel"><span class="accshow" aria-hidden="true">a beat</span><select id="gvper" class="acc" aria-label="One syllable a beat"><option value="b">one a beat</option><option value="s">one a step</option></select></span></div><input id="gvpat" class="cname" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="done" aria-describedby="gvnote"></div><input type="hidden" id="vxy"><input type="hidden" id="nxy"><input type="hidden" id="nfavp"></div>
       <div class="dend">
         <button class="btn synthbtn" id="gsynth" data-opens="synth" hidden></button>
         <div class="tones" role="group" aria-label="Reference tones">

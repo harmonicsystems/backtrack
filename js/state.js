@@ -410,7 +410,7 @@ export const TDEFAULTS = {tinst:'C', tlines:'rfo', treg:'auto', tdrone:'wash', t
 // tosound (a texture or a color), towave, toswell: where a timed session arrives ('' keeps what it started with).
 // ndrone: the Wash under the noise ('off', 'on' steady, 'with' the waves, 'gap' between them), in S.key; its level
 // (ndvol) is the phone's own, like nvol.
-export const NDEFAULTS = {ncolor:'pink', neq:'0.0.0.0.0', nwave:'0', nswell:'50', tosound:'', towave:'', toswell:'', ndrone:'off'};
+export const NDEFAULTS = {ncolor:'pink', nmix:'0', neq:'0.0.0.0.0', nwave:'0', nswell:'50', tosound:'', towave:'', toswell:'', ndrone:'off'};
 // The drone's level: its own under the noise, the Drone level elsewhere.
 export const droneVol = () => +(S.mode === 'noise' ? S.ndvol : S.wvol);
 export const NDRONES = [['off','Off','No drone: the noise alone.'], ['on','Steady','The Wash at one level under the noise.'],
@@ -426,22 +426,92 @@ export const NNOTES = { white:'Equal energy at every frequency: bright and hissy
   brown:'Falls 6 dB an octave: deep and rumbly.', grey:'Pink with the lows and highs lifted, where the ear hears less: closer to even across the range.',
   blue:'Rises 3 dB an octave: bright and airy.', violet:'Rises 6 dB an octave: very bright, mostly highs.' };
 export const NWAVES = ['0','6','8','10','12','16'];
+// A color between two neighbours (the Desk's Sound pad): S.nmix '25' | '50' | '75' is that far from the color toward the
+// next brighter one, in the order of their slopes. Grey isn't on that line (it is pink with an EQ lift) and nothing is
+// brighter than violet, so neither mixes.
+export const NSLOPES = [['brown', -6], ['pink', -3], ['white', 0], ['blue', 3], ['violet', 6]];
+export const NMIXES = ['0', '25', '50', '75'];
+export const mixNext = c => { const i = NSLOPES.findIndex(x => x[0] === c); return i >= 0 && i < NSLOPES.length - 1 ? NSLOPES[i + 1][0] : ''; };
+const mixOf = g => mixNext(g.ncolor) ? +g.nmix || 0 : 0;
+export const ncolorKey = (g = S) => mixOf(g) ? `${g.ncolor}~${mixOf(g)}` : g.ncolor;      // what noise.js makes a buffer from
+export const noiseSlope = (g = S) => g.ncolor === 'grey' ? -3 : (NSLOPES.find(x => x[0] === g.ncolor) || [0, 0])[1] + mixOf(g) * .03;   // dB an octave
+// Where a color sits on that line: 0 (brown) … 16 (violet) in quarter steps, -1 for grey; and back
+export const noisePos = (g = S) => { const i = NSLOPES.findIndex(x => x[0] === g.ncolor); return i < 0 ? -1 : i * 4 + mixOf(g) / 25; };
+export const posColor = p => { p = Math.max(0, Math.min(16, Math.round(p))); const i = Math.min(4, Math.floor(p / 4)); return { ncolor: NSLOPES[i][0], nmix: String((p - i * 4) * 25) }; };
+const colorLabel = c => (NCOLORS.find(x => x[0] === c) || NCOLORS[1])[1];
+// "Brown", "Brown, a little pink", "Brown–pink", "Pink, a little brown"
+export const colorWords = (g = S) => { const b = mixNext(g.ncolor), m = mixOf(g), A = colorLabel(g.ncolor); if(!m) return A; const B = colorLabel(b);
+  return m === 50 ? `${A}–${B.toLowerCase()}` : m < 50 ? `${A}, a little ${B.toLowerCase()}` : `${B}, a little ${A.toLowerCase()}`; };
 // Textures: plain names for a color and an EQ (Surf adds waves). [id, label, color, eq, waves, depth]
 export const TEXTURES = [['deep','Deep','brown','3.0.-2.-6.-9','0','50'], ['fan','Fan','pink','-2.3.0.-4.-10','0','50'],
   ['rain','Soft rain','pink','-6.-2.1.3.0','0','50'], ['falls','Waterfall','white','2.2.0.-3.-6','0','50'], ['surf','Surf','brown','0.0.0.-2.-4','10','60']];
 // The texture these settings are (waves on a still texture keep its name), or the color: "Soft rain", "Pink noise".
-export const textureOf = (g = S) => TEXTURES.find(t => t[2] === g.ncolor && t[3] === g.neq && (t[4] === '0' || (t[4] === g.nwave && t[5] === g.nswell)));
-export const noiseName = (g = S) => { const t = textureOf(g); return t ? t[1] : `${(NCOLORS.find(c => c[0] === g.ncolor) || NCOLORS[1])[1]} noise`; };
+export const textureOf = (g = S) => mixOf(g) ? undefined : TEXTURES.find(t => t[2] === g.ncolor && t[3] === g.neq && (t[4] === '0' || (t[4] === g.nwave && t[5] === g.nswell)));
+// A favorite's own name comes first (what plays now only: g is S), then the texture, then the color ("Brown–pink noise").
+export const noiseName = (g = S) => { const f = g === S && favNow(); if(f) return f.n; const t = textureOf(g);
+  return t ? t[1] : mixOf(g) ? `${colorLabel(g.ncolor)}–${colorLabel(mixNext(g.ncolor)).toLowerCase()} noise` : `${colorLabel(g.ncolor)} noise`; };
 // Where a Noise routine arrives: the sound (a texture brings its color, EQ and, if it has them, waves; a color keeps the
 // EQ), the waves and their depth, each only where it differs from the start. null when nothing moves or no length is set.
 export function noiseTo(g = S){
   const t = TEXTURES.find(x => x[0] === g.tosound), c = !t && NCOLORS.find(x => x[0] === g.tosound);
-  const to = { color: t ? t[2] : c ? c[0] : g.ncolor, neq: t ? t[3] : g.neq, nwave: g.towave !== '' ? g.towave : t && t[4] !== '0' ? t[4] : g.nwave,
+  const to = { color: t ? t[2] : c ? c[0] : ncolorKey(g), neq: t ? t[3] : g.neq, nwave: g.towave !== '' ? g.towave : t && t[4] !== '0' ? t[4] : g.nwave,
                nswell: g.toswell !== '' ? g.toswell : t && t[4] !== '0' ? t[5] : g.nswell };
-  if(to.color === g.ncolor && to.neq === g.neq && to.nwave === g.nwave && (to.nswell === g.nswell || (to.nwave === '0' && g.nwave === '0'))) return null;
+  if(to.color === ncolorKey(g) && to.neq === g.neq && to.nwave === g.nwave && (to.nswell === g.nswell || (to.nwave === '0' && g.nwave === '0'))) return null;
   const name = t ? t[1] : c ? `${c[1]} noise` : '';
   return { ...to, name, line: [name, to.nwave !== g.nwave || to.nswell !== g.nswell ? (to.nwave === '0' ? 'still' : `waves ${to.nwave} s` + (to.nswell !== g.nswell ? ` · depth ${to.nswell}` : '')) : ''].filter(Boolean).join(' · ') };
 }
+// A Noise preset as plain fields, without touching S (applyPreset reads it; so do a favorite's cover and recipe).
+// null if it isn't one; a bad token is skipped. `key` is there only when the preset has a drone.
+export function parseNoise(str){
+  if(typeof str !== 'string') return null;
+  const [head, ...tokens] = str.replace(/^#/, '').split('/');
+  const nz = /^n-(white|pink|brown|grey|blue|violet)$/.exec(head); if(!nz) return null;
+  const o = { ...NDEFAULTS, ncolor: nz[1], len:'0' };
+  for(const t of tokens){
+    let g;
+    if((g = /^e(-?\d{1,2}(?:\.-?\d{1,2}){4})$/.exec(t))) o.neq = g[1].split('.').map(v => String(Math.max(-12, Math.min(12, +v)) || 0)).join('.');
+    else if((g = /^x(25|50|75)$/.exec(t))) o.nmix = g[1];
+    else if((g = /^w(6|8|10|12|16)$/.exec(t))) o.nwave = g[1];
+    else if((g = /^s(\d{1,3})$/.exec(t)) && +g[1] <= 100) o.nswell = String(+g[1]);
+    else if((g = /^t(\d{1,3})$/.exec(t)) && +g[1] >= 1 && +g[1] <= 240) o.len = g[1];
+    else if((g = /^t(@\d{4})$/.exec(t)) && lenFrom(g[1], 0, 'x')) o.len = lenFrom(g[1], 0, 'x');
+    else if((g = /^a(deep|fan|rain|falls|surf|white|pink|brown|grey|blue|violet)?(?:\.w(0|6|8|10|12|16))?(?:\.s(\d{1,3}))?$/.exec(t)) && t !== 'a'){
+      o.tosound = g[1] || ''; o.towave = g[2] || ''; o.toswell = g[3] != null && +g[3] <= 100 ? String(+g[3]) : ''; }
+    else if((g = /^d([swb])\.([A-G]b?)$/.exec(t)) && CHROMA.includes(g[2])){ o.ndrone = { s:'on', w:'with', b:'gap' }[g[1]]; o.key = g[2]; }
+  }
+  if(!mixNext(o.ncolor)) o.nmix = '0';
+  return o;
+}
+// ---- Noise favorites (the Desk's heart and its library): a Noise preset kept on this phone under a name, with when it
+//      was saved and the two levels it had. A favorite is its sound: the timer is kept with it and comes back with it,
+//      but the same sound with another timer is the same favorite (soundKey leaves the timer out). ----
+const FAVS = 'backtrack-noise-favs', FMAX = 60;
+let favs = null;                                        // [{ n: name, p: preset, t: saved (ms), nv, nd: the levels }], oldest first
+const lvl = (v, d) => +v >= 0 && +v <= 1 && v !== '' && v != null ? String(+v) : d;
+export const soundKey = p => String(p || '').split('/').filter(t => !/^t(\d{1,3}|@\d{4})$/.test(t)).join('/');
+export function favList(){
+  if(favs) return favs;
+  favs = [];
+  try{ for(const e of JSON.parse(localStorage.getItem(FAVS) || '[]') || []){
+    const n = cleanName(e && e.n), p = e && parseNoise(e.p) ? String(e.p) : '';
+    if(n && p && favs.length < FMAX && !favs.some(f => soundKey(f.p) === soundKey(p))) favs.push({ n, p, t: +e.t || 0, nv: lvl(e.nv, '0.6'), nd: lvl(e.nd, '0.3') });
+  } }catch(e){}
+  return favs;
+}
+const favWrite = () => { try{ localStorage.setItem(FAVS, JSON.stringify(favs)); }catch(e){} };
+export const favFind = p => { const k = soundKey(p); return favList().find(f => soundKey(f.p) === k) || null; };
+export const favNow = () => favList().length ? favFind(presetString('noise')) : null;
+// Keep what plays now under a name (made different from the names already there). null when it's already kept or the list is full.
+export function favAdd(name, t = Date.now()){
+  const p = presetString('noise'); if(favFind(p) || favList().length >= FMAX) return null;
+  const base = cleanName(name) || 'Noise'; let n = base, k = 2;
+  while(favs.some(f => sameName(f.n, n))) n = `${base.slice(0, NMAX - 3).trim()} ${k++}`;
+  const f = { n, p, t, nv: S.nvol, nd: S.ndvol }; favs.push(f); favWrite(); return f;
+}
+export function favRename(t, name){ const f = favList().find(x => x.t === t), n = cleanName(name); if(!f || !n) return false; f.n = n; favWrite(); return true; }
+// Forget one: returns what it was and where it sat, for the toast's "Keep it"
+export function favRemove(t){ const i = favList().findIndex(x => x.t === t); if(i < 0) return null; const [entry] = favs.splice(i, 1); favWrite(); return { entry, i }; }
+export function favRestore({ entry, i }){ if(favFind(entry.p) || favList().length >= FMAX) return false; favs.splice(Math.min(i, favs.length), 0, entry); favWrite(); return true; }
 export const CHROMA = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 export const inst = (i = S.tinst) => INSTS.find(x => x[0] === i) || INSTS[0];
 export const writtenKey = (k = S.key, i = S.tinst) => CHROMA[(CHROMA.indexOf(k) + inst(i)[2]) % 12];
@@ -703,6 +773,7 @@ export function conform(){
   for(const k in LEVEL0) if(S[k] === '' || !(+S[k] >= 0 && +S[k] <= 1)) S[k] = LEVEL0[k];
   if(!/^(0|\d+|l\d+|c\d+|@([01]\d|2[0-3]):[0-5]\d)$/.test(S.len) || (S.mode === 'groove' ? S.len[0] === 'c' : S.len[0] === 'l') || (S.mode === 'noise' && !/^(\d+|@.*)$/.test(S.len))) S.len = '0';
   if(!NCOLORS.some(c => c[0] === S.ncolor)) S.ncolor = 'pink';
+  if(!NMIXES.includes(S.nmix) || !mixNext(S.ncolor)) S.nmix = '0';
   if(!/^-?\d{1,2}(\.-?\d{1,2}){4}$/.test(S.neq)) S.neq = NDEFAULTS.neq;
   if(!NWAVES.includes(S.nwave)) S.nwave = '0';
   if(!NDRONES.some(d => d[0] === S.ndrone)) S.ndrone = 'off';
@@ -729,6 +800,7 @@ export function conform(){
 export function presetString(mode = S.mode){
   if(mode === 'noise'){                                   // n-pink plus e2.0.-3.-6.-9 (EQ) · w10 (waves, s) · s60 (depth) · t45 (minutes)
     const t = [`n-${S.ncolor}`];
+    if(S.nmix !== '0') t.push('x' + S.nmix);                    // a quarter, half or three quarters of the way to the next brighter color
     if(S.neq !== NDEFAULTS.neq) t.push('e' + S.neq);
     if(S.nwave !== '0') t.push('w' + S.nwave);
     if(S.nswell !== NDEFAULTS.nswell) t.push('s' + S.nswell);
@@ -818,23 +890,8 @@ const lenFrom = (v, max, prefix) => {                   // a t token's value →
 export function applyPreset(str){
   if(typeof str !== 'string') return false;
   const [head, ...tokens] = str.replace(/^#/, '').split('/');
-  const nz = /^n-(white|pink|brown|grey|blue|violet)$/.exec(head);
-  if(nz){
-    Object.assign(S, { mode:'noise' }, NDEFAULTS, { ncolor: nz[1], len:'0' });
-    for(const t of tokens){
-      let g;
-      if((g = /^e(-?\d{1,2}(?:\.-?\d{1,2}){4})$/.exec(t))) S.neq = g[1].split('.').map(v => String(Math.max(-12, Math.min(12, +v)) || 0)).join('.');
-      else if((g = /^w(6|8|10|12|16)$/.exec(t))) S.nwave = g[1];
-      else if((g = /^s(\d{1,3})$/.exec(t)) && +g[1] <= 100) S.nswell = String(+g[1]);
-      else if((g = /^t(\d{1,3})$/.exec(t)) && +g[1] >= 1 && +g[1] <= 240) S.len = g[1];
-      else if((g = /^t(@\d{4})$/.exec(t)) && lenFrom(g[1], 0, 'x')) S.len = lenFrom(g[1], 0, 'x');
-      else if((g = /^a(deep|fan|rain|falls|surf|white|pink|brown|grey|blue|violet)?(?:\.w(0|6|8|10|12|16))?(?:\.s(\d{1,3}))?$/.exec(t)) && t !== 'a'){
-        S.tosound = g[1] || ''; S.towave = g[2] || ''; S.toswell = g[3] != null && +g[3] <= 100 ? String(+g[3]) : ''; }
-      else if((g = /^d([swb])\.([A-G]b?)$/.exec(t)) && CHROMA.includes(g[2])){ S.ndrone = { s:'on', w:'with', b:'gap' }[g[1]]; S.key = g[2]; }
-    }
-    conform();
-    return true;
-  }
+  const nz = parseNoise(str);
+  if(nz){ Object.assign(S, { mode:'noise' }, nz); conform(); return true; }
   const tn = /^t-([A-G]b?)$/.exec(head);
   if(tn){
     if(!CHROMA.includes(tn[1])) return false;

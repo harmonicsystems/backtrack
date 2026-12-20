@@ -24,6 +24,7 @@ import { clock } from './groove.js';
 import { heardPos } from './clock.js';
 import { meterOf } from './timeline.js';
 import { focusPicture, observeCanvas } from './viewer.js';
+import { initNoiseDesk } from './ndesk.js';
 
 const KEY = 'backtrack-desk';
 // Hear (app.js): the same button as Setup ▸ Drone's, so one handler and one look
@@ -129,11 +130,13 @@ const CHANNELS = [
   { id:'drone', name:'Drone', level:'wvol', sel:'wash', color:'var(--ch-drone)' },
   { id:'arp', name:'Arp', level:'avol', sel:'apat', color:'var(--ch-arp)' },
 ];
-const silenced = id => store.solo ? store.solo !== id : store.muted.includes(id);
+// (solo is Groove's: the Noise Desk's two channels, added by ndesk.js through channel(), only mute)
+const EXTRA = [];
+const silenced = id => store.solo && CHANNELS.some(c => c.id === id) ? store.solo !== id : store.muted.includes(id);
 
 // Put every level where mute and solo say: a silenced channel's level is kept and set to 0, a sounding one gets it back.
 function applyMutes(){
-  for(const c of CHANNELS){
+  for(const c of [...CHANNELS, ...EXTRA]){
     const src = $(c.level), off = silenced(c.id);
     if(off && +src.value > 0){ store.keep[c.id] = src.value; src.value = '0'; fire(src, 'input'); fire(src, 'change'); }
     else if(!off && +src.value === 0 && store.keep[c.id] != null){ src.value = store.keep[c.id]; delete store.keep[c.id]; fire(src, 'input'); fire(src, 'change'); }
@@ -145,8 +148,9 @@ function channel(c){
   const src = $(c.level), min = +src.min, max = +src.max, step = +src.step || .05;
   const box = el('div', 'dch'); box.style.setProperty('--lc', c.color); box.dataset.ch = c.id;
   // the header is the layer's menu (its name with ▾, an invisible select over it) and what it plays, small, under it
-  const sel = mirrorSel(c.sel, '', 'dchhead'), name = el('b', 'dchn', c.name), sub = el('span', 'dchsub'), val = el('span', 'dchv');
-  sel.node.querySelector('select').id = 'dch-' + c.id; sel.node.querySelector('select').setAttribute('aria-label', c.name + ': what it plays');
+  if(!CHANNELS.includes(c) && !EXTRA.includes(c)) EXTRA.push(c);
+  const sel = c.sel ? mirrorSel(c.sel, '', 'dchhead') : { node: el('div', 'dchhead nomenu'), sync(){} }, name = el('b', 'dchn', c.name), sub = el('span', 'dchsub'), val = el('span', 'dchv');
+  if(c.sel){ sel.node.querySelector('select').id = 'dch-' + c.id; sel.node.querySelector('select').setAttribute('aria-label', c.name + ': what it plays'); }
   sel.node.prepend(name);
   const fader = el('div', 'dfader'); fader.tabIndex = 0; fader.dataset.for = c.level;
   fader.setAttribute('role', 'slider'); fader.setAttribute('aria-label', c.name + ' level'); fader.setAttribute('aria-orientation', 'vertical');
@@ -155,7 +159,7 @@ function channel(c){
   const ms = el('div', 'dms');
   const m = el('button', 'dm', 'M'), so = el('button', 'ds', 'S'); m.type = so.type = 'button';
   m.setAttribute('aria-label', 'Mute ' + c.name); so.setAttribute('aria-label', 'Solo ' + c.name);
-  ms.append(m, so);
+  ms.append(m, so); if(c.nosolo) so.hidden = true;
   box.append(sel.node, sub, val, fader, ms);
   // shown level: a silenced channel shows what it will come back to
   const level = () => silenced(c.id) && store.keep[c.id] != null ? +store.keep[c.id] : +src.value;
@@ -193,7 +197,8 @@ function channel(c){
   });
   so.addEventListener('click', () => { store.solo = store.solo === c.id ? null : c.id; applyMutes(); track('desk', { what:'solo', ch:c.id, on:store.solo === c.id }); });
   const sync = () => { show(); sel.sync();
-    const menu = !c.when || c.when(); sel.node.classList.toggle('nomenu', !menu); sel.node.querySelector('select').disabled = !menu;
+    const menu = !!c.sel && (!c.when || c.when());
+    if(c.sel){ sel.node.classList.toggle('nomenu', !menu); sel.node.querySelector('select').disabled = !menu; }
     sub.textContent = menu ? opt(c.sel).split(' · ')[0] : c.note ? c.note() : ''; };
   return { node:box, sync };
 }
@@ -694,8 +699,10 @@ export function initDesk(){
   document.querySelector('.nav .logo').before(mode.node); $('night').after(more.node);
   const st = strip(), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
   st.node.prepend(tabs, head.node, dline.node);
-  $('thumbs').before(root, focus.node);
-  $('thumbs').after(st.node);
+  // Noise has a Desk of its own in the same shell (ndesk.js), built with these helpers
+  const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track });
+  $('thumbs').before(root, focus.node, noise.root);
+  $('thumbs').after(st.node, noise.strip);
   $('bquick').after(full.node);
   showTab(TABS.some(t => t[0] === store.tab) ? store.tab : 'mix');
   if(LINK_MIX) Object.assign(store, { muted:[], solo:null, keep:{} });   // a link set the levels: it is the mix, so no mute of ours stays on it
@@ -708,7 +715,7 @@ export function initDesk(){
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
   let raf = 0;
   function refresh(){ raf = 0; for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };
