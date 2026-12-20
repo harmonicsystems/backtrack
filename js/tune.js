@@ -177,11 +177,11 @@ export function initMicPicker(){
     const o = sel.selectedOptions[0];
     setMicPick(sel.value === 'auto' ? 'auto' : sel.value ? { id:sel.value, label:o.textContent } : null);
     document.querySelectorAll('.micsel').forEach(s => s.value = sel.value);
-    if(micOpen()) toast('The new microphone is used the next time Tune starts.');
+    if(micOpen()) toast('The new microphone is used the next time the mic opens.');
   }));
   document.querySelectorAll('.micfind').forEach(b => b.addEventListener('click', async () => {
     b.disabled = true;
-    try{ const list = await findMics(); fillMics(list); if(!list.length) toast('No named microphones yet. Try again once Tune has listened.'); }
+    try{ const list = await findMics(); fillMics(list); if(!list.length) toast('No named microphones yet. Try again once Sing has listened.'); }
     catch(e){ toast(e && e.name === 'NotAllowedError' ? 'Microphone access is off for BackTrack.' : 'Couldn’t open the microphone.'); }
     b.disabled = false;
   }));

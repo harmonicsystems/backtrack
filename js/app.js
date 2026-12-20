@@ -1,5 +1,5 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
-import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
+import { S, chordPcs, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
@@ -18,7 +18,7 @@ import { logSession, listSessions } from './history.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged, kick } from './viewer.js';
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
-import { initSing } from './sing.js';
+import { initSing, singOpen, pcOf } from './sing.js';
 import { initUsage, track, noteChange } from './usage.js';
 import { NUDGES } from './sync.js';
 import { voiceOf } from './vowel.js';
@@ -237,7 +237,8 @@ setHooks({ running: () => running || tapOn() || feelOn() || hearing, held: () =>
 //      crossfade (0.4 s). Play starts the groove with the drone in it; Hear again, Setup closing (if it started there), the
 //      Drone set to Off, Noise, a mode with no drone, the page going to the background or a call stop it. ----
 let hearing = false, hearFrom = '', hearSig = '', hearNotes = '', hearTone = '';
-const hearOk = () => !running && !tapOn() && !feelOn() && S.mode !== 'noise' && washWanted();
+let singing = false;                                         // Sing is listening: the drone rests (audio.js hush)
+const hearOk = () => !singing && !running && !tapOn() && !feelOn() && S.mode !== 'noise' && washWanted();
 const hearKey = () => JSON.stringify([S.mode, S.dsrc, S.key, S.soct, S.stemp, S.a4, droneAt(-1, S), progChord(-1, S)]);
 const sung = () => S.mode === 'groove' && (S.vowel === 'sol' || S.vowel === 'pat');
 function hearVowel(){ vowelHush(); if(sung()) vowelHold(sylAt(0, S, null, 0)); }
@@ -478,21 +479,21 @@ function trackStop(){
 // ---- startup ----
 restore(); adoptChords(); initControls(); initSheet(); initNight(); initShortcutCard(); update();
 initUsage({ snap: () => usageSnap(), playing: () => running && !held, viewTokens: viewTokensNow, home: () => homeInfo().name });
-// Sing the key (Setup ▸ Drone): the chosen key goes through the Key menu, so it is exactly a key change there. While a
-// groove plays, the tracker is told where the drone is (its highest root-class harmonic, as Tune's), so the drone's
-// own leak into the mic isn't taken for your note.
+// Sing (Setup ▸ Sing): the chosen key goes through the Key menu, so it is exactly a key change there (the drone rests
+// while Sing listens, so the change is heard once it stops). The orb compares you with the drone's chord: the bar
+// sounding while a groove plays, else the first chord; Hear stops when Sing listens.
 initSing({
   setKey: k => { $('key').value = k; $('key').dispatchEvent(new Event('change')); },
   setTuning: v => { if(!TUNINGS.includes(v)) S.a4mine = v; setTuning(v); },   // Tune A to it: a matched A joins the menus
-  droneHz: () => {
-    if(!running || held || runMode !== 'groove' || !washWanted()) return 0;
-    const b = clock.live && clock.tl ? Math.max(-1, clock.tl.at(ctx.currentTime - clock.t0).bar) : -1, d = droneAt(b, S);
-    if(S.dsrc !== 'synth') return FREQ[d.key] * d.rate * tuning();
-    const w = levelsOf(S.snotes); let top = 1;
-    for(const n of [1, 2, 4, 8, 16]) if(w[n - 1] > 0) top = n;
-    return synthF(d) * top;
+  tones: () => {
+    const live = running && !held && runMode === 'groove' && clock.live && clock.tl && ctx;
+    const b = live ? Math.max(-1, clock.tl.at(ctx.currentTime - clock.t0).bar) : -1, d = droneAt(b, S, live ? walk() : null);
+    return chordPcs(pcOf(d.note), progChord(b, S));
   },
+  listening: on => { singing = on; if(on) hearStop(.3); hearShow(); track('sing', { on }); },
 });
+// The quick row's mic (and its twins in the full-screen bar and the Desk's strip): Setup opens on Sing, listening.
+$('qsing').addEventListener('click', () => { openSheet('setup'); openSub('sing'); singOpen(); });
 initAudioFile();
 if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {}); prefetchDrones();
 

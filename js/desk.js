@@ -101,7 +101,8 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
   const g1 = el('span', 'dgrp'), g2 = el('span', 'dgrp');
   g1.append(kdn, kpick, kup); g2.append(tdn, bv, tup);
   const setup = proxy(setupId, 'dbtn dsetup', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>Setup', 'Open Setup');
-  r1.append(g1, setup, g2);
+  const sing = proxy('qsing', 'dbtn dsing', '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>', 'Sing: your voice as an orb');
+  r1.append(g1, sing, setup, g2);
   const a4 = mirrorSel('ga4', '', 'dsel dtune');
   const shuf = proxy('shufbtn', 'dbtn dshuf', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg>', 'Shuffle: deal');
   const genre = mirrorSel('shufsel', '', 'dsel dgenre');
