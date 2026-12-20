@@ -12,7 +12,7 @@
 // app.js reads) and fires its event. The favorites themselves are state.js's list (localStorage `backtrack-noise-favs`).
 import { $, toast, paintNoiseSpectrum } from './ui.js';
 import { S, TEXTURES, noisePos, colorWords, noiseName, textureOf, presetString, parseNoise, favList, favNow, favAdd, favRename, favRemove, favRestore,
-         soundKey, noiseSlope, noiseTo, keyLabel, lenLabel, mixNext, NMAX, patternLabel } from './state.js';
+         soundKey, noiseSlope, noiseTo, keyLabel, lenLabel, mixNext, NMAX, patternLabel, breathHome } from './state.js';
 import { BANDS, eqOf, eqLive, noiseLive } from './noise.js';
 
 const SV = 'http://www.w3.org/2000/svg';
@@ -24,7 +24,7 @@ const running = () => document.body.dataset.running === 'true';
 const eqWords = g => { const db = eqOf(g), on = db.map((v, i) => [v, BANDS[i][2]]).filter(([v]) => v);
   return on.length ? on.map(([v, l]) => `${l === 'Low' ? 'lows' : l === 'High' ? 'highs' : l} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join(', ') + ' dB' : 'flat'; };
 const droneWords = g => g.ndrone === 'off' ? 'Off' : `Wash in ${keyLabel(g.key || S.key)}` + (g.nbr ? { on:', steady', with:', with the breath', gap:', against the breath' }[g.ndrone] : +g.nwave ? { on:', steady', with:', with the waves', gap:', between waves' }[g.ndrone] : '');
-const line = (g, color = true) => [color ? (g.ncolor === 'grey' ? 'grey' : colorWords(g).toLowerCase()) : '', g.nbr ? `${patternLabel(g.nbr)} breath` : +g.nwave ? `${g.nwave} s waves` : 'still', g.ndrone !== 'off' ? `in ${keyLabel(g.key || S.key)}` : ''].filter(Boolean).join(' · ');
+const line = (g, color = true) => [color ? (g.ncolor === 'grey' ? 'grey' : colorWords(g).toLowerCase()) : '', g.nbr ? breathHome(g.nbr) : +g.nwave ? `${g.nwave} s waves` : 'still', g.ndrone !== 'off' ? `in ${keyLabel(g.key || S.key)}` : ''].filter(Boolean).join(' · ');
 const clock = d => d.toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
 const year = d => d.getFullYear() !== new Date().getFullYear() ? { year:'numeric' } : {};
 const today = d => d.toDateString() === new Date().toDateString();
