@@ -23,7 +23,7 @@ function draw(){
   const W = cv.clientWidth; if(!W) return;
   const n = Math.max(24, Math.round(W / CELL));
   if(!small || small.width !== n){ small = document.createElement('canvas'); small.width = small.height = n; img = small.getContext('2d').createImageData(n, n); }
-  const dpr = devicePixelRatio || 1, px = Math.round(W * dpr);
+  const dpr = Math.min(2, devicePixelRatio || 1), px = Math.round(W * dpr);
   if(cv.width !== px){ cv.width = cv.height = px; }
   const cs = getComputedStyle(document.documentElement), light = rgb(cs.getPropertyValue('--bg').trim()), dark = rgb(cs.getPropertyValue('--text').trim());
   const s = spec, night = document.documentElement.dataset.theme === 'night';   // the text is the night's bright colour: softer specks
@@ -59,7 +59,7 @@ function frame(now){
   const go = running() && !reduced;
   if(go){ if(last) t += Math.min(.1, (now - last) / 1000); last = now; } else last = 0;
   if(!go || now - lastDraw >= 1000 / FPS - 2){ lastDraw = now; draw(); }
-  if(go && !document.hidden) raf = requestAnimationFrame(frame);
+  if(go && !document.hidden && cv.clientWidth) raf = requestAnimationFrame(frame);   // hidden circle (the Desk): no loop; its ResizeObserver kicks it when it shows
 }
 const kick = () => { if(!raf) raf = requestAnimationFrame(frame); };
 
