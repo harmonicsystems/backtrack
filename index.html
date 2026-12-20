@@ -499,7 +499,19 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .tones{display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-2)}
 .tones[hidden]{display:none}
 /* the Drone panel's last row: the reference tones (or the Synth button) and Sing beside them */
-.dend{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--sp-2)}
+.dend{display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:var(--sp-2)}
+/* Hear: the drone alone while stopped (app.js hearStart); pressed while it sounds, its waves pulse */
+.hearbtn{display:flex; align-items:center; justify-content:center; gap:4px; padding-inline:10px; min-height:42px}
+.hearbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.hearbtn[aria-pressed="true"]{background:var(--primary); color:var(--on-primary, #fff); border-color:var(--primary)}
+.hearbtn[aria-pressed="true"] .hw1, .hearbtn[aria-pressed="true"] .hw2{animation:hearwave 1.6s ease-in-out infinite}
+.hearbtn[aria-pressed="true"] .hw2{animation-delay:.3s}
+@keyframes hearwave{0%,100%{opacity:.35} 50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .hearbtn .hw1, .hearbtn .hw2{animation:none !important} }
+.hearbtn:disabled{opacity:.45}
+@media (max-width: 360px){ .dend .hearbtn .hearword{display:none} .dend .hearbtn{padding-inline:9px} .dend:has(.tones:not([hidden])) .singbtn{font-size:0; gap:0; padding-inline:9px} }
+.hearrow{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.hearrow .seg{flex:0 1 240px; min-width:0}
 .dend > [hidden]{display:none}
 .singbtn{display:flex; align-items:center; gap:4px; padding-inline:10px}
 .singbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round}
@@ -854,6 +866,8 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dk{display:block; font-size:12px; color:var(--text-muted); margin-bottom:4px}
 .dphead{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap}
 .dphead .dk{margin:0}
+.dphead .dhear{margin-left:auto; flex:none}
+@media (max-width: 360px){ .dvpanel .dphead .dhear .hearword{display:none} }
 .dsrc{display:flex; align-items:center; gap:8px} .dsrc .dk{margin:0}
 .dvpanel .dphead{flex-wrap:nowrap} .dvpanel .dphead .dsel{flex:1 1 0}
 @media (max-width: 360px){ .dvpanel .dphead .dk{display:none} }
@@ -1276,6 +1290,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="tones" role="group" aria-label="Reference tones">
           <button class="btn" data-tone="0.5">Low root</button><button class="btn" data-tone="1">Root</button><button class="btn" data-tone="1.5">Fifth</button>
         </div>
+        <button class="btn hearbtn" data-hear aria-pressed="false" aria-label="Hear the drone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h2.5l4-3.5v12l-4-3.5H3.5z"/><path class="hw1" d="M13 7.2a4 4 0 0 1 0 5.6"/><path class="hw2" d="M15.3 5a7 7 0 0 1 0 10"/></svg><span class="hearword">Hear</span></button>
         <button class="btn singbtn" id="gsing" aria-label="Sing the key: hum a note and choose what it is in the key"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
       </div>
       <div class="sing" id="sing" hidden role="group" aria-labelledby="singtitle">
@@ -1422,7 +1437,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     </section>
 
     <section class="panel" id="panel-synth" role="tabpanel" hidden>
-      <div class="seg" id="synthsw" role="group" aria-label="Synth"><button data-sv="notes" aria-pressed="true">Notes</button><button data-sv="tone" aria-pressed="false">Tone</button></div>
+      <div class="hearrow"><div class="seg" id="synthsw" role="group" aria-label="Synth"><button data-sv="notes" aria-pressed="true">Notes</button><button data-sv="tone" aria-pressed="false">Tone</button></div><button class="btn hearbtn" data-hear aria-pressed="false" aria-label="Hear the drone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h2.5l4-3.5v12l-4-3.5H3.5z"/><path class="hw1" d="M13 7.2a4 4 0 0 1 0 5.6"/><path class="hw2" d="M15.3 5a7 7 0 0 1 0 10"/></svg><span class="hearword">Hear</span></button></div>
       <div class="sview" id="sv-notes">
         <div class="fields two">
           <div class="field"><label for="snp">Notes</label><select id="snp"></select></div>

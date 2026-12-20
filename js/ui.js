@@ -808,6 +808,7 @@ function focusSheet(){
 export function closeSheet(){
   if(sheetState !== 'open') return;             // already closed or closing
   sheetState = 'closing'; clearTimeout(closing);
+  document.dispatchEvent(new Event('sheetclose'));   // (app.js: a Hear started in Setup stops with it)
   sheet.classList.remove('up'); scrim.classList.remove('on'); behind.forEach(el => el.inert = false);
   closing = setTimeout(() => { if(sheetState !== 'closing') return; sheetState = 'closed'; sheet.close(); scrim.hidden = true; sheet.style.transform = ''; }, reduced ? 0 : 320);
   if(lastFocus && lastFocus.focus) lastFocus.focus({preventScroll:true});

@@ -26,6 +26,8 @@ import { meterOf } from './timeline.js';
 import { focusPicture, observeCanvas } from './viewer.js';
 
 const KEY = 'backtrack-desk';
+// Hear (app.js): the same button as Setup ▸ Drone's, so one handler and one look
+const hearBtn = () => { const b = document.querySelector('#panel-drone [data-hear]').cloneNode(true); b.classList.add('dhear'); return b; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
 const fire = (src, ev) => src.dispatchEvent(new Event(ev, { bubbles:true }));
 const opt = id => { const s = $(id); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].textContent.trim() : ''; };
@@ -253,7 +255,7 @@ function nearestOf(rows, ids, hex){
 function dronePanel(){
   const box = el('div', 'dpanel'); box.dataset.pane = 'drone';
   const src = mirrorSel('wash', 'Drone', 'dsel dsrc');
-  const head = el('div', 'dphead'); head.append(src.node);
+  const head = el('div', 'dphead'); head.append(src.node, hearBtn());
   const tone = () => { const b = document.querySelector('#stp [data-stone][aria-pressed="true"]'); return b ? b.dataset.stone : null; };
   let cell = null;
   const xy = pad('Drone sound: across the Synth’s notes, up its tone', 'ddrone', (x, y, phase) => {
@@ -321,7 +323,7 @@ function synthSpectrum(){
 function vowelPanel(){
   const box = el('div', 'dpanel dvpanel'); box.dataset.pane = 'vowel';
   const sel = mirrorSel('gvowel', 'Vowel', 'dsel dsrc'), voice = mirrorSel('gvoice', 'Voice', 'dsel dsrc');
-  const head = el('div', 'dphead'); head.append(sel.node, voice.node);
+  const head = el('div', 'dphead'); head.append(sel.node, voice.node, hearBtn());
   const setV = (id, f) => {   // through Setup: the menu for a named vowel, the hidden field for a place on the pad
     if(id){ if($('gvowel').value !== id || S.vowel !== id){ $('gvowel').value = id; fire($('gvowel'), 'change'); } }
     else { const v = `${Math.round(f[0] / 5) * 5}.${Math.round(f[1] / 5) * 5}`; if(S.vowel !== 'x' || S.vf !== v){ $('vxy').value = v; fire($('vxy'), 'change'); } }
