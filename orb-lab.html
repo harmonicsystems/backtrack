@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orb lab</title>
+<meta name="description" content="Sketches of a gentle orb that shows your sung pitch against a drone without naming it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#F6F5F1,#121417);--raised:light-dark(#ECEBE6,#181B1F);--surface:light-dark(#FDFDFB,#1A1C20);
+ --ink:light-dark(#212426,#E4E6EA);--muted:light-dark(#62676E,#9DA2AA);--line:light-dark(#DDDCD6,#2C3036);
+ --primary:light-dark(#326AB2,#6F9BD6)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.app{height:100dvh;max-width:600px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:8px;
+ padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+header h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.02em;font-weight:700}
+header h1 small{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.tabs button{min-height:38px;border:0;border-radius:9px;background:none;font-size:15px;font-weight:500;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px #0000001a}
+.stage{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#say{position:absolute;left:0;right:0;top:14px;text-align:center;font:500 15px 'IBM Plex Mono',ui-monospace,monospace;color:var(--ink);opacity:0;transition:opacity .5s;pointer-events:none}
+#say.on{opacity:1}
+#hint{margin:0;font-size:13px;color:var(--muted);min-height:2.8em}
+.row{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:6px;align-items:end}
+#go{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--primary);background:var(--surface);color:var(--primary);display:grid;place-items:center;padding:0}
+#go svg{width:20px;height:20px;fill:currentColor}
+#go[aria-pressed=true]{background:var(--primary);color:var(--surface)}
+label{display:grid;gap:2px;font-size:11.5px;color:var(--muted)}
+select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 6px;font-size:15px;width:100%}
+</style>
+</head>
+<body>
+<div class="app">
+ <header><h1><small>Orb lab</small>Your pitch, gently</h1></header>
+ <div class="tabs" role="tablist" aria-label="Behaviour">
+  <button role="tab" data-v="float" aria-selected="true">Float</button>
+  <button role="tab" data-v="shimmer" aria-selected="false">Shimmer</button>
+  <button role="tab" data-v="both" aria-selected="false">Both</button>
+  <button role="tab" data-v="meet" aria-selected="false">Meet</button>
+ </div>
+ <div class="stage"><canvas id="cv" aria-label="The orb. Tap it to see the note for a moment."></canvas><div id="say" aria-live="polite"></div></div>
+ <p id="hint"></p>
+ <div class="row">
+  <button id="go" aria-pressed="false" aria-label="Start"><svg viewBox="0 0 20 20"><path id="goicon" d="M5 3l12 7-12 7z"/></svg></button>
+  <label>Voice<select id="input"><option value="mic">Microphone</option><option value="demo">Demo voice</option></select></label>
+  <label>Drone<select id="key"></select></label>
+  <label>Against<select id="chord"><option value="root">Root</option><option value="fifth">Root + 5th</option><option value="maj" selected>Major</option><option value="min">Minor</option><option value="off">No drone</option></select></label>
+  <label>Tuning<select id="a4"><option>440</option><option selected>442</option><option>432</option></select></label>
+ </div>
+</div>
+<script type="module">
+// A sketch page, not part of the app: not linked, not in the service worker's shell. It borrows the app's pitch tracker.
+// Nothing is recorded: the mic is read a frame at a time and forgotten.
+import { createTracker } from './js/pitch.js';
+
+const $ = id => document.getElementById(id);
+const NAMES = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const CHORDS = { root:[0], fifth:[0,7], maj:[0,4,7], min:[0,3,7], off:[0] };
+const HINTS = {
+  float:'It rises and falls with your pitch and grows with your level. No lines, nothing to hit.',
+  shimmer:'It stays put. Its edge ripples at the rate your voice beats against the nearest drone note, and goes still when they agree.',
+  both:'It floats with your pitch, and its edge ripples as your voice beats against the drone.',
+  meet:'The ring is the drone. Your orb sits above or below it by how far you are from the nearest drone note, and they become one shape when you meet.'
+};
+const st = { mode:'float', key:9, chord:'maj', a4:442, input:'mic' };
+$('key').innerHTML = NAMES.map((n, i) => `<option value="${i}"${i === st.key ? ' selected' : ''}>${n}</option>`).join('');
+$('hint').textContent = HINTS[st.mode];
+
+const hz = m => st.a4 * 2 ** ((m - 69) / 12);                       // midi here is on the chosen A's grid
+const rootMidi = () => 43 + ((st.key - 7 + 12) % 12);               // G2…F♯3, as the app's Root button
+const tones = () => CHORDS[st.chord].map(o => (st.key + o) % 12);
+function nearestTone(m){                                            // the drone note (any octave) closest to the voice
+  let best = null;
+  for(const pc of tones()){ const t = pc + 12 * Math.round((m - pc) / 12); if(best == null || Math.abs(m - t) < Math.abs(m - best)) best = t; }
+  return best;
+}
+
+// ---- sound ----
+let ctx = null, stream = null, an = null, buf = null, drone = null, running = false, t0 = 0;
+const tracker = createTracker();
+function droneStart(){
+  droneStop();
+  if(!ctx || st.chord === 'off') return;
+  const out = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600;
+  out.gain.setValueAtTime(0, ctx.currentTime); out.gain.linearRampToValueAtTime(1, ctx.currentTime + .6);
+  lp.connect(out).connect(ctx.destination);
+  const R = rootMidi(), notes = [[R, .07], [R + 12, .04], ...CHORDS[st.chord].filter(o => o).map(o => [R + 12 + o, .035])];
+  const oscs = notes.map(([m, g]) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.type = 'triangle'; o.frequency.value = hz(m); a.gain.value = g; o.connect(a).connect(lp); o.start(); return o; });
+  drone = { out, oscs };
+}
+function droneStop(){
+  if(!drone) return; const d = drone; drone = null;
+  d.out.gain.setTargetAtTime(0, ctx.currentTime, .08); setTimeout(() => d.oscs.forEach(o => { try{ o.stop(); }catch{} }), 500);
+}
+async function start(){
+  ctx = new AudioContext(); t0 = performance.now(); tracker.reset();
+  if(st.input === 'mic'){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+      const src = ctx.createMediaStreamSource(stream), lp = ctx.createBiquadFilter(), sink = ctx.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = 4000; sink.gain.value = 0;
+      an = ctx.createAnalyser(); an.fftSize = 2048; buf = new Float32Array(2048);
+      src.connect(lp).connect(an).connect(sink).connect(ctx.destination);
+    }catch{
+      st.input = $('input').value = 'demo'; say('No microphone here: showing the demo voice', 4000);
+    }
+  }
+  droneStart(); running = true; $('go').setAttribute('aria-pressed', 'true'); $('go').setAttribute('aria-label', 'Stop'); $('goicon').setAttribute('d', 'M5 4h10v12H5z');
+}
+function stop(){
+  running = false; stream?.getTracks().forEach(t => t.stop()); stream = an = null; drone = null;
+  ctx?.close(); ctx = null; $('go').setAttribute('aria-pressed', 'false'); $('go').setAttribute('aria-label', 'Start'); $('goicon').setAttribute('d', 'M5 3l12 7-12 7z');
+}
+$('go').onclick = () => running ? stop() : start();
+$('input').onchange = e => { st.input = e.target.value; if(running){ stop(); start(); } };
+$('key').onchange = e => { st.key = +e.target.value; if(running) droneStart(); tracker.relearn(); };
+$('chord').onchange = e => { st.chord = e.target.value; if(running) droneStart(); tracker.relearn(); };
+$('a4').onchange = e => { st.a4 = +e.target.value; if(running) droneStart(); };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  st.mode = b.dataset.v; document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  $('hint').textContent = HINTS[st.mode];
+});
+
+// ---- the voice: the mic through the app's tracker, or a made-up singer for trying the page without one ----
+const DEMO = [0, .3, 4.35, 4, 7, 6.75, 12, 7.1, 7, 3.7, 4, -.2, 0];   // half steps over the root: some agree, some drift
+let demoM = null;
+function voice(now, dt){
+  if(!running) return { midi:null, level:0 };
+  if(st.input === 'demo'){
+    const t = (now - t0) / 1000, i = Math.floor(t / 3) % DEMO.length, into = t % 3;
+    if(into > 2.5){ return { midi:null, level:0 }; }
+    const target = rootMidi() + 12 + DEMO[i]; demoM = demoM == null ? target : demoM + (target - demoM) * (1 - Math.exp(-dt / .12));
+    return { midi:demoM + .08 * Math.sin(t * 2 * Math.PI * 5.2), level:.45 + .3 * Math.sin(Math.PI * into / 2.5) };
+  }
+  if(!an) return { midi:null, level:0 };
+  an.getFloatTimeDomainData(buf);
+  tracker.push(buf, ctx.sampleRate, ctx.currentTime, { a4:st.a4, droneHz:st.chord === 'off' ? 0 : hz(rootMidi()) });
+  const r = tracker.read(ctx.currentTime);
+  return { midi:r.line, level:r.level };
+}
+
+// ---- the picture ----
+const cv = $('cv'), g = cv.getContext('2d'); let W = 0, H = 0, col = {};
+function size(){ const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }
+function colours(){                                                // through a probe element: a custom property reads back as its light-dark() text
+  const e = document.createElement('i'); document.body.append(e);
+  const rgb = v => { e.style.color = `var(${v})`; return getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).join(','); };
+  col = { p:rgb('--primary'), m:rgb('--muted') }; e.remove();
+}
+new ResizeObserver(size).observe(cv); size(); colours(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', colours);
+
+let sayUntil = 0, sayFixed = false;
+function say(text, ms){ $('say').textContent = text; $('say').classList.add('on'); sayUntil = performance.now() + ms; sayFixed = true; }
+cv.onclick = () => { sayUntil = performance.now() + 3500; sayFixed = false; $('say').classList.add('on'); };
+
+const o = { y:.5, r:.3, a:.25, ref:null, amp:0, ph:0, off:0, last:null };   // the orb's smoothed state
+let prev = performance.now();
+function frame(now){
+  const dt = Math.min(.1, (now - prev) / 1000); prev = now;
+  const k = tau => 1 - Math.exp(-dt / tau), v = voice(now, dt), on = v.midi != null, S = Math.min(W, H);
+  let beat = 0, cents = 0;
+  if(on){
+    o.last = v.midi;
+    if(o.ref == null || Math.abs(v.midi - o.ref) > 9) o.ref = st.key + 12 * Math.round((v.midi - st.key) / 12);   // the drone's root nearest you
+    const t = nearestTone(v.midi); cents = 100 * (v.midi - t); beat = Math.abs(hz(v.midi) - hz(t));
+    o.y += (.5 - (v.midi - o.ref) / 24 * .8 - o.y) * k(.12);
+    o.off += (Math.max(-50, Math.min(50, cents)) / 50 - o.off) * k(.1);
+  } else { o.y += (.5 - o.y) * k(2.5); o.off += (0 - o.off) * k(1.2); }
+  o.r += ((on ? .5 + .5 * v.level : .3) - o.r) * k(on ? .1 : .5);
+  o.a += ((on ? .9 : .25) - o.a) * k(on ? .08 : .6);
+  o.amp += ((on ? Math.min(1, beat / 5) : 0) - o.amp) * k(.15);
+  o.ph += 2 * Math.PI * Math.min(beat, 12) * dt;
+
+  g.clearRect(0, 0, W, H);
+  const mode = st.mode, floats = mode === 'float' || mode === 'both', ripples = mode === 'shimmer' || mode === 'both';
+  const R = S * .24 * o.r, cx = W / 2;
+  let cy = floats ? H * o.y : H / 2;
+  if(mode === 'meet'){
+    const R0 = S * .17; cy = H / 2 - o.off * R0 * 1.15;
+    g.beginPath(); g.arc(cx, H / 2, R0, 0, 7); g.strokeStyle = `rgb(${col.m})`; g.globalAlpha = .55; g.lineWidth = 1.5; g.stroke();
+    orb(cx, cy, R0 * (.8 + .2 * o.r) , 0, 0);
+  } else orb(cx, cy, R, ripples ? o.amp : 0, o.ph);
+  g.globalAlpha = 1;
+
+  if(now > sayUntil) $('say').classList.remove('on');
+  else if(!sayFixed){
+    const m = on ? v.midi : null;
+    if(m == null) $('say').textContent = running ? 'Listening' : 'Press play, then hum';
+    else { const n = Math.round(m), c = Math.round(100 * (m - n)); $('say').textContent = `${NAMES[((n % 12) + 12) % 12]} · ${c === 0 ? 'right on it' : Math.abs(c) + '¢ ' + (c > 0 ? 'above' : 'below')}`; }
+  }
+  requestAnimationFrame(frame);
+}
+function orb(x, y, R, amp, ph){
+  g.beginPath();
+  for(let i = 0; i <= 96; i++){
+    const th = i / 96 * 2 * Math.PI, r = R * (1 + amp * (.07 * Math.sin(6 * th + ph) + .035 * Math.sin(3 * th - ph * .5)));
+    g[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(th), y + r * Math.sin(th));
+  }
+  const gr = g.createRadialGradient(x, y - R * .15, R * .05, x, y, R * 1.08);
+  gr.addColorStop(0, `rgb(${col.p})`); gr.addColorStop(.7, `rgba(${col.p},.8)`); gr.addColorStop(1, `rgba(${col.p},.13)`);
+  g.globalAlpha = o.a; g.fillStyle = gr; g.shadowColor = `rgb(${col.p})`; g.shadowBlur = R * .5; g.fill(); g.shadowBlur = 0;
+}
+requestAnimationFrame(frame);
+addEventListener('pagehide', () => running && stop());
+</script>
+</body>
+</html>
