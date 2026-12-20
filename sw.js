@@ -1,7 +1,7 @@
 // BackTrack service worker: the app shell is precached so it opens offline;
 // Google Fonts and the drum/wash loops are cached as they're fetched, and a drum machine's samples (archive.org) once played. Bump VERSION on every deploy;
 // bump AUDIO only if the loop files themselves change (so phones don't redownload them).
-const VERSION = 'backtrack-v125';
+const VERSION = 'backtrack-v126';
 const AUDIO = 'backtrack-audio-v1';
 const KITS = 'backtrack-kits-v1';   // the drum machines' samples: they never change, so kept across deploys
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'js/app.js', 'js/arp.js', 'js/audio.js', 'js/breath.js', 'js/clock.js', 'js/export.js', 'js/fx.js', 'js/grid.js', 'js/groove.js', 'js/history.js', 'js/lab.js', 'js/machine.js', 'js/mic.js', 'js/noise.js', 'js/pitch.js', 'js/render.js', 'js/sing.js', 'js/orb.js', 'js/state.js', 'js/synth.js', 'js/timeline.js', 'js/ui.js', 'js/views.js', 'js/viewer.js', 'js/staff.js', 'js/fret.js', 'js/keys.js', 'js/wind.js', 'js/xray.js', 'js/tap.js', 'js/tapclock.js', 'js/feel.js', 'js/feelmath.js', 'js/usage.js', 'js/upload.js', 'js/tapegrain.js', 'js/outeq.js', 'js/layers.js', 'js/desk.js', 'js/ndesk.js', 'js/reach.js', 'js/sync.js', 'js/spectro.js', 'js/shuffle.js', 'js/bass.js', 'js/midi.js', 'js/vowel.js', 'js/tones.js', 'sound.html',

@@ -13,6 +13,7 @@ import { TAPE_KNOBS } from './fx.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
 import { openMic, releaseMic, micSource, micActive, micGranted, setMicHooks } from './mic.js';
 import { logSession, listSessions } from './history.js';
+import { outEq } from './outeq.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged, kick } from './viewer.js';
 import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
 import { LOOPS } from './timeline.js';
@@ -400,6 +401,13 @@ let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
   if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; if(S.arp !== 'off') o.arp = S.arp + '.' + S.arate + '.' + S.aoct; if(S.vowel !== '0') o.vowel = S.vowel === 'x' ? S.vf : S.vowel; }
   if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; }
+  // what else is on that isn't in the preset (the weekly summary's features table reads these beside `p`): the output EQ's
+  // speaker, the View's own tokens, the Voice, the tuning, and which home screen (Desk, Focus, Layers)
+  try{ const eq = outEq().out; if(eq !== 'off') o.eq = eq; }catch(e){}
+  const vt = viewTokensNow(); if(vt.length) o.view = vt.join('/');
+  if(g && S.voice !== 'bass') o.voice = S.voice;
+  if(S.a4 !== '440') o.a4 = S.a4;
+  if(DESK){ let sp = 'desk'; try{ sp = JSON.parse(localStorage.getItem('backtrack-desk') || '{}').space || 'desk'; }catch(e){} o.ui = sp; } else if(LAYERS) o.ui = 'layers';
   return o; };
 function trackStop(){
   const sec = Math.round((performance.now() - logStart - pausedMs) / 1000);
