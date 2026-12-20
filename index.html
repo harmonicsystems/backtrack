@@ -345,6 +345,8 @@ dialog.sheet:not([data-mode="setup"]) .sheetgo{display:none}
    seven-stop scale for the groove, one bar of dots for the click pattern — with the number as a caption under its own
    picture, so no number can be read as another. Tap a row for that section's panel; ‹ Setup comes back. */
 .glance{display:grid}
+body[data-mode="noise"] .glance > [data-tab="view"]{order:1}   /* Noise breathing: its pictures after Pace, before Save */
+body[data-mode="noise"] .glance > :is([data-tab="save"], [data-tab="lab"], .recents, .glinks){order:2}
 /* The section's name sits small under its icon (2026-12-07, David chose it), which leaves the values most of the row */
 .grow{display:grid; grid-template-columns:46px minmax(0,1fr) 20px; grid-template-rows:auto auto; align-items:center; column-gap:10px; row-gap:3px; width:100%; min-height:46px; text-align:left;
   border:0; border-bottom:var(--border-w) solid var(--border-color); background:none; padding:6px 0; color:var(--text); font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent}
@@ -669,6 +671,14 @@ body[data-mode="noise"] .dots{display:none}
 :root body[data-mode="noise"] .beats .row,:root body[data-mode="noise"] .beats .vizbox,:root body[data-mode="noise"] .beats .labbar,:root body[data-mode="noise"] .beats #labdiag{display:none}
 :root body[data-mode="noise"] .beats .tidebig{display:grid}
 body[data-mode="noise"] .pulse{transition:none}
+/* Noise breathing (Pace ▸ Breath, v128): Breathe's curve under the guide, and its pictures in the full-screen view */
+body[data-mode="noise"][data-breath="on"] .bwave{display:block}
+.npbreath{display:grid; gap:var(--sp-3)}
+.npbreath[hidden]{display:none}
+:root body[data-mode="noise"][data-breath="on"]:not([data-bview="tide"]) .beats .tidebig{display:none}
+:root body[data-mode="noise"][data-breath="on"]:not([data-bview="tide"]) .beats .vizbox{display:block}
+body:not(.lab)[data-full="always"][data-running="true"][data-mode="noise"][data-breath="on"] .beats{display:grid}
+body[data-mode="noise"][data-breath="on"] .beats{touch-action:none}
 .vcheck{display:flex; gap:10px; align-items:flex-start; font-size:var(--fs-sm); color:var(--text-muted); line-height:1.35}
 .vcheck input{width:20px; height:20px; margin:0; flex:none; accent-color:var(--primary)}
 /* a drone progression's cue: "on F", or "next: C" in the last bar before a move */
@@ -1279,7 +1289,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 
 <main class="wrap">
   <div class="modes" id="modes" role="group" aria-label="Mode">
-    <button data-mode="groove" aria-pressed="true">Groove</button><button data-mode="breathe" aria-pressed="false">Breathe</button><button data-mode="noise" aria-pressed="false">Noise</button>
+    <button data-mode="groove" aria-pressed="true">Groove</button><button data-mode="noise" aria-pressed="false">Noise</button>
   </div>
   <button class="stage" id="go" data-running="false" aria-label="Start">
     <span class="ring"></span>
@@ -1402,7 +1412,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow" data-tab="prog" data-rare data-title="Programming" data-modes="groove" aria-controls="panel-prog"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2"/></svg><span class="gk">Day</span><span class="gv" id="gv-prog"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="pattern" data-modes="breathe" aria-controls="panel-pattern"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c3 0 3-8 6-8s3 8 6 8 3-8 6-8"/></svg><span class="gk">Pattern</span><span class="gv" id="gv-pattern"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="sound" data-modes="breathe" aria-controls="panel-sound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><span class="gk">Sound</span><span class="gv" id="gv-sound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="view" data-modes="groove breathe" aria-controls="panel-view"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/></svg><span class="gk">View</span><span class="gv gvbox"><canvas class="gthumb" id="gvthumb" aria-hidden="true"></canvas><span class="gv" id="gv-view"></span></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="view" data-modes="groove breathe noise" aria-controls="panel-view"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/></svg><span class="gk">View</span><span class="gv gvbox"><canvas class="gthumb" id="gvthumb" aria-hidden="true"></canvas><span class="gv" id="gv-view"></span></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow sub" data-tab="synth" data-modes="groove breathe" aria-controls="panel-synth"><span class="gk">Synth</span></button>
         <button class="grow sub" data-tab="sing" data-modes="groove" aria-controls="panel-sing"><span class="gk">Sing</span></button>
         <button class="grow sub" data-tab="chords" data-modes="groove" aria-controls="panel-chords"><span class="gk">Chords</span></button>
@@ -1417,9 +1427,9 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow sub" data-tab="upload" data-modes="groove breathe noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="ndrone" data-modes="noise" aria-controls="panel-ndrone"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-4 6-4 9 0s6 4 9 0"/><path d="M3 18h18"/></svg><span class="gk">Drone</span><span class="gv" id="gv-ndrone"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="neq" data-modes="noise" aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="nwave" data-modes="noise" aria-controls="panel-nwave"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c3 0 4-6 8-6 3 0 3 4 6 4 2 0 3-2 6-2"/><path d="M2 19c3 0 4-3 8-3 3 0 3 2 6 2 2 0 3-1 6-1"/></svg><span class="gk">Waves</span><span class="gv" id="gv-nwave"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="ntimer" data-modes="noise" aria-controls="panel-ntimer"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="gk">Timer</span><span class="gv" id="gv-ntimer"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="neq" data-modes="noise" data-rare aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="nwave" data-modes="noise" aria-controls="panel-nwave"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c3 0 4-6 8-6 3 0 3 4 6 4 2 0 3-2 6-2"/><path d="M2 19c3 0 4-3 8-3 3 0 3 2 6 2 2 0 3-1 6-1"/></svg><span class="gk">Pace</span><span class="gv" id="gv-nwave"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="ntimer" data-modes="noise" data-rare aria-controls="panel-ntimer"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="gk">Timer</span><span class="gv" id="gv-ntimer"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="save" data-modes="groove breathe noise" aria-controls="panel-save"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span class="gk">Save</span><span class="gv" id="gv-save"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="lab" data-modes="groove" aria-controls="panel-lab" hidden><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v7l-5 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 3h8"/></svg><span class="gk">Lab</span><span class="gv" id="gv-lab"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <div class="grow recents" role="group" aria-label="Recently played"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></svg><span class="gk">Recents</span><span class="gv" id="gv-recents"></span><button class="linkbtn grecall" data-opens="glib" data-modes="groove" aria-label="All your setups: History and Favorites">All ›</button></div>
@@ -1728,12 +1738,28 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     </section>
 
     <section class="panel" id="panel-nwave" role="tabpanel" hidden>
-      <div class="fields two">
+      <div class="pchips n3" id="npace" role="group" aria-label="Pace"><button class="btn" data-pace="still">Still</button><button class="btn" data-pace="waves">Waves</button><button class="btn" data-pace="breath">Breath</button></div>
+      <div class="fields two" id="npwaves">
         <div class="field"><label for="nwave">Waves</label>
           <select id="nwave"><option value="0">Off</option><option value="6">Every 6 s</option><option value="8">Every 8 s</option><option value="10">Every 10 s</option><option value="12">Every 12 s</option><option value="16">Every 16 s</option></select></div>
       </div>
+      <div class="npbreath" id="npbreath" hidden>
+        <div class="pchips" id="nbpat" role="group" aria-label="Breath patterns"></div>
+        <div class="fields four">
+          <div class="field"><label for="nbd0">In</label><input id="nbd0" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+          <div class="field"><label for="nbd1">Hold</label><input id="nbd1" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+          <div class="field"><label for="nbd2">Out</label><input id="nbd2" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+          <div class="field"><label for="nbd3">Hold</label><input id="nbd3" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+        </div>
+        <div class="fields two">
+          <div class="field"><label for="ncue">Cues</label>
+            <select id="ncue"><option value="phase">Phases</option><option value="count">Counts</option><option value="off">Off</option></select></div>
+          <div class="field"><label for="nhum">Hum</label>
+            <select id="nhum"><option value="0">Off</option><option value="1">On each exhale</option></select></div>
+        </div>
+      </div>
       <label class="slider"><span>Depth</span><span class="track"><input type="range" id="nswell" min="0" max="100" step="5" value="50"></span><output id="nswellout">50</output></label>
-      <div class="schint">A slow swell in level and brightness, each wave a little different, like surf. Depth is how far it ebbs between waves.</div>
+      <div class="schint" id="npnote">A slow swell in level and brightness, each wave a little different, like surf. Depth is how far it ebbs between waves.</div>
     </section>
 
     <section class="panel" id="panel-ntimer" role="tabpanel" hidden>

@@ -1,6 +1,6 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, chordPcs, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf, mixNow, mixRead } from './state.js';
+         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, noiseBreathLine, breathOk, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf, mixNow, mixRead } from './state.js';
 import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
@@ -16,7 +16,7 @@ import { logSession, listSessions } from './history.js';
 import { initLibrary } from './glib.js';
 import { outEq } from './outeq.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged, kick } from './viewer.js';
-import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress } from './noise.js';
+import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress, noiseBreath } from './noise.js';
 import { LOOPS } from './timeline.js';
 import { initSing, singOpen, pcOf, initMicPicker, refreshMics } from './sing.js';
 import { initUsage, track, noteChange } from './usage.js';
@@ -66,7 +66,7 @@ function mediaMeta(){
   const b = S.mode === 'breathe', n = S.mode === 'noise', k = keyLabel();
   ms.metadata = new MediaMetadata({
     title: n ? noiseName() : b ? `${breathLabel()} · breathe` : `${S.bpm} bpm · ${describe().long}`, artist:'BackTrack',
-    album: (pgPart != null ? partName(pgPart) + ' · ' : '') + (n ? 'Noise' + (S.nwave !== '0' ? ` · waves ${S.nwave} s` : '') + (noiseDroneLine() ? ' · ' + noiseDroneLine() : '') + (S.len !== '0' ? ` · ${lenLabel()}` : '') : b ? (S.bsound === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : S.bsound === 'hum' ? `Hum in ${k}` + tuningTag() : 'Silent') : layersLine(S, k)),
+    album: (pgPart != null ? partName(pgPart) + ' · ' : '') + (n ? 'Noise' + (S.nbr ? ` · ${noiseBreathLine()}` : S.nwave !== '0' ? ` · waves ${S.nwave} s` : '') + (noiseDroneLine() ? ' · ' + noiseDroneLine() : '') + (S.len !== '0' ? ` · ${lenLabel()}` : '') : b ? (S.bsound === 'wash' ? `${droneWord()} in ${k}` + tuningTag() : S.bsound === 'hum' ? `Hum in ${k}` + tuningTag() : 'Silent') : layersLine(S, k)),
     artwork:[{ src:new URL(n ? `icons/n/${S.ncolor}.png` : b ? `icons/b/${(breath() || [0, 0, 0, 'custom'])[3]}.png`
       : isClick() ? `icons/c/${S.bpm}.png` : `icons/p/${S.bpm}-${S.key}.png`, document.baseURI).href, sizes:'180x180', type:'image/png' }] });
 }
@@ -83,8 +83,9 @@ function tick(){
   checkEnd();
   if(sid !== session) return;   // Stop, Shuffle or Before sleep handed the screen to another session
   if(runMode === 'noise'){
-    const sec = Math.floor(elapsedSec());
-    face.noise(waveHeight(ctx.currentTime), Math.floor(sec / 60));
+    const sec = Math.floor(elapsedSec()), nb = noiseBreath();
+    if(nb){ const bt = Math.max(0, ctx.currentTime - nb.t0), bw = where(bt, nb.d); face.breath(bw); viewBreath(bw, bt, nb.d); }   // breathing: Breathe's face and pictures
+    else face.noise(waveHeight(ctx.currentTime), Math.floor(sec / 60));
     face.elapsed(Math.floor((performance.now() - sessionStart) / 1000));
     face.left(sessionLeft());
     raf = requestAnimationFrame(tick); return;
@@ -120,9 +121,10 @@ function tick(){
 }
 
 let lock = null;
-// (Noise leaves the screen free to lock: the noise plays on, and a sleep timer shouldn't keep a lit screen by the bed.)
+// (Noise leaves the screen free to lock: the noise plays on, and a sleep timer shouldn't keep a lit screen by the bed.
+// Breathing it holds the screen, as Breathe did: the breath is followed on screen.)
 async function wake(){
-  if(!running || held || runMode === 'noise' || !('wakeLock' in navigator) || lock) return;
+  if(!running || held || (runMode === 'noise' && !S.nbr) || !('wakeLock' in navigator) || lock) return;
   const sid = session;
   try{
     const next = await navigator.wakeLock.request('screen');
@@ -401,7 +403,7 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
   if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; if(S.arp !== 'off') o.arp = S.arp + '.' + S.arate + '.' + S.aoct; if(S.vowel !== '0') o.vowel = S.vowel === 'x' ? S.vf : S.vowel; }
-  if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; }
+  if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; if(S.nbr) o.breath = S.nbr + (S.ncue !== 'phase' ? '.' + S.ncue : '') + (S.nhum === '1' ? '.hum' : ''); }
   // what else is on that isn't in the preset (the weekly summary's features table reads these beside `p`): the output EQ's
   // speaker, the View's own tokens, the Voice, the tuning, and which home screen (Desk, Focus, Layers)
   try{ const eq = outEq().out; if(eq !== 'off') o.eq = eq; }catch(e){}
@@ -847,6 +849,29 @@ $('neqflat').addEventListener('click', () => { S.neq = '0.0.0.0.0'; update(); no
 $('nwave').addEventListener('change', () => { S.nwave = $('nwave').value; update(); wavesRestart(); noiseSync(); });
 $('nswell').addEventListener('input', () => { S.nswell = $('nswell').value; update(); });
 $('nswell').addEventListener('change', () => { wavesRestart(); noiseSync(); });
+// Pace (v128, Breathe moved into Noise): Still · Waves · Breath. Breath moves the noise (and a drone set to follow) with the
+// pattern and plays its cues and hum; any change lays the breath again from the next first inhale, 0.6 s on.
+let lastBreath = '4-4-4-4';
+function paceChanged(){
+  update(); wavesRestart(); noiseSync();
+  if(running && runMode === 'noise'){ if(S.nbr) wake(); else sleep(); }
+}
+$('npace').addEventListener('click', e => {
+  const b = e.target.closest('[data-pace]'); if(!b) return;
+  const p = b.dataset.pace;
+  if(S.nbr) lastBreath = S.nbr; if(S.nwave !== '0') lastWave = S.nwave;
+  if(p === 'breath'){ if(S.nbr) return; S.nbr = lastBreath; }
+  else { S.nbr = ''; S.nwave = p === 'waves' ? (S.nwave !== '0' ? S.nwave : lastWave) : '0'; }
+  paceChanged();
+});
+$('nbpat').addEventListener('click', e => { const b = e.target.closest('[data-np]'); if(!b || b.dataset.np === S.nbr) return; S.nbr = b.dataset.np; paceChanged(); });
+[0, 1, 2, 3].forEach(i => $('nbd' + i).addEventListener('change', () => {
+  const p = breathOk([0, 1, 2, 3].map(k => Math.max(0, Math.min(30, Math.round((parseFloat($('nbd' + k).value) || 0) * 2) / 2))).join('-'));
+  if(!p || p === S.nbr){ update(); return; }            // no length, or no change: just show the pattern in use
+  S.nbr = p; paceChanged();
+}));
+$('ncue').addEventListener('change', () => { S.ncue = $('ncue').value; update(); wavesRestart(); });
+$('nhum').addEventListener('change', () => { S.nhum = $('nhum').value; update(); wavesRestart(); });
 // The drone under the noise (Setup ▸ Drone): on or off fades it (2 s); steady ↔ with ↔ between re-lays the swell from
 // where it is; a new key crossfades the recordings, as a key change does elsewhere.
 $('ndrone').addEventListener('click', e => {
@@ -860,6 +885,7 @@ $('ndrone').addEventListener('click', e => {
 $('nkey').addEventListener('change', () => {
   S.key = $('nkey').value; update(); prefetchDrones();
   if(running && runMode === 'noise' && washWanted()){ washStop(2.5); washStart(2.5); }
+  if(running && runMode === 'noise' && S.nbr) wavesRestart();   // the cues and hum are in the key
 });
 bind('ndvol', 'input', () => { if(ctx && S.mode === 'noise') fadeTo(bus.wash.gain, +S.ndvol, .05); });
 // The Desk's Sound pad (ndesk.js) writes "place.depth" into a hidden field: the color's place on the line brown … violet
@@ -1011,6 +1037,7 @@ function setTuning(v){
   if(washWanted()){ washStop(1.5); washStart(1.5); droneRefresh(); }
   if(runMode === 'groove') bassRefresh();
   if(runMode === 'breathe') restart();
+  if(runMode === 'noise' && S.nbr) wavesRestart();      // the breath's cues and hum are scheduled ahead
 }
 for(const id of ['ga4', 'ba4']) $(id).addEventListener('change', () => setTuning($(id).value));
 // Note names (the phone's own, every mode; a small menu beside each Key): only what's shown changes. The cue and the staff
