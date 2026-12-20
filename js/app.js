@@ -1,7 +1,7 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, durs, fmtN, breath, breathLabel, washWanted, tuneLabel, describe, layersLine, tuningTag, noiseName, droneWord, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames } from './state.js';
-import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply } from './audio.js';
+         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt } from './state.js';
+import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { bclock, where, breathStart, breathStop, breathRest } from './breath.js';
@@ -40,7 +40,7 @@ if(TAP) import('./tap.js').then(m => { tapc = m; m.initTap({ running: () => runn
 // Layers loads only with ?layers: the sound as a stack of rows under the circle, each a mirror of its Setup controls.
 if(LAYERS) import('./layers.js').then(m => m.initLayers()).catch(e => console.error(e));
 // The Desk loads only with ?desk (or its switch): a transport strip, channel strips and two XY pads, each a mirror of Setup.
-if(DESK) import('./desk.js').then(m => m.initDesk()).catch(e => console.error(e));
+if(DESK) import('./desk.js').then(m => { m.initDesk(); hearShow(); }).catch(e => console.error(e));
 if(XRAY) import('./xray.js').then(m => m.initXray({ running: () => running, held: () => held, runMode: () => runMode, close: () => {
   if(micActive()) return 'The mic is open: stop Tune first.';
   if(running) stop();
@@ -72,7 +72,8 @@ function mediaMeta(){
 }
 let guideKey = '';
 function update(){
-  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); if(vowelApply()) sylRefresh(); noteChange();
+  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); if(vowelApply()){ sylRefresh(); if(hearing) hearVowel(); } noteChange();
+  hearSync(); hearShow();
   if(running && !held) logSetup = sessionSetup();   // live changes (key, click, chords…) don't all restart playback
   const gk = [S.key, S.tinst, S.tlines, S.treg, S.acc].join(); if(gk !== guideKey){ guideKey = gk; tuneGuides(); }   // Tune's lines follow
   if(!running) tuneIdle();
@@ -155,13 +156,14 @@ function sleep(){ if(lock){ lock.release().catch(() => {}); lock = null; } }
 // explained: called from the mic explainer's own button, so it mustn't show the explainer again.
 async function start(keepWash, explained){
   if(S.mode === 'tune' && !tuneCap && !explained && !micGranted()){ micSheet(); return; }   // first time: say what Tune does with the mic
+  if(hearing && !keepWash){ hearing = false; washStop(.8); vowelHush(); }   // Hear hands its drone to the groove's own
   unlock();
   settle(bus.session.gain, 1, .03);                    // back from a session length's fade-out
   if(!keepWash) settle(bus.wash.gain, droneVol(), .03);   // the drone's level: its own under the noise, the Drone level elsewhere
   clearTimeout(tempoTimer); tapReset();                // a tap or nudge still pending would only restart what is starting now
   const sid = ++session; held = false; pendingRestart = false;
   runMode = S.mode; running = true; if(ms) ms.playbackState = 'playing'; wake(); quietOn();
-  face.running(true);
+  face.running(true); hearShow();
   [window, $('app')].forEach(el => el.scrollTo({ top:0, behavior: reduced ? 'auto' : 'smooth' }));
   sessionStart = performance.now(); lastBeat = lastBar = lastCell = -1; lastStep = null; chordBar = null;
   faceReset(); clockReset(); if(lab) lab.labReset();
@@ -198,7 +200,7 @@ function stop(keepWash){
     if(pgPart != null && runMode === 'noise' && S.mode === 'noise'){ pgPart = null; switchMode('groove'); adoptChords(); update(); flatSwell(); prefetchDrones(); }
     pgPart = null; }   // once the fades finish, the context closes (audio.js)
   if(ms) ms.playbackState = 'paused';
-  face.running(false); viewStop(); if(!keepWash){ tuneStep(); tuneIdle(); tuneQuiet(); }
+  face.running(false); hearShow(); viewStop(); if(!keepWash){ tuneStep(); tuneIdle(); tuneQuiet(); }
   if(lab) lab.kickPreview();
 }
 // While paused from outside, a settings change must not resume the sound: it's remembered and applied on resume.
@@ -224,9 +226,58 @@ function resumeHeld(){ unlock(); if(ctx.state === 'running') unhold(); }   // ot
 const walking = () => { const R = walk(); return !!R && R.to !== R.from; };   // the session's key walk (a routine)
 const moving = () => (S.mode === 'groove' || S.mode === 'tune') && (progCode() !== 'off' || walking());
 const movesIn = () => runMode === 'groove' || runMode === 'tune';
-setHooks({ running: () => running || tapOn() || feelOn(), held: () => held, busy: () => micActive(), hold: () => tapOn() ? tapc.tapPause() : feelOn() ? feelc.feelPause() : hold(), unhold,
+setHooks({ running: () => running || tapOn() || feelOn() || hearing, held: () => held, busy: () => micActive(), hold: () => tapOn() ? tapc.tapPause() : feelOn() ? feelc.feelPause() : hearing ? hearStop() : hold(), unhold,
   drone: () => { if(!(running && movesIn() && moving() && clock.live && clock.tl)) return null; const b = clock.tl.at(ctx.currentTime - clock.t0).bar; return { ...droneAt(b, S, walk()), q: progChord(b) }; },
   voicing: () => running && movesIn() && moving() && clock.live && clock.tl ? synthVoicing(clock.tl.at(ctx.currentTime - clock.t0).bar, S, walk(), tuning()) : null });
+// ---- Hear the drone (2026-12-20, David chose it from Astra's review: "picking a sound while stopped is silent").
+//      Stopped, a Hear button (Setup ▸ Drone, Setup ▸ Synth, the Desk's Drone and Vowel tabs; any [data-hear]) plays the
+//      drone alone as the groove would start it: the key, the progression's first chord, the tuning, the Voice and vowel
+//      (a sung pattern holds its first syllable's vowel), the Drone level and the drone's effects. Every change while it
+//      sounds is heard: Notes and Tone glide or morph in place, the source, key, octave, Pure/Even, tuning or first chord
+//      crossfade (0.4 s). Play starts the groove with the drone in it; Hear again, Setup closing (if it started there), the
+//      Drone set to Off, Noise, a mode with no drone, the page going to the background or a call stop it. ----
+let hearing = false, hearFrom = '', hearSig = '', hearNotes = '', hearTone = '';
+const hearOk = () => !running && !tapOn() && !feelOn() && S.mode !== 'noise' && washWanted();
+const hearKey = () => JSON.stringify([S.mode, S.dsrc, S.key, S.soct, S.stemp, S.a4, droneAt(-1, S), progChord(-1, S)]);
+const sung = () => S.mode === 'groove' && (S.vowel === 'sol' || S.vowel === 'pat');
+function hearVowel(){ vowelHush(); if(sung()) vowelHold(sylAt(0, S, null, 0)); }
+function hearStart(from){
+  if(hearing || !hearOk()) return;
+  unlock();
+  settle(bus.session.gain, 1, .03); settle(bus.wash.gain, droneVol(), .03); flatSwell();
+  hearing = true; hearFrom = from || ''; hearSig = hearKey(); hearNotes = S.snotes; hearTone = S.stone;
+  fxApply(); vowelApply(); hearVowel(); washStart(.6); prefetchDrones();
+  hearShow(); track('hear', { on:true, from:hearFrom, drone:S.dsrc });
+}
+function hearStop(fade = .6){
+  if(!hearing) return;
+  hearing = false; washStop(fade); vowelHush();
+  if(S.mode === 'breathe') breathRest();
+  if(!running) idle((fade + .5) * 1000);                  // the context closes again once the drone has faded
+  hearShow(); track('hear', { on:false });
+}
+// Called from update(): what changed is heard (or the drone stops when there's nothing left to hear).
+function hearSync(){
+  if(!hearing) return;
+  if(!hearOk()){ hearStop(); return; }
+  const k = hearKey();
+  if(k !== hearSig){ hearSig = k; hearNotes = S.snotes; hearTone = S.stone; washStop(.4); washStart(.4); return; }
+  if(S.dsrc !== 'synth') return;
+  if(S.snotes !== hearNotes){ hearNotes = S.snotes; synthNotes(); }
+  if(S.stone !== hearTone){ hearTone = S.stone; synthTone(); }
+}
+function hearShow(){
+  const ok = hearOk();
+  for(const b of document.querySelectorAll('[data-hear]')){
+    b.setAttribute('aria-pressed', hearing); b.disabled = !hearing && !ok;
+    b.title = running ? 'The drone is playing with the groove' : !ok ? 'The drone is off' : hearing ? 'Stop the drone' : 'Hear the drone alone';
+    const t = b.querySelector('.hearword'); if(t) t.textContent = hearing ? 'Stop' : 'Hear';
+  }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if(!b || b.disabled) return;
+  if(hearing) hearStop(); else hearStart(b.closest('#sheet') ? 'setup' : 'desk'); });
+document.addEventListener('sheetclose', () => { if(hearing && hearFrom === 'setup') hearStop(); });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible' && hearing) hearStop(.2); });
 // Every recording a progression (or a key walk) will use, fetched ahead (~400 KB each; decoding waits for the bar it's needed in).
 function prefetchDrones(){
   if(!washWanted() || S.dsrc === 'synth') return;
@@ -712,7 +763,7 @@ bind('avol', 'input', () => { if(ctx) fadeTo(bus.arp.gain, +S.avol, .05); });
 bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); bassRefresh(); } } });   // (a key walk starts over from the new key)
 // The Drone menu (Wash · Synth · Off): a new source crossfades in over 1.5 s, the moves already scheduled follow it.
 $('wash').addEventListener('change', () => {
-  const v = $('wash').value, was = S.wash; S.wash = v === 'off' ? 'off' : 'on'; if(v !== 'off') S.dsrc = v; update(); prefetchDrones();
+  const v = $('wash').value, was = S.wash; S.wash = v === 'off' ? 'off' : 'on'; if(v !== 'off') toSrc(v); update(); prefetchDrones();
   if(running){ if(S.wash === 'on'){ washStop(1.5); washStart(was === 'off' ? 3 : 1.5); droneRefresh(); } else washStop(2); }
 });
 // a progression change starts the groove over, so the moves begin from home on bar 1
@@ -756,13 +807,16 @@ name(raw){
   if(!keepChords()){ S.pname = old; toast(`The list holds ${KMAX} progressions. Clear one’s name to make room.`, { ms:5000 }); }
   update();
 } });
+// The drone's source from a menu: the Synth, chosen from another drone, comes back with the sound it last played here
+// (state.js recallSynth), not a new synth's.
+function toSrc(v){ if(v === 'synth' && S.dsrc !== 'synth') recallSynth(); S.dsrc = v; }
 // A named progression arriving in a link, a Recents tile or a new shortcut joins this phone's list. If one of that name
 // is already kept, the list keeps its own version until this one is changed here.
 function adoptChords(){ if(S.prog !== 'x' || !S.pname) return; const k = keptFind(S.pname); if(k) S.pname = k.n; else keepChords(); }
 // A ladder the Wash can't climb (its top above D3) goes to the Synth, with a word about it.
 function ladderCheck(){
   if(progCode() !== 'ld' || !washWanted() || S.dsrc === 'synth' || ladderFits()) return;
-  S.dsrc = 'synth';
+  toSrc('synth');
   toast(`The Wash can’t climb ${(LSPANS.find(x => x[0] === S.lspan) || LSPANS[2])[1]} from ${keyLabel(S.key)}, so the Synth plays this ladder.`);
   if(running){ washStop(1.5); const w = washStart(1.5); if(runMode === 'tune') relearnAfter(w); }
 }
@@ -964,7 +1018,7 @@ $('pchips').addEventListener('click', e => { const c = e.target.closest('[data-p
   S.pattern = p; breathChanged();
 }));
 $('bsound').addEventListener('change', () => {
-  const v = $('bsound').value; S.bsound = v === 'synth' ? 'wash' : v; if(v === 'wash' || v === 'synth') S.dsrc = v; update();
+  const v = $('bsound').value; S.bsound = v === 'synth' ? 'wash' : v; if(v === 'wash' || v === 'synth') toSrc(v); update();
   if(running){ washStop(1.5); if(washWanted()) washStart(1.5); restart(); }
   prefetchDrones();
 });
@@ -1000,7 +1054,7 @@ for(const id of ['gacc', 'bacc', 'tacc', 'nacc']) $(id).addEventListener('change
 for(const id of ['tcents','treg','tspeed','tspec']) $(id).addEventListener('change', () => { S[id] = $(id).value; update(); });
 $('lchips').addEventListener('click', e => { const c = e.target.closest('[data-l]'); if(!c) return; S.tlines = c.dataset.l; update(); });
 $('tdrone').addEventListener('change', () => {
-  const v = $('tdrone').value; S.tdrone = v === 'off' ? 'off' : 'wash'; if(v !== 'off') S.dsrc = v; update();
+  const v = $('tdrone').value; S.tdrone = v === 'off' ? 'off' : 'wash'; if(v !== 'off') toSrc(v); update();
   prefetchDrones();
   if(running){ washStop(1.5); if(washWanted()){ relearnAfter(washStart(1.5)); droneRefresh(); } else relearn(); if(progCode() === 'ld') restart(); }
 });
@@ -1030,6 +1084,7 @@ setSynthHooks({
     S[key] = hexOf(lv); update();
     if(kind === 'notes') synthLive('notes'); else synthToneSoon();
   },
+  tone(hex, soon){ S.stone = hex; update(); if(soon) synthToneSoon(); else synthLive('tone'); },   // the tone picker (ui.js)
 });
 $('snp').addEventListener('change', () => {
   const p = NOTES.find(x => x[0] === $('snp').value); if(!p) return;
@@ -1038,10 +1093,6 @@ $('snp').addEventListener('change', () => {
 });
 $('soct').addEventListener('change', () => { S.soct = $('soct').value; update(); synthRebuild(); });
 $('stemp').addEventListener('click', e => { const b = e.target.closest('[data-temp]'); if(!b || b.dataset.temp === S.stemp) return; S.stemp = b.dataset.temp; update(); synthRebuild(); });
-$('stp').addEventListener('click', e => {
-  const b = e.target.closest('[data-stone]'), p = b && TONES.find(x => x[0] === b.dataset.stone); if(!p || p[2] === S.stone) return;
-  S.stone = p[2]; update(); synthLive('tone');
-});
 $('tdrums').addEventListener('change', () => {
   S.tdrums = $('tdrums').value; update();
   if(+S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});

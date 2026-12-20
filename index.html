@@ -499,7 +499,58 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .tones{display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-2)}
 .tones[hidden]{display:none}
 /* the Drone panel's last row: the reference tones (or the Synth button) and Sing beside them */
-.dend{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--sp-2)}
+.dend{display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:var(--sp-2)}
+/* Hear: the drone alone while stopped (app.js hearStart); pressed while it sounds, its waves pulse */
+.hearbtn{display:flex; align-items:center; justify-content:center; gap:4px; padding-inline:10px; min-height:42px}
+.hearbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.hearbtn[aria-pressed="true"]{background:var(--primary); color:var(--on-primary, #fff); border-color:var(--primary)}
+.hearbtn[aria-pressed="true"] .hw1, .hearbtn[aria-pressed="true"] .hw2{animation:hearwave 1.6s ease-in-out infinite}
+.hearbtn[aria-pressed="true"] .hw2{animation-delay:.3s}
+@keyframes hearwave{0%,100%{opacity:.35} 50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .hearbtn .hw1, .hearbtn .hw2{animation:none !important} }
+.hearbtn:disabled{opacity:.45}
+@media (max-width: 360px){ .dend .hearbtn .hearword{display:none} .dend .hearbtn{padding-inline:9px} .dend:has(.tones:not([hidden])) .singbtn{font-size:0; gap:0; padding-inline:9px} }
+.hearrow{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.hearrow .seg{flex:0 1 240px; min-width:0}
+/* Setup ▸ Synth's tone picker (2026-12-20, from Astra's drone-sound.html): the sound's orb, name and words beside Hear,
+   then a tile per tone, Brightness and Body, Harmonics ›, My sounds, Original | Edited and Revert. The orbs are still. */
+#panel-synth{gap:var(--sp-3)}
+.stmine .btn.primary{padding:9px 16px}
+.shero{display:grid; grid-template-columns:64px minmax(0, 1fr) auto; gap:var(--sp-3); align-items:center}
+.sorb{width:64px; height:64px; display:block}
+.sid{display:grid; gap:2px; justify-items:start; min-width:0}
+.sname{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0}
+.sname b{font-size:20px; font-weight:650; letter-spacing:-.4px; line-height:1.15; overflow-wrap:anywhere}
+.stag{font-size:11px; font-weight:600; color:var(--primary-strong); background:var(--primary-soft); border-radius:6px; padding:2px 5px}
+.shero .hearbtn{padding-inline:16px; border-radius:999px}
+.stpick,.stfinev,.stmine{display:grid; gap:6px}
+#sv-tone{gap:var(--sp-2)}
+.stpick[hidden],.stfinev[hidden],.stmine[hidden],.scomp[hidden]{display:none}
+.stiles{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px}
+.stile{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-height:48px; padding:2px 0 3px; font:inherit; font-size:12px; font-weight:550; color:var(--text);
+  background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:10px; cursor:pointer; min-width:0}
+.stile canvas,.stile svg{width:30px; height:30px; display:block}
+.stile svg{width:20px; height:20px; margin:5px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.stile[aria-pressed="true"]{border-color:var(--primary); box-shadow:inset 0 0 0 1px var(--primary); background:var(--primary-soft); color:var(--primary-strong); font-weight:650}
+.stile.changed::before{content:""; position:absolute; top:6px; left:6px; width:5px; height:5px; border-radius:50%; background:var(--primary)}   /* this tone has an edit */
+.slab{font-size:var(--fs-sm); font-weight:600}
+.sfaders{display:grid; gap:2px}
+.sfaders{gap:0}
+.sfader{display:grid; grid-template-columns:76px minmax(0, 1fr) 34px; align-items:center; gap:var(--sp-2); height:36px; font-size:var(--fs-sm)}
+.sfader .track{margin-top:-4px}
+.sfader output{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); text-align:right}
+.scomp{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); border-top:var(--border-w) solid var(--border-color); padding-top:6px}
+.scomp .seg{flex:0 1 220px; min-width:0}
+.stmlist{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+.stmlist p{grid-column:1 / -1; margin:0; font-size:var(--fs-sm); color:var(--text-muted)}
+.stmi{display:flex; align-items:center; gap:4px; min-width:0; border:var(--border-w) solid var(--border-color); border-radius:10px; background:var(--surface)}
+.stmi[aria-current="true"]{border-color:var(--primary); background:var(--primary-soft)}
+.stmi > button{display:flex; align-items:center; gap:6px; flex:1; min-width:0; min-height:44px; padding:0 4px; font:inherit; font-size:var(--fs-sm); font-weight:550; color:var(--text); background:none; border:0; cursor:pointer; text-align:left}
+.stmi > button span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.stmi canvas{width:28px; height:28px; flex-shrink:0}
+.stmi .stmx{flex:0 0 36px; justify-content:center; color:var(--text-muted); font-size:16px}
+.stmine .crow .cname{flex:1}
+@media (max-width: 360px){ .shero{grid-template-columns:52px minmax(0, 1fr) auto; gap:var(--sp-2)} .sorb{width:52px; height:52px} .sname b{font-size:18px} .shero .hearbtn{padding-inline:12px} .stile{font-size:11px} .sfader{grid-template-columns:68px minmax(0, 1fr) 30px} }
 .dend > [hidden]{display:none}
 .singbtn{display:flex; align-items:center; gap:4px; padding-inline:10px}
 .singbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round}
@@ -854,6 +905,8 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dk{display:block; font-size:12px; color:var(--text-muted); margin-bottom:4px}
 .dphead{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap}
 .dphead .dk{margin:0}
+.dphead .dhear{margin-left:auto; flex:none}
+@media (max-width: 360px){ .dvpanel .dphead .dhear .hearword{display:none} }
 .dsrc{display:flex; align-items:center; gap:8px} .dsrc .dk{margin:0}
 .dvpanel .dphead{flex-wrap:nowrap} .dvpanel .dphead .dsel{flex:1 1 0}
 @media (max-width: 360px){ .dvpanel .dphead .dk{display:none} }
@@ -965,7 +1018,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 .tcask{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
 .tcask kbd{font-family:var(--font-mono); font-weight:600; margin-right:4px}
 .tapclock .tcstop{align-self:center; padding:8px 28px}
-.tcrow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:var(--sp-2)}
+.tcrow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:6px}
 .tcrow input[type=range]{flex:1 1 100%}
 .tclabel{flex:1 1 10em; min-width:0; max-width:16em; font:inherit; font-size:16px; padding:6px 10px; border:var(--border-w) solid var(--border-color); border-radius:8px; background:var(--surface, transparent); color:var(--text)}
 .tcseg{display:inline-flex; gap:2px}
@@ -1005,7 +1058,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 .feel .fvmodes{display:grid; gap:var(--sp-2)}
 .feel .fvmodes button{min-height:52px; font-size:var(--fs-md)}
 .feel kbd{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); margin-left:6px}
-.feel .fvlog{display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:var(--sp-2)}
+.feel .fvlog{display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:6px}
 .feel .fvlog span{flex:1 1 100%}
 .feel .fvtrial{display:none; flex:1 1 auto; flex-direction:column; align-items:center; justify-content:center; gap:var(--sp-3); text-align:center}
 .feel .fvcount{margin:0; font-size:var(--fs-sm); color:var(--text-muted)}
@@ -1276,6 +1329,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="tones" role="group" aria-label="Reference tones">
           <button class="btn" data-tone="0.5">Low root</button><button class="btn" data-tone="1">Root</button><button class="btn" data-tone="1.5">Fifth</button>
         </div>
+        <button class="btn hearbtn" data-hear aria-pressed="false" aria-label="Hear the drone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h2.5l4-3.5v12l-4-3.5H3.5z"/><path class="hw1" d="M13 7.2a4 4 0 0 1 0 5.6"/><path class="hw2" d="M15.3 5a7 7 0 0 1 0 10"/></svg><span class="hearword">Hear</span></button>
         <button class="btn singbtn" id="gsing" aria-label="Sing the key: hum a note and choose what it is in the key"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
       </div>
       <div class="sing" id="sing" hidden role="group" aria-labelledby="singtitle">
@@ -1422,7 +1476,15 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     </section>
 
     <section class="panel" id="panel-synth" role="tabpanel" hidden>
-      <div class="seg" id="synthsw" role="group" aria-label="Synth"><button data-sv="notes" aria-pressed="true">Notes</button><button data-sv="tone" aria-pressed="false">Tone</button></div>
+      <div class="shero">
+        <canvas class="sorb" id="sorb" width="144" height="144" aria-hidden="true"></canvas>
+        <div class="sid">
+          <div class="sname"><b id="stname">Reed</b><span class="stag" id="sttag" hidden>Edited</span></div>
+          <div class="schint" id="stdesc">Hollow and woody</div>
+        </div>
+        <button class="btn hearbtn" data-hear aria-pressed="false" aria-label="Hear the drone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h2.5l4-3.5v12l-4-3.5H3.5z"/><path class="hw1" d="M13 7.2a4 4 0 0 1 0 5.6"/><path class="hw2" d="M15.3 5a7 7 0 0 1 0 10"/></svg><span class="hearword">Hear</span></button>
+      </div>
+      <div class="seg" id="synthsw" role="group" aria-label="Synth"><button data-sv="notes" aria-pressed="false">Notes</button><button data-sv="tone" aria-pressed="true">Tone</button></div>
       <div class="sview" id="sv-notes">
         <div class="fields two">
           <div class="field"><label for="snp">Notes</label><select id="snp"></select></div>
@@ -1431,9 +1493,28 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="hblock"><div class="hbars" id="snbars" role="group" aria-label="Harmonics of the root"></div><div class="schint hread" id="snread" aria-live="polite"></div></div>
         <div class="hblock"><div class="seg" id="stemp" role="group" aria-label="Tuning"><button data-temp="pure" aria-pressed="true">Pure</button><button data-temp="even" aria-pressed="false">Even</button></div><div class="schint" id="stempnote"></div></div>
       </div>
-      <div class="sview" id="sv-tone" hidden>
-        <div class="pchips n3" id="stp" role="group" aria-label="Sound"></div>
-        <div class="hblock"><div class="hbars" id="stbars" role="group" aria-label="Each note's own harmonics"></div><div class="schint hread" id="stread" aria-live="polite"></div></div>
+      <div class="sview" id="sv-tone">
+        <div class="stpick" id="stpick">
+          <div class="stiles" id="stp" role="group" aria-label="Tone"></div>
+          <div class="crow"><span class="slab">Customize</span><button class="linkbtn" id="stfine">Harmonics ›</button></div>
+          <div class="sfaders">
+            <div class="sfader"><label for="stbright">Brightness</label><span class="track center" id="stbrightt"><input type="range" id="stbright" min="-100" max="100" step="1" value="0"></span><output id="stbrightv" for="stbright">0</output></div>
+            <div class="sfader"><label for="stbody">Body</label><span class="track center" id="stbodyt"><input type="range" id="stbody" min="-100" max="100" step="1" value="0"></span><output id="stbodyv" for="stbody">0</output></div>
+          </div>
+        </div>
+        <div class="stfinev" id="stfinev" hidden>
+          <div class="hblock"><div class="hbars" id="stbars" role="group" aria-label="Each note's own harmonics"></div><div class="schint hread" id="stread" aria-live="polite"></div></div>
+          <button class="btn" id="stfineback">‹ Tones</button>
+        </div>
+        <div class="stmine" id="stmine" hidden>
+          <div class="field"><label for="stmname" id="stmlabel">Save this sound</label><div class="crow"><input class="cname" id="stmname" maxlength="20" placeholder="Sound name" autocomplete="off" enterkeyhint="done"><button class="btn primary" id="stmsave">Save</button></div></div>
+          <div class="stmlist" id="stmlist"></div>
+          <button class="btn" id="stmback">‹ Tones</button>
+        </div>
+        <div class="scomp" id="stcomp">
+          <div class="seg" id="stab" role="group" aria-label="Compare the original with your edit"><button data-ab="orig" aria-pressed="true">Original</button><button data-ab="edit" aria-pressed="false">Edited</button></div>
+          <button class="linkbtn" id="strevert">Revert</button>
+        </div>
       </div>
     </section>
 

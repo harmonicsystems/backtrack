@@ -910,10 +910,32 @@ export function applyPreset(str){
 const STORE = 'backtrack';
 // Each mode remembers its own last preset, so switching modes brings back where you were in that mode.
 export function save(){
+  keepSynth();
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
   const preset = presetString(), presets = { ...(saved.presets || {}), [S.mode]: preset };
   try{ localStorage.setItem(STORE, JSON.stringify({ preset, presets, key:S.key, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
                                                     wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, tspeed:S.tspeed, tcents:S.tcents, tspec:S.tspec, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, voice:S.voice, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
+}
+// The Synth's sound, kept on this phone (2026-12-20, from Astra's review: draw a Synth sound, choose the Wash, reload,
+// choose the Synth again, and the sound you drew was gone, because a preset with the Wash carries no Synth fields and a
+// link sets every field). The last sound the Synth played is kept in backtrack-synth, and choosing the Synth from
+// another drone brings it back (recallSynth, from the three Drone menus and a ladder's switch). A link or Recents tile
+// that plays the Synth still plays its own sound, which then becomes the one kept.
+const SYNTH_KEY = 'backtrack-synth', HEX = /^[0-9a-f]{1,16}$/;
+function keepSynth(){
+  if(S.dsrc !== 'synth') return;
+  try{ localStorage.setItem(SYNTH_KEY, JSON.stringify({ snotes:S.snotes, stone:S.stone, soct:S.soct, stemp:S.stemp })); }catch(e){}
+}
+export function recallSynth(){
+  let k = null; try{ k = JSON.parse(localStorage.getItem(SYNTH_KEY) || 'null'); }catch(e){}
+  if(!k || typeof k !== 'object') return false;
+  const ok = h => typeof h === 'string' && HEX.test(h) && /[1-9a-f]/.test(h);
+  if(ok(k.snotes)) S.snotes = k.snotes;
+  if(ok(k.stone)) S.stone = k.stone;
+  if(['1', '2', '3'].includes(k.soct)) S.soct = k.soct;
+  if(k.stemp === 'pure' || k.stemp === 'even') S.stemp = k.stemp;
+  useSung();                                             // a kept Sung tone follows the Voice chosen since
+  return true;
 }
 // Switch mode: restore that mode's last preset, keeping the key you're in (a voice's key doesn't change with the mode).
 export function switchMode(mode){

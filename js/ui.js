@@ -4,7 +4,9 @@ import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, CHORDS, chordOf, chordSuffix, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
          NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
          programming, partAt, presetLabel, progCode } from './state.js';
-import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, harmonicInfo } from './synth.js';
+import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, harmonicInfo } from './synth.js';
+import { cleanName } from './state.js';
+import { store as tstore, keepStore, toneNow, resultOf, baseHex, nameOf, hueOf, wordsOf, mineOf, MINE_MAX, drawOrb } from './tones.js';
 import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
@@ -808,6 +810,7 @@ function focusSheet(){
 export function closeSheet(){
   if(sheetState !== 'open') return;             // already closed or closing
   sheetState = 'closing'; clearTimeout(closing);
+  document.dispatchEvent(new Event('sheetclose'));   // (app.js: a Hear started in Setup stops with it)
   sheet.classList.remove('up'); scrim.classList.remove('on'); behind.forEach(el => el.inert = false);
   closing = setTimeout(() => { if(sheetState !== 'closing') return; sheetState = 'closed'; sheet.close(); scrim.hidden = true; sheet.style.transform = ''; }, reduced ? 0 : 320);
   if(lastFocus && lastFocus.focus) lastFocus.focus({preventScroll:true});
@@ -841,7 +844,7 @@ function selectTab(name){
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
 const SUBS = ['synth', 'chords', 'shuf', 'bass', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save; Upload from the Usage log)
 // the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
-let subBack = [], sview = 'notes', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
+let subBack = [], sview = 'tone', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
 const titleOf = tab => { const r = tabs.find(t => t.dataset.tab === tab); return r ? r.querySelector('.gk').textContent : 'Setup'; };
 export function openSub(name){
@@ -952,11 +955,117 @@ function renderChords(){
 export function chordNow(i){ if(i === chordAt) return; chordAt = i; renderChords(); }
 function initSynth(){
   $('snp').innerHTML = NOTES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('') + '<option value="custom" disabled>Custom</option>';
-  $('stp').innerHTML = TONES.map(([id, name]) => `<button class="btn" data-stone="${id}">${name}</button>`).join('');
+  $('stp').innerHTML = TONES.map(([id, name]) => `<button class="stile" data-stone="${id}" aria-pressed="false"><canvas width="64" height="64" aria-hidden="true"></canvas>${name}</button>`).join('')
+    + '<button class="stile" id="stmtile" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5v16L12 16l-7 4.5v-16A1.5 1.5 0 0 1 6.5 3Z"/></svg>Mine</button>';
+  initTones();
   noteBars = makeBars($('snbars'), { name: i => harmonicText(i + 1), show: i => { nread = i; }, edit: (i, v) => synthHooks.edit('notes', i, v) });
-  toneBars = makeBars($('stbars'), { name: i => `Harmonic ${i + 1} of every note`, show: i => { tread = i; }, edit: (i, v) => synthHooks.edit('tone', i, v) });
+  toneBars = makeBars($('stbars'), { name: i => `Harmonic ${i + 1} of every note`, show: i => { tread = i; }, edit: (i, v) => toneBarEdit(i, v) });
   $('synthsw').addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if(b){ sview = b.dataset.sv; renderSynth(); } });
   document.querySelectorAll('[data-opens]').forEach(b => b.addEventListener('click', () => openSub(b.dataset.opens)));
+}
+// ---- Setup ▸ Synth ▸ Tone's picker (tones.js keeps the edits and My sounds). Every change is a new S.stone through
+//      synthHooks.tone(hex, soon), so the drone (and Hear) changes as it does for a bar. ----
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let tpage = 'pick', tnow = { id:'reed', edit:false }, orbKeys = new WeakMap();
+const toneLook = small => { const r = document.documentElement, night = r.dataset.theme === 'night';
+  const bg = getComputedStyle(r).getPropertyValue('--bg').trim(), m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(bg);
+  return { small, night, dark: night || (!!m && (parseInt(m[1], 16) + parseInt(m[2], 16) + parseInt(m[3], 16)) / 765 < .35) }; };
+function orbInto(cv, hex, hue, small){                       // drawn only when the tone or the theme changes
+  const look = toneLook(small), k = hex + '|' + hue + '|' + look.dark + look.night + cv.width;
+  if(orbKeys.get(cv) === k) return; orbKeys.set(cv, k); drawOrb(cv, hex, hue, look);
+}
+function setTone(hex, soon){ keepStore(); if(hex && hex !== S.stone) synthHooks.tone(hex, soon); else renderSynth(); }
+function pickTone(id){                                       // a tile or one of yours: its edit if it has one
+  tstore.base = id; tpage = 'pick'; setTone(resultOf(id));
+}
+function draftOf(){                                          // the edit the sliders and bars work on (a loose sound counts as one)
+  const id = tnow.id; return tstore.drafts[id] || (tnow.loose ? { bright:0, body:0, hex:S.stone } : { bright:0, body:0, hex:'' });
+}
+function putDraft(d, soon){
+  const id = tnow.id, b = baseHex(id); tstore.base = id; delete tstore.undo[id];
+  if(d.hex === b) d.hex = '';
+  if(d.bright || d.body || d.hex) tstore.drafts[id] = d; else delete tstore.drafts[id];
+  setTone(resultOf(id), soon);
+}
+function toneBarEdit(i, v){
+  const lv = levelsOf(S.stone); lv[i] = v;
+  putDraft({ bright:0, body:0, hex:hexOf(lv) }, true);
+}
+function initTones(){
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => renderSynth());
+  $('stp').addEventListener('click', e => {
+    const b = e.target.closest('.stile'); if(!b) return;
+    if(b.id === 'stmtile'){ tpage = 'mine'; $('stmname').value = ''; renderSynth(); return; }
+    pickTone(b.dataset.stone);
+  });
+  for(const k of ['bright', 'body']) $('st' + k).addEventListener('input', e => putDraft({ ...draftOf(), [k]: +e.target.value }, true));
+  $('stfine').addEventListener('click', () => { tpage = 'fine'; renderSynth(); $('stfineback').focus({ preventScroll:true }); });
+  for(const id of ['stfineback', 'stmback']) $(id).addEventListener('click', () => { tpage = 'pick'; renderSynth(); });
+  $('stab').addEventListener('click', e => {
+    const b = e.target.closest('[data-ab]'), id = tnow.id; if(!b || !tstore.drafts[id]) return;
+    tstore.base = id; setTone(b.dataset.ab === 'orig' ? baseHex(id) : resultOf(id));
+  });
+  $('strevert').addEventListener('click', () => {
+    const id = tnow.id, d = tstore.drafts[id];
+    if(d && !tnow.loose){ tstore.undo[id] = d; delete tstore.drafts[id]; tstore.base = id; setTone(baseHex(id)); toast(`${nameOf(id)} is back as it was`); }
+    else if(tnow.loose){ tstore.base = id; setTone(baseHex(id)); }
+    else if(tstore.undo[id]){ tstore.drafts[id] = tstore.undo[id]; delete tstore.undo[id]; tstore.base = id; setTone(resultOf(id)); }
+  });
+  const save = () => {
+    const n = cleanName($('stmname').value); if(!n || tstore.mine.length >= MINE_MAX){ $('stmname').focus(); return; }
+    if(mineOf('m:' + n)){ toast(`You already have “${n}”.`); return; }
+    const b = tnow.id.startsWith('m:') ? (mineOf(tnow.id) || {}).b || 'reed' : tnow.id;
+    tstore.mine.push({ n, h:S.stone, b }); $('stmname').value = '';
+    tstore.base = 'm:' + n; tpage = 'pick'; keepStore(); renderSynth(); toast(`Saved “${n}”`);
+  };
+  $('stmsave').addEventListener('click', save);
+  $('stmname').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); save(); } else if(e.key === 'Escape'){ e.stopPropagation(); $('stmname').blur(); } });
+  $('stmlist').addEventListener('click', e => {
+    const x = e.target.closest('[data-forget]'), b = e.target.closest('[data-mine]');
+    if(x){ const n = x.dataset.forget; tstore.mine = tstore.mine.filter(m => m.n !== n); delete tstore.drafts['m:' + n];
+      if(tstore.base === 'm:' + n) tstore.base = tonePreset(S.stone) ? tonePreset(S.stone)[0] : 'reed'; keepStore(); renderSynth(); toast(`Removed “${n}”`); return; }
+    if(b) pickTone('m:' + b.dataset.mine);
+  });
+}
+function renderTones(){
+  tnow = toneNow(S.stone);
+  const id = tnow.id, has = !!tstore.drafts[id] || !!tnow.loose, mine = id.startsWith('m:');
+  $('stname').textContent = nameOf(id);
+  $('sttag').hidden = !has; $('sttag').textContent = tnow.orig ? 'Original' : tnow.loose ? 'Your own' : 'Edited';
+  $('stdesc').textContent = !levelsOf(S.stone).some(x => x > 0) ? 'Silent: every level is off' : tnow.loose ? `Your own sound, nearest ${nameOf(id)}` : wordsOf(id);
+  orbInto($('sorb'), S.stone, hueOf(id), false);
+  document.querySelectorAll('#stp [data-stone]').forEach(b => {
+    const t = b.dataset.stone, on = t === id; b.setAttribute('aria-pressed', on); b.classList.toggle('changed', !!tstore.drafts[t]);
+    b.setAttribute('aria-label', `${nameOf(t)}, ${wordsOf(t)}${tstore.drafts[t] ? ', edited' : ''}`);
+    orbInto(b.querySelector('canvas'), on ? S.stone : resultOf(t), hueOf(t), true);
+  });
+  $('stmtile').setAttribute('aria-pressed', mine || tpage === 'mine'); $('stmtile').classList.toggle('changed', tstore.mine.length > 0);
+  $('stmtile').setAttribute('aria-label', `My sounds: save or choose a sound${tstore.mine.length ? `, ${tstore.mine.length} saved` : ''}`);
+  $('stpick').hidden = tpage !== 'pick'; $('stfinev').hidden = tpage !== 'fine'; $('stmine').hidden = tpage !== 'mine'; $('stcomp').hidden = tpage === 'mine';
+  const d = tnow.orig ? { bright:0, body:0 } : draftOf(), upper = levelsOf(d.hex || baseHex(id) || S.stone).slice(1).some(x => x > 0);
+  for(const k of ['bright', 'body']){
+    const el = $('st' + k), v = d[k] || 0; el.min = upper ? -100 : 0;
+    if(+el.value !== v) el.value = v; $('st' + k + 't').style.setProperty('--pct', (v - el.min) * 100 / (100 - el.min) + '%');
+    $('st' + k + 't').classList.toggle('center', upper); $('st' + k + 'v').textContent = (v > 0 ? '+' : '') + v;
+    el.setAttribute('aria-valuetext', v === 0 ? 'Neutral' : (v > 0 ? 'plus ' : 'minus ') + Math.abs(v));
+  }
+  $('stab').querySelectorAll('[data-ab]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.ab === 'orig') === (!has || !!tnow.orig)));
+  $('stab').querySelector('[data-ab="edit"]').disabled = !tstore.drafts[id];
+  $('stab').querySelector('[data-ab="orig"]').disabled = !tstore.drafts[id];
+  const undo = !has && !!tstore.undo[id], rv = $('strevert');
+  rv.textContent = undo ? 'Undo' : 'Revert'; rv.disabled = !has && !undo;
+  rv.setAttribute('aria-label', undo ? `Bring back your edit of ${nameOf(id)}` : `Put ${nameOf(id)} back as it was`);
+  if(tpage === 'mine'){
+    const full = tstore.mine.length >= MINE_MAX;
+    $('stmlabel').textContent = full ? `All ${MINE_MAX} places are used` : `Save this sound (${nameOf(id)}${tstore.drafts[id] && !tnow.orig ? ', edited' : ''})`;
+    $('stmname').disabled = full; $('stmsave').disabled = full;
+    const sig = tstore.mine.map(m => m.n + m.h).join('|') + '|' + id + '|' + document.documentElement.dataset.theme, list = $('stmlist');
+    if(list.dataset.k !== sig){ list.dataset.k = sig;
+      list.innerHTML = tstore.mine.length ? tstore.mine.map(m => `<div class="stmi" aria-current="${'m:' + m.n === id}"><button data-mine="${esc(m.n)}"><canvas width="56" height="56" aria-hidden="true"></canvas><span>${esc(m.n)}</span></button><button class="stmx" data-forget="${esc(m.n)}" aria-label="Remove ${esc(m.n)}">×</button></div>`).join('')
+        : '<p>Save a sound here to use it in any key or chord. Each sound stays on this phone.</p>';
+      list.querySelectorAll('[data-mine]').forEach(b => orbInto(b.querySelector('canvas'), (mineOf('m:' + b.dataset.mine) || {}).h || '0', hueOf('m:' + b.dataset.mine), true));
+    }
+  }
 }
 function renderSynth(){
   if(!noteBars) return;
@@ -972,7 +1081,7 @@ function renderSynth(){
   document.querySelectorAll('#stemp [data-temp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.temp === S.stemp));
   $('stempnote').textContent = S.stemp === 'even' ? 'Even: each note on the nearest piano key, for playing along with piano or guitar.'
     : 'Pure: the harmonic series itself, so nothing beats. Its 3rd sits 14¢ and its 7th 31¢ below a piano’s.';
-  document.querySelectorAll('#stp [data-stone]').forEach(b => b.setAttribute('aria-pressed', !!tp && b.dataset.stone === tp[0]));
+  renderTones();
   noteBars.draw(levelsOf(S.snotes)); toneBars.draw(levelsOf(S.stone));
   $('snread').textContent = nread == null ? notesSummary() : harmonicText(nread + 1);
   $('stread').textContent = toneText(tread);
@@ -1232,6 +1341,7 @@ export function initNight(){
     night.textContent = on ? 'Day' : 'Night'; night.setAttribute('aria-pressed', on);
     metas.forEach(m => m.content = on ? '#0A0000' : m.dataset.day);
     try{ localStorage.setItem('backtrack-night', on ? '1' : ''); }catch(e){}
+    renderSynth();                                             // (the tone picker's orbs follow the theme)
   };
   const setTurn = on => {
     if(on) root.dataset.turn = 'on'; else delete root.dataset.turn;
