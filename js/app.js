@@ -1084,6 +1084,7 @@ setSynthHooks({
     S[key] = hexOf(lv); update();
     if(kind === 'notes') synthLive('notes'); else synthToneSoon();
   },
+  tone(hex, soon){ S.stone = hex; update(); if(soon) synthToneSoon(); else synthLive('tone'); },   // the tone picker (ui.js)
 });
 $('snp').addEventListener('change', () => {
   const p = NOTES.find(x => x[0] === $('snp').value); if(!p) return;
@@ -1092,10 +1093,6 @@ $('snp').addEventListener('change', () => {
 });
 $('soct').addEventListener('change', () => { S.soct = $('soct').value; update(); synthRebuild(); });
 $('stemp').addEventListener('click', e => { const b = e.target.closest('[data-temp]'); if(!b || b.dataset.temp === S.stemp) return; S.stemp = b.dataset.temp; update(); synthRebuild(); });
-$('stp').addEventListener('click', e => {
-  const b = e.target.closest('[data-stone]'), p = b && TONES.find(x => x[0] === b.dataset.stone); if(!p || p[2] === S.stone) return;
-  S.stone = p[2]; update(); synthLive('tone');
-});
 $('tdrums').addEventListener('change', () => {
   S.tdrums = $('tdrums').value; update();
   if(+S.tdrums) fetchFile('drums-' + S.tdrums).catch(() => {});
