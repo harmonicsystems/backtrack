@@ -527,7 +527,8 @@ function vowelPanel(){
   // Eight languages since v117: one at a time, Swedish and Spanish together (as v116 offered), or all of them.
   // Seven accents of the British Isles since v134 (2026-12-21, David: "the most common British isles dialects"), in their
   // own group: one at a time, Southern English beside any other, or all seven.
-  const tongues = LANGS.filter(L => !L.accent), accents = LANGS.filter(L => L.accent);
+  // A Canadian accent (Edmonton) since v135, in a North American group of its own.
+  const tongues = LANGS.filter(L => !L.accent), accents = LANGS.filter(L => L.accent === 'bi'), nam = LANGS.filter(L => L.accent === 'na');
   const opt = (g, v, t) => { const o = el('option', null, t); o.value = v; g.append(o); };
   opt(over, '', 'No overlay: American English only');
   const og1 = el('optgroup'); og1.label = 'Languages'; over.append(og1);
@@ -537,6 +538,8 @@ function vowelPanel(){
   for(const L of accents) opt(og2, L.id, `Overlay: ${L.name} English (${L.src})`);
   for(const L of accents.slice(1)) opt(og2, 'sse,' + L.id, `Overlay: Southern English and ${L.name}`);
   opt(og2, accents.map(L => L.id).join(','), 'Overlay: all ' + accents.length + ' British Isles accents');
+  const og3 = el('optgroup'); og3.label = 'North American accents (English)'; over.append(og3);
+  for(const L of nam){ opt(og3, L.id, `Overlay: ${L.name} English (${L.src})`); opt(og3, 'sse,' + L.id, `Overlay: Southern English and ${L.name}`); }
   const overShow = el('span', 'accshow'); overShow.setAttribute('aria-hidden', 'true');
   const overBox = el('span', 'accsel dvover'); overBox.append(overShow, over);
   over.addEventListener('change', () => { store.vlang = over.value; keepStore(); track('desk', { what:'vlang', tab: over.value || 'none' }); sync(); });
@@ -596,8 +599,8 @@ function vowelPanel(){
     for(const l of xy.node.querySelectorAll('.dvlab[data-lang]')) l.hidden = !shown.includes(l.dataset.lang);
     const ov = String(store.vlang || ''); if(over.value !== ov) over.value = ov;
     const ids = ov ? ov.split(',').filter(langOf) : [];
-    const all = k => LANGS.filter(L => !!L.accent === k).every(L => ids.includes(L.id)) && ids.every(id => !!langOf(id).accent === k);
-    const w = !ids.length ? 'overlay' : all(false) ? 'all languages' : all(true) ? 'British Isles' : ids.map(id => langOf(id).name).join(' + '); if(overShow.textContent !== w) overShow.textContent = w;
+    const all = k => LANGS.filter(L => (L.accent || '') === k).every(L => ids.includes(L.id)) && ids.every(id => (langOf(id).accent || '') === k);
+    const w = !ids.length ? 'overlay' : all('') ? 'all languages' : all('bi') ? 'British Isles' : ids.map(id => langOf(id).name).join(' + '); if(overShow.textContent !== w) overShow.textContent = w;
     for(const l of xy.node.querySelectorAll('.dvlab')){ const F = formants(vowelOf(l.dataset.v), S.voice), [x, y] = padOf(F[0], F[1]);
       l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; l.classList.remove('nl', 'nr'); }
     // Two of a language's vowels on almost the same spot (Swedish /iː/ and /yː/ differ mostly in F3) sit side by side,

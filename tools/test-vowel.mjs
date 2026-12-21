@@ -15,13 +15,20 @@ test('every vowel of every language and accent stays on the chart in every voice
 });
 
 test('British Isles accents: eleven hVd vowels each, ids unique, the paper’s men’s values as printed', () => {
-  assert.equal(ACCENTS.length, 7);
-  for(const A of ACCENTS) assert.equal(A.vowels.length, 11);
+  const bi = ACCENTS.filter(A => A.accent === 'bi');
+  assert.equal(bi.length, 7);
+  for(const A of bi) assert.equal(A.vowels.length, 11);
   const ids = LANGS.flatMap(L => L.vowels.map(v => v[0]));
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(formants(vowelOf('gla-hood'), 'bari').slice(0, 2), [327, 1723]);
   assert.deepEqual(formants(vowelOf('sse-whod'), 'bari').slice(0, 2), [291, 1672]);
   const w = formants(vowelOf('sse-whod'), 'alto'); assert.ok(w[0] > 291 * .96 && w[1] > 1672 * .96);   // women's scaled up from the men's
+});
+
+test('Canadian (Edmonton): ten vowels with men’s and women’s values as Thomson measured them', () => {
+  const A = ACCENTS.find(A => A.id === 'edm'); assert.equal(A.accent, 'na'); assert.equal(A.vowels.length, 10);
+  assert.deepEqual(formants(vowelOf('edm-hod'), 'bari'), [685, 1110, 2445]);
+  assert.deepEqual(formants(vowelOf('edm-whod'), 'alto'), [411, 1525, 2766].map(x => Math.round(x * .96)));
 });
 
 test('an accent vowel travels in a link', () => {

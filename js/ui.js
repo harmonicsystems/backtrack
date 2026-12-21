@@ -198,7 +198,7 @@ export const vowelWords = () => {
   const [f1, f2, f3] = sp.f, v = vowelOf(S.vowel), near = v ? null : nearest(...padOf(f1, f2)).v;
   const who = voiceOf(S.voice)[1].toLowerCase();
   const lang = w => w.lang ? langOf(w.lang).name + ' ' : '';
-  const est = v && v.lang && langOf(v.lang).accent && voiceOf(S.voice)[2] !== 'men' ? ' (from the men’s)' : '';   // an accent has men's measurements only
+  const est = v && v.lang && v.length <= 7 && voiceOf(S.voice)[2] !== 'men' ? ' (from the men’s)' : '';   // a British Isles accent has men's measurements only
   return { line: (v ? `${lang(v)}/${v[2]}/ as in ${v[3]}, ${who}${est}: ` : `Between vowels, nearest ${lang(near)}/${near[2]}/ (${near[3]}): `) + `F1 ${f1} · F2 ${f2} · F3 ${f3} Hz`,
            tag: 'vowel ' + (v ? v[1] : 'near ' + near[1]) };
 };

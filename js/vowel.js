@@ -145,7 +145,7 @@ export const LANGS = [
 const HVD = [['heed', 'iː', 'ee'], ['hid', 'ɪ', 'ih'], ['head', 'ɛ', 'eh'], ['had', 'æ', 'ae'], ['hard', 'ɑː', 'ah'], ['hod', 'ɒ', 'aw'],
   ['hoard', 'ɔː', 'aw'], ['hood', 'ʊ', 'uu'], ["who'd", 'uː', 'oo'], ['Hudd', 'ʌ', 'uh'], ['heard', 'ɜː', 'eh uh']];
 const EN3 = ids => Math.round(ids.split(' ').reduce((a, id) => a + VOWELS.find(v => v[0] === id)[6], 0) / ids.split(' ').length);
-const accent = (id, name, src, f1, f2) => ({ id, name, src, accent:true, vowels: HVD.map(([w, ipa, en], i) =>
+const accent = (id, name, src, f1, f2) => ({ id, name, src, accent:'bi', vowels: HVD.map(([w, ipa, en], i) =>
   [id + '-' + w.replace(/\W/g, '').toLowerCase(), id + ' ' + ipa, ipa, w, f1[i], f2[i], EN3(en)]) });
 export const ACCENTS = [   //           heed  hid  head  had  hard  hod  hoard hood who'd Hudd heard
   accent('sse', 'Southern English', 'London (Ferragne & Pellegrino 2010)',
@@ -163,6 +163,24 @@ export const ACCENTS = [   //           heed  hid  head  had  hard  hod  hoard h
   accent('uls', 'Belfast', 'Belfast (Ferragne & Pellegrino 2010)',
     [279, 413, 573, 681, 642, 614, 480, 334, 376, 466, 537], [2200, 1813, 1825, 1495, 1347, 1183, 1097, 1747, 1754, 1329, 1553]),
 ];
+// North America (2026-12-21, David: "What about adding a few southern American dialects and Canadian dialects as well!!"):
+// Edmonton, Alberta, from Thomson (2007, PhD dissertation, University of Alberta), the native speakers' mean F1 F2 F3 for
+// men and women as the phonTools package (Barreda) carries them (its data set t07). Ten vowels: Canadian English has one
+// vowel for cot and caught (the low-back merger), so hod and hawed are one ɑ; e and o as American English writes them.
+// The chart's own vowels are Hillenbrand's Michigan speakers, so Edmonton overlaid on them is Canadian beside Inland North.
+// No Southern US accent yet: the published Southern data reachable from here (Clopper, Pisoni & de Jong 2005; Fox &
+// Jacewicz 2009; Jacewicz, Fox & Salmons 2011; Farrington, Kendall & Fridland 2018) give plots or normalised values,
+// not a table in Hz.
+const NA = (id, name, src, rows) => ({ id, name, src, accent:'na', vowels: rows.map(([w, ipa, ...f]) =>
+  [id + '-' + w.replace(/\W/g, '').toLowerCase(), id + ' ' + ipa, ipa, w, ...f]) });
+ACCENTS.push(   //                       men F1 F2 F3        women F1 F2 F3
+  NA('edm', 'Canadian', 'Edmonton (Thomson 2007)', [
+    ['heed', 'i', 296, 2262, 2900, 360, 2836, 3429], ['hid', 'ɪ', 482, 1867, 2526, 530, 2250, 3013],
+    ['hayed', 'e', 508, 1966, 2579, 568, 2484, 3091], ['head', 'ɛ', 596, 1717, 2467, 748, 2018, 2995],
+    ['had', 'æ', 755, 1576, 2442, 989, 1827, 2869], ['hod', 'ɑ', 685, 1110, 2445, 894, 1352, 2765],
+    ['hoed', 'o', 520, 1015, 2354, 634, 1263, 2870], ['hood', 'ʊ', 508, 1151, 2392, 570, 1322, 2923],
+    ["who'd", 'u', 366, 1223, 2279, 411, 1525, 2766], ['Hudd', 'ʌ', 632, 1275, 2440, 774, 1480, 2770] ]),
+);
 LANGS.push(...ACCENTS);
 for(const L of LANGS) for(const v of L.vowels) v.lang = L.id;
 export const langOf = id => LANGS.find(L => L.id === id) || null;
