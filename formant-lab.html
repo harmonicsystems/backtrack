@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Formant lab</title>
+<meta name="description" content="Your sung vowel on a vowel chart, and your formants over your voice's harmonics. Nothing is recorded.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch{}</script>
+<style>
+:root{color-scheme:light dark;--bg:#FBFBFC;--raised:#F1F2F4;--surface:#FFFFFF;--ink:#212426;--muted:#62676E;--line:#DFE1E4;
+ --primary:#326AB2;--f2:#C74739;--f3:#626970}
+@media (prefers-color-scheme: dark){ :root{--bg:#121417;--raised:#181B1F;--surface:#1A1C20;--ink:#E4E6EA;--muted:#9DA2AA;--line:#2C3036;
+ --primary:#6F9BD6;--f2:#E5806F;--f3:#A3A9B0} }
+:root[data-theme="night"]{color-scheme:dark;--bg:#0A0000;--raised:#140303;--surface:#120202;--ink:#D9452F;--muted:#9A3327;--line:#3A0E0A;
+ --primary:#C9372B;--f2:#C9372B;--f3:#9A3327}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.app{height:100dvh;max-width:640px;margin:0 auto;display:grid;grid-template-rows:auto minmax(0,1.25fr) auto minmax(0,1fr) auto auto;gap:8px;
+ padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+header h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.02em;font-weight:700}
+header h1 small{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.back{color:var(--primary);text-decoration:none;font-size:15px;font-weight:500;padding:6px 0;white-space:nowrap}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.stage{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:10px;top:8px;font:500 13px 'IBM Plex Mono',ui-monospace,monospace;color:var(--muted);pointer-events:none}
+.read{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:baseline;min-height:62px}
+#near{font-size:26px;font-weight:700;letter-spacing:-.01em;line-height:1.1;grid-row:span 2}
+#near small{display:block;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+#nums{font:500 14px 'IBM Plex Mono',ui-monospace,monospace}
+#harm{font-size:13px;color:var(--muted);line-height:1.3}
+.row{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:6px;align-items:end}
+#go{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--primary);background:var(--surface);color:var(--primary);display:grid;place-items:center;padding:0}
+#go svg{width:20px;height:20px;fill:currentColor}
+#go[aria-pressed=true]{background:var(--primary);color:var(--surface)}
+label{display:grid;gap:2px;font-size:11.5px;color:var(--muted)}
+select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 4px;font-size:14px;width:100%}
+.foot{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.foot p{margin:0;flex:1}
+.btn{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500;white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:default}
+.link{background:none;border:0;color:var(--primary);font-size:13px;padding:6px 0}
+@media (max-height:700px){ .app{height:auto;min-height:100dvh;grid-template-rows:auto 240px auto 170px auto auto} body{overflow:auto} }
+@media (max-width:360px){ .row{grid-template-columns:auto repeat(2,minmax(0,1fr))} .row label:nth-of-type(n+3){grid-column:span 1} #near{font-size:22px} }
+</style>
+</head>
+<body>
+<div class="app">
+ <header><h1><small>Formant lab</small>Your vowel, as you sing it</h1><a class="back" href="./" id="back">‹ BackTrack</a></header>
+ <div class="stage"><canvas id="chart" role="img" aria-label="A vowel chart: front vowels on the left, back on the right, close at the top, open at the bottom. Your vowel is the filled dot."></canvas><div class="tag" id="note"></div></div>
+ <div class="read" aria-live="polite"><div id="near">–<small>Press play and sing a vowel</small></div><div id="nums"></div><div id="harm"></div></div>
+ <div class="stage"><canvas id="trails" role="img" aria-label="Your formants over the last eight seconds, over your voice's harmonics."></canvas><div class="tag" id="ttag" style="left:auto;right:10px">Hz · last 8 s</div></div>
+ <div class="row">
+  <button id="go" aria-pressed="false" aria-label="Start"><svg viewBox="0 0 20 20"><path id="goicon" d="M5 3l12 7-12 7z"/></svg></button>
+  <label>Voice<select id="input"><option value="mic">Microphone</option><option value="demo">Demo voice</option></select></label>
+  <label>Range<select id="voice"></select></label>
+  <label>Compare<select id="set"></select></label>
+  <label>Trails<select id="motion"><option value="page">Page</option><option value="scroll">Scroll</option></select></label>
+ </div>
+ <div class="foot"><button class="btn" id="keep" disabled>Keep this vowel</button><p id="hint">Nothing is recorded: the mic is read a frame at a time. Kept vowels are three numbers each, on this phone.</p><button class="link" id="clear" hidden>Clear</button></div>
+</div>
+<script type="module">
+// The formant lab (2026-12-21, David chose mockups A "your vowel on the chart" and D "formant trails over time" from the
+// thread "Scope formant tracking for Sing", as its own lab). A page beside the app, opened from Setup ▸ Save ▸ Labs.
+// No drone plays while the mic listens (Sing's rule). Designed for Reduce Motion first: nothing moves but the readings.
+import { createTracker } from './js/pitch.js';
+import { formantsOf, certainty, onHarmonic, ordinal, nearestVowel, median } from './js/formant.js';
+import { VOWELS, SETS, VOICES, voiceOf, vowelOf, formants, padOf, useVoice, showLangs } from './js/vowel.js';
+
+const $ = id => document.getElementById(id);
+const NAMES = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const KEY = 'backtrack-formant-lab';
+const pref = (() => { try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch{ return {}; } })();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const st = { input: pref.input || 'mic', voice: voiceOf(pref.voice || 'bass')[0], set: SETS.some(s => s.id === pref.set) ? pref.set : 'en',
+  motion: pref.motion || (reduce ? 'page' : 'scroll'), keeps: Array.isArray(pref.keeps) ? pref.keeps.slice(-24) : [] };
+const keepPref = () => { try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch{} };
+
+$('voice').innerHTML = VOICES.map(v => `<option value="${v[0]}">${v[1]}</option>`).join('');
+$('set').innerHTML = SETS.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+for(const k of ['input', 'voice', 'set', 'motion']){ $(k).value = st[k];
+  $(k).addEventListener('change', () => { st[k] = $(k).value; keepPref(); if(k === 'voice' || k === 'set') useSet(); if(k === 'input' && running){ stop(); start(); } if(k === 'voice' && demo) demoPlan(); dirty = true; }); }
+$('back').addEventListener('click', e => { if(history.length > 1 && document.referrer.startsWith(location.origin)){ e.preventDefault(); history.back(); } });
+
+// ---- the reference vowels (the chosen set in the chosen voice), and the chart's span (the app's own, from vowel.js) ----
+let ref = [], amer = [];
+const listOf = id => (SETS.find(s => s.id === id) || SETS[0]).vowels.map(v => { const F = formants(v, st.voice); return { id: v[0], ipa: v[2], word: v[3], f1: F[0], f2: F[1], f3: F[2] }; });
+function useSet(){ showLangs(st.set === 'en' ? [] : [st.set]); useVoice(st.voice); ref = listOf(st.set); amer = st.set === 'en' ? [] : listOf('en'); }
+useSet();
+
+// ---- sound: the mic (or the demo voice) → a 4 kHz lowpass for the pitch tracker, and the full band for the formants ----
+let ctx = null, stream = null, anP, anF, bufP, bufF, running = false, demo = null, dirty = true;
+const tracker = createTracker();
+async function start(){
+  ctx = new AudioContext(); tracker.reset(); hist.length = 0; win.length = 0; lastVoiced = -1;
+  const lp = ctx.createBiquadFilter(), sink = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 4000; sink.gain.value = 0;
+  anP = ctx.createAnalyser(); anP.fftSize = 2048; bufP = new Float32Array(2048);
+  anF = ctx.createAnalyser(); anF.fftSize = 2048; bufF = new Float32Array(2048);
+  lp.connect(anP).connect(sink); anF.connect(sink); sink.connect(ctx.destination);
+  let src = null;
+  if(st.input === 'mic'){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+      src = ctx.createMediaStreamSource(stream);
+    }catch{ st.input = $('input').value = 'demo'; say('No microphone here: the demo voice sings instead.'); }
+  }
+  if(!src) src = demoStart();
+  src.connect(lp); src.connect(anF);
+  if(ctx.state !== 'running') await ctx.resume().catch(() => {});
+  running = true; $('go').setAttribute('aria-pressed', 'true'); $('go').setAttribute('aria-label', 'Stop'); $('goicon').setAttribute('d', 'M5 4h10v12H5z');
+  if(!hint0) say('Sing a vowel and hold it. Try ah, then ee, then oo.');
+  loop();
+}
+function stop(){
+  running = false; demo = null;
+  if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if(ctx){ const c = ctx; ctx = null; c.close().catch(() => {}); }
+  $('go').setAttribute('aria-pressed', 'false'); $('go').setAttribute('aria-label', 'Start'); $('goicon').setAttribute('d', 'M5 3l12 7-12 7z');
+  dirty = true; draw();
+}
+$('go').addEventListener('click', () => running ? stop() : start());
+document.addEventListener('visibilitychange', () => { if(document.hidden && running) stop(); });
+let hint0 = '';
+function say(t){ hint0 = t; $('hint').textContent = t; }
+
+// The demo voice: a buzz through three resonances that walk ah → ee → oo → eh, two seconds each, on five notes up from
+// the Range's low note, so the higher notes show where the readings lose their hold.
+const DEMO = ['ah', 'ee', 'oo', 'eh'];
+function demoStart(){
+  const n = 48, re = new Float32Array(n), im = new Float32Array(n); for(let k = 1; k < n; k++) im[k] = 1 / k;
+  const osc = ctx.createOscillator(); osc.setPeriodicWave(ctx.createPeriodicWave(re, im));
+  const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.2; vg.gain.value = 18; vib.connect(vg).connect(osc.detune);
+  const out = ctx.createGain(), hear = ctx.createGain(); hear.gain.value = .12;
+  const bp = [1, .45, .25].map(g => { const f = ctx.createBiquadFilter(), a = ctx.createGain(); f.type = 'bandpass'; a.gain.value = g * 6; osc.connect(f).connect(a).connect(out); return f; });
+  // the tracker learns the room before anyone sings (as from a real mic): a quiet hiss, and the voice 1.2 s later
+  const sum = ctx.createGain(), vg2 = ctx.createGain(), nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = nb.getChannelData(0);
+  for(let i = 0; i < nd.length; i++) nd[i] = (Math.random() - .5) * 2e-3;
+  const hiss = ctx.createBufferSource(); hiss.buffer = nb; hiss.loop = true; hiss.connect(sum);
+  vg2.gain.setValueAtTime(0, ctx.currentTime); vg2.gain.setValueAtTime(1, ctx.currentTime + 1.2); out.connect(vg2).connect(sum);
+  sum.connect(hear).connect(ctx.destination); osc.start(); vib.start(); hiss.start();
+  demo = { osc, bp, t0: ctx.currentTime + 1.2 }; demoPlan(); return sum;
+}
+function demoPlan(){
+  if(!demo || !ctx) return;
+  const { osc, bp } = demo, now = Math.max(ctx.currentTime, demo.t0), low = voiceOf(st.voice)[4], notes = [1, 1.5, 2, 3, 4].map(x => low * x);
+  for(const p of [osc.frequency, ...bp.map(b => b.frequency), ...bp.map(b => b.Q)]) p.cancelScheduledValues(now);
+  for(let i = 0; i < 60; i++){                                     // two minutes ahead
+    const at = now + i * 2, F = formants(vowelOf(DEMO[i % 4]), st.voice), bw = [90, 110, 170];
+    if(i % 4 === 0) osc.frequency.setValueAtTime(notes[(i / 4) % 5], at);
+    bp.forEach((b, j) => { b.frequency.setTargetAtTime(F[j], at, .08); b.Q.setTargetAtTime(F[j] / bw[j], at, .08); });
+  }
+}
+
+// ---- reading: the pitch every frame; while voiced, the formants; the dot is the median of the last 7 readings ----
+const hist = [], win = [];                                         // hist: { t, f0, F:[f1,f2,f3], bw } for the trails (10 s); win: the dot's
+let lastVoiced = -1, shown = null;
+function readFrame(){
+  const t = ctx.currentTime;
+  anP.getFloatTimeDomainData(bufP); tracker.push(bufP, ctx.sampleRate, t);
+  const r = tracker.read(t);
+  if(r.midi == null || r.held) return false;
+  const f0 = 440 * 2 ** ((r.midi - 69) / 12);
+  anF.getFloatTimeDomainData(bufF);
+  const fs = formantsOf(bufF, ctx.sampleRate).filter(x => x.f > f0 * .7);
+  if(fs.length < 2) return false;
+  const F = [fs[0].f, fs[1].f, fs[2] ? fs[2].f : null], bw = [fs[0].bw, fs[1].bw];
+  hist.push({ t, f0, F, bw, midi: r.midi }); while(hist.length && t - hist[0].t > 17) hist.shift();
+  win.push({ t, f0, F, bw }); while(win.length > 7) win.shift();
+  lastVoiced = t; return true;
+}
+function settle(){                                                 // what the readout and the dot show now
+  if(!ctx || !win.length || ctx.currentTime - lastVoiced > .6) return null;
+  const f0 = median(win.map(w => w.f0)), f1 = median(win.map(w => w.F[0])), f2 = median(win.map(w => w.F[1])), f3 = median(win.map(w => w.F[2]).filter(Boolean));
+  const bw1 = median(win.map(w => w.bw[0])), bw2 = median(win.map(w => w.bw[1]));
+  return { f0, f1, f2, f3, bw1, bw2, sure: certainty(f0), live: ctx.currentTime - lastVoiced < .15 };
+}
+
+// ---- drawing ----
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let C = {};
+const palette = () => { C = { ink: css('--ink'), muted: css('--muted'), line: css('--line'), primary: css('--primary'), f2: css('--f2'), f3: css('--f3'), surface: css('--surface') }; };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { palette(); dirty = true; draw(); });
+function fit(cv){
+  const r = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+  if(cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h];
+}
+const hull = P => { const p = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = []; for(const q of p){ while(lo.length > 1 && cr(lo.at(-2), lo.at(-1), q) <= 0) lo.pop(); lo.push(q); }
+  for(const q of p.reverse()){ while(up.length > 1 && cr(up.at(-2), up.at(-1), q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
+const PADX = 26, PADY = 28;
+function chartXY(f1, f2, w, h){ const [x, y] = padOf(f1, f2); return [PADX + x * (w - 2 * PADX), PADY + (1 - y) * (h - 2 * PADY)]; }
+const clampXY = ([x, y], w, h) => [Math.max(PADX * .5, Math.min(w - PADX * .5, x)), Math.max(PADY * .5, Math.min(h - PADY * .5, y))];
+function poly(g, pts){ g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); }
+
+function drawChart(s){
+  const [g, w, h] = fit($('chart')); g.clearRect(0, 0, w, h);
+  g.font = '500 11px Inter, system-ui, sans-serif'; g.fillStyle = C.muted; g.textBaseline = 'middle';
+  g.textAlign = 'left'; g.fillText('front', 8, h - 10); g.textAlign = 'right'; g.fillText('back', w - 8, h - 10);
+  g.textAlign = 'center'; g.fillText('close', w / 2, 10); g.fillText('open', w / 2, h - 10);
+  if(amer.length){ const P = hull(amer.map(v => chartXY(v.f1, v.f2, w, h))); g.setLineDash([4, 4]); g.strokeStyle = C.muted; g.globalAlpha = .55; g.lineWidth = 1; poly(g, P); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  const P = hull(ref.map(v => chartXY(v.f1, v.f2, w, h))); g.strokeStyle = C.line; g.lineWidth = 1.5; poly(g, P); g.stroke();
+  const nr = s && nearestVowel(s.f1, s.f2, ref);
+  for(const v of ref){ const [x, y] = chartXY(v.f1, v.f2, w, h), on = nr && nr.v.id === v.id;
+    g.textAlign = 'center'; g.fillStyle = on ? C.ink : C.muted; g.font = `${on ? 700 : 500} 15px Inter, system-ui, sans-serif`; g.fillText(v.ipa, x, y - 5);
+    g.font = '400 9.5px Inter, system-ui, sans-serif'; g.fillText(v.word, x, y + 8); }
+  for(const k of st.keeps){ const [x, y] = clampXY(chartXY(k.f1, k.f2, w, h), w, h);   // your kept vowels: hollow diamonds
+    g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.closePath(); g.stroke(); }
+  if(!s) return;
+  // the last 2 s as a faint line, then you
+  const now = ctx ? ctx.currentTime : 0, tr = hist.filter(p => now - p.t < 2).map(p => clampXY(chartXY(p.F[0], p.F[1], w, h), w, h));
+  if(tr.length > 1 && s.sure !== 'rough'){ g.strokeStyle = C.primary; g.globalAlpha = .28; g.lineWidth = 2; g.beginPath(); tr.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.globalAlpha = 1; }
+  const [x, y] = clampXY(chartXY(s.f1, s.f2, w, h), w, h);
+  if(s.sure === 'rough'){                                           // a high note: an area, never a false dot
+    const pts = hist.filter(p => now - p.t < 1).map(p => chartXY(p.F[0], p.F[1], w, h)), dx = median(pts.map(p => Math.abs(p[0] - x))) || 0, dy = median(pts.map(p => Math.abs(p[1] - y))) || 0;
+    const rx = Math.min(w / 4, Math.max(30, dx * 2.5)), ry = Math.min(h / 4, Math.max(24, dy * 2.5));
+    g.setLineDash([5, 4]); g.strokeStyle = C.primary; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+    g.fillStyle = C.primary; g.font = '500 12px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('somewhere here', x, y + ry + 12 > h - 20 ? y - ry - 10 : y + ry + 12);
+    return;
+  }
+  if(s.sure === 'fair'){ g.setLineDash([3, 3]); g.strokeStyle = C.primary; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 17, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]); }
+  g.fillStyle = C.primary; g.globalAlpha = s.live ? 1 : .45; g.beginPath(); g.arc(x, y, 8, 0, 2 * Math.PI); g.fill(); g.globalAlpha = 1;
+  g.strokeStyle = C.surface; g.lineWidth = 2; g.stroke();
+}
+
+const SPAN = 8;
+function drawTrails(){
+  const [g, w, h] = fit($('trails')); g.clearRect(0, 0, w, h);
+  const top = Math.max(...ref.map(v => v.f3 || 0), 3000) * 1.15, Y = f => h - 6 - (f / top) * (h - 22), L = 34;
+  g.font = '400 10px Inter, system-ui, sans-serif'; g.fillStyle = C.muted; g.textAlign = 'right'; g.textBaseline = 'middle';
+  for(let f = 1000; f < top; f += 1000){ g.fillText(`${f / 1000}k`, L - 6, Y(f)); g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(L, Y(f)); g.lineTo(w, Y(f)); g.stroke(); }
+  if(!ctx || !hist.length) return;
+  const now = ctx.currentTime, page = Math.floor(now / SPAN);
+  const X = st.motion === 'page' ? t => L + ((t - page * SPAN) / SPAN) * (w - L) : t => w - ((now - t) / SPAN) * (w - L);
+  const pts = hist.filter(p => st.motion === 'page' ? Math.floor(p.t / SPAN) === page : now - p.t <= SPAN);
+  const runs = []; let cur = [];                                    // a gap over 0.25 s breaks a line
+  for(const p of pts){ if(cur.length && p.t - cur.at(-1).t > .25){ runs.push(cur); cur = []; } cur.push(p); } if(cur.length) runs.push(cur);
+  const line = (run, f, style) => { g.beginPath(); let on = false; for(const p of run){ const v = f(p); if(v == null || v > top){ on = false; continue; } const x = X(p.t), y = Y(v); on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; } style(); g.stroke(); };
+  for(const run of runs){
+    // the harmonic ladder: k·f0, faint; where a formant covers one, that harmonic is drawn darker
+    const K = Math.floor(top / Math.min(...run.map(p => p.f0)));
+    for(let k = 1; k <= K; k++) line(run, p => k * p.f0, () => { g.strokeStyle = C.muted; g.globalAlpha = Math.min(.22, .05 + run[0].f0 / 1500); g.lineWidth = 1; g.setLineDash([]); });
+    for(const p of run) for(const j of [0, 1]){ const o = onHarmonic(p.F[j], p.f0, p.bw[j]); if(o && o.on && o.k * p.f0 < top){
+      g.globalAlpha = .75; g.fillStyle = j ? C.f2 : C.primary; g.fillRect(X(p.t) - 1, Y(o.k * p.f0) - 1.5, 3, 3); } }
+    g.globalAlpha = 1;
+    line(run, p => p.F[2], () => { g.strokeStyle = C.f3; g.lineWidth = 1.5; g.setLineDash([2, 3]); });
+    line(run, p => p.F[1], () => { g.strokeStyle = C.f2; g.lineWidth = 2; g.setLineDash([6, 3]); });
+    line(run, p => p.F[0], () => { g.strokeStyle = C.primary; g.lineWidth = 2.5; g.setLineDash([]); });
+  }
+  g.setLineDash([]);
+  const last = pts.at(-1);                                          // names at the newest end
+  if(last && now - last.t < .6){ g.font = '600 11px Inter, system-ui, sans-serif'; g.textAlign = 'left';
+    [[0, 'F1', C.primary], [1, 'F2', C.f2], [2, 'F3', C.f3]].forEach(([j, n, c]) => { if(last.F[j] && last.F[j] < top){ g.fillStyle = c; g.fillText(n, Math.min(X(last.t) + 5, w - 18), Y(last.F[j])); } }); }
+  if(st.motion === 'page'){ g.strokeStyle = C.muted; g.globalAlpha = .5; g.lineWidth = 1; const x = X(now); g.beginPath(); g.moveTo(x, 4); g.lineTo(x, h - 4); g.stroke(); g.globalAlpha = 1; }
+}
+
+const r0 = n => Math.round(n / 10) * 10;
+function harmLine(name, F, f0, bw){
+  const o = onHarmonic(F, f0, bw); if(!o) return '';
+  if(o.many) return `${name} spans harmonics ${o.from}–${o.to}`;
+  return o.on ? `${name} on the ${o.name} harmonic${o.interval ? ', ' + o.interval : ''}` : o.lo < 1 ? `${name} under the fundamental` : `${name} between the ${ordinal(o.lo)} and ${ordinal(o.hi)} harmonics`;
+}
+let readAt = 0, lastS = null;
+function readout(s){
+  const now = performance.now(); if(now - readAt < 200 && !!s === !!lastS) return; readAt = now; lastS = s;   // text ≤ 5 times a second
+  if(!s){ $('near').innerHTML = running ? '–<small>Listening…</small>' : '–<small>Press play and sing a vowel</small>'; $('nums').textContent = ''; $('harm').textContent = ''; $('note').textContent = ''; $('keep').disabled = true; return; }
+  const m = Math.round(69 + 12 * Math.log2(s.f0 / 440)), note = NAMES[(m % 12 + 12) % 12] + (Math.floor(m / 12) - 1);
+  $('note').textContent = `${note} · ${Math.round(s.f0)} Hz`;
+  const two = [...ref].map(v => ({ v, d: nearestVowel(s.f1, s.f2, [v]).bark })).sort((a, b) => a.d - b.d), set = SETS.find(x => x.id === st.set).name;
+  if(s.sure === 'rough'){
+    $('near').innerHTML = `${two[0].v.ipa} or ${two[1].v.ipa}<small>roughly, at this pitch</small>`;
+    $('nums').textContent = `F1 ≈${r0(s.f1)} · F2 ≈${r0(s.f2)}`;
+    $('harm').textContent = 'Above about C5 your voice has too few harmonics to show the mouth clearly.';
+  } else {
+    $('near').innerHTML = `${two[0].v.ipa} · ${two[0].v.word}<small>nearest in ${set}</small>`;
+    $('nums').textContent = `F1 ${Math.round(s.f1)} · F2 ${Math.round(s.f2)}${s.f3 ? ' · F3 ' + Math.round(s.f3) : ''} Hz`;
+    $('harm').textContent = [harmLine('F1', s.f1, s.f0, s.bw1), harmLine('F2', s.f2, s.f0, s.bw2)].filter(Boolean).join(' · ');
+  }
+  $('keep').disabled = s.sure === 'rough' || win.length < 7;
+}
+$('keep').addEventListener('click', () => {
+  const s = settle(); if(!s || s.sure === 'rough') return;
+  const n = nearestVowel(s.f1, s.f2, ref);
+  st.keeps.push({ f1: Math.round(s.f1), f2: Math.round(s.f2), f3: s.f3 ? Math.round(s.f3) : null, f0: Math.round(s.f0), near: n ? n.v.ipa : '', set: st.set, voice: st.voice, t: Date.now() });
+  st.keeps = st.keeps.slice(-24); keepPref(); showClear(); say(`Kept: ${n ? n.v.ipa : 'a vowel'} at ${Math.round(s.f1)} · ${Math.round(s.f2)} Hz, on the chart as a diamond.`); dirty = true;
+});
+const showClear = () => { $('clear').hidden = !st.keeps.length; };
+$('clear').addEventListener('click', () => { st.keeps = []; keepPref(); showClear(); dirty = true; draw(); });
+showClear();
+
+function draw(){ const s = running ? settle() : null; drawChart(s); drawTrails(); readout(s); dirty = false; }
+let raf = 0;
+function loop(){
+  cancelAnimationFrame(raf);
+  const tick = () => { if(!running || !ctx){ raf = 0; return; } const got = readFrame(); if(got || dirty || ctx.currentTime - lastVoiced < 1 || st.motion === 'scroll' && hist.length) draw(); raf = requestAnimationFrame(tick); };
+  raf = requestAnimationFrame(tick);
+}
+palette();
+addEventListener('resize', () => { dirty = true; draw(); });
+document.fonts?.ready.then(() => { dirty = true; draw(); });
+draw();
+</script>
+</body>
+</html>
