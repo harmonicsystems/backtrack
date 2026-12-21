@@ -662,8 +662,8 @@ function vowelPanel(){
     const S2 = shapeOf(id); poly(S2.hull, 'hull');
     for(const q of S2.pts){ const c = document.createElementNS(SVGN, 'circle'), [x, y] = P(q); c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', 1.4); svg.append(c); }
     return svg; };
-  const FLAG = { en:'🇺🇸', sv:'🇸🇪', es:'🇪🇸', fr:'🇫🇷', de:'🇩🇪', nl:'🇳🇱', ko:'🇰🇷', tr:'🇹🇷', ja:'🇯🇵', fi:'🇫🇮', zh:'🇨🇳', yue:'🇭🇰', wuu:'🇨🇳', edm:'🇨🇦' };
-  const WHERE = { en:'Michigan', sv:'Stockholm', es:'Madrid', fr:'France', de:'Kiel', nl:'Netherlands', ko:'Seoul', tr:'Turkey', ja:'Tokyo', fi:'Tampere', zh:'Standard Mandarin', yue:'Hong Kong', wuu:'Shanghai',
+  const FLAG = { en:'🇺🇸', sv:'🇸🇪', es:'🇪🇸', fr:'🇫🇷', de:'🇩🇪', nl:'🇳🇱', ko:'🇰🇷', tr:'🇹🇷', ja:'🇯🇵', fi:'🇫🇮', zh:'🇨🇳', yue:'🇭🇰', wuu:'🇨🇳', ru:'🇷🇺', edm:'🇨🇦' };
+  const WHERE = { en:'Michigan', sv:'Stockholm', es:'Madrid', fr:'France', de:'Kiel', nl:'Netherlands', ko:'Seoul', tr:'Turkey', ja:'Tokyo', fi:'Tampere', zh:'Standard Mandarin', yue:'Hong Kong', wuu:'Shanghai', ru:'Russia',
     sse:'England · London', brm:'England · Midlands', lvp:'England · North', nwa:'Wales', gla:'Scotland', roi:'Ireland', uls:'Northern Ireland', edm:'Canada · Edmonton' };
   const short = id => ({ sse:'Southern English', en:'American', edm:'Canadian' })[id] || setOf(id).name;
   const slotIds = () => { const a = String(store.vlang || '').split(',').filter(langOf); return [a[0] || '', a[1] || '', a.slice(2)]; };
