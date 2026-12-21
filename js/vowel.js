@@ -70,6 +70,10 @@ export const VOWELS = [
 //  Shanghainese: Ye (2023, ResMA thesis, University of Amsterdam), Tables 6 and 7, 12 women and 11 men born after 1995,
 //   the ten open-syllable monophthongs at the midpoint (the five glottal-ended ones left out). F1 and F2 only, so F3 is
 //   Mandarin's for the matching vowel (Meng et al.; ø takes y's, e and ɛ take ɛ's, ɔ takes o's), only roughly right.
+// Russian (2026-12-21, David: "How can we get a Russian source"): Halle (1971, The Sound Pattern of Russian, 2nd ed.,
+//  pp. 169–174) as Ivanova (2018, PhD, University of Georgia, Table 2.14) reprints it: F1 F2 F3 of the five vowels i e a o u
+//  after p and b, the mean of two men, and one woman. A thin sample, and no ы /ɨ/ (Halle gives it no values), nor the
+//  unstressed or palatalised variants. Key words are ordinary words with the stressed vowel.
 export const LANGS = [
   { id:'sv', name:'Swedish', src:'SwehVd, Stockholm (Persson 2024)', vowels: [
     ['sv-i', 'sv iː', 'iː', 'sil', 308, 1923, 2966, 372, 2099, 3197],
@@ -184,6 +188,12 @@ export const LANGS = [
     ['wuu-aw', 'wuu ɔ', 'ɔ', '宝', 496, 775, 2949, 567, 853, 3410],
     ['wuu-o', 'wuu o', 'o', '把', 358, 691, 2949, 415, 720, 3410],
     ['wuu-u', 'wuu u', 'u', '赌', 343, 796, 2800, 394, 834, 3432] ] },
+  { id:'ru', name:'Russian', src:'Halle 1971 (via Ivanova 2018)', vowels: [   // 2 men, 1 woman; no ы
+    ['ru-i', 'ru i', 'i', 'пить', 234, 2009, 2741, 294, 2500, 3050],
+    ['ru-e', 'ru e', 'e', 'это', 506, 1884, 2453, 613, 2200, 3006],
+    ['ru-a', 'ru a', 'a', 'мама', 731, 1297, 2231, 838, 1525, 2550],
+    ['ru-o', 'ru o', 'o', 'кот', 419, 797, 2197, 488, 963, 2513],
+    ['ru-u', 'ru u', 'u', 'суп', 259, 566, 2206, 350, 850, 2888] ] },
 ];
 // Accents of the British Isles (2026-12-21, David: "Let's focus on the most common British isles dialects"): seven of the
 // thirteen accents in Ferragne & Pellegrino (2010, JIPA 40, "Formant frequencies of vowels in 13 accents of the British
