@@ -15,7 +15,7 @@
 // level to 0 and remember what it was (kept on the phone, in `backtrack-desk`).
 import { $, fill, openSheet, openSub, vowelWords } from './ui.js';
 import { NOTES, TONES, levelsOf, partialScale } from './synth.js';
-import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf, LANGS, langOf, showLangs } from './vowel.js';
+import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf, LANGS, langOf, showLangs, SETS, setOf, traits, nearSets, SORTS, shapeOf } from './vowel.js';
 
 import { track } from './usage.js';
 import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes, synthVoicing, synthSpec, pcName } from './state.js';
@@ -637,26 +637,83 @@ function vowelPanel(){
   // Another language over the English vowels (2026-12-19, David: "an overlay of different vowel shapes for different
   // languages. Swedish and Spanish"): its vowels in its own colour, played like any named vowel (a tap near one snaps to it).
   // Kept on the phone with the Desk's tab; a language whose vowel is playing shows too.
-  const over = el('select'); over.setAttribute('aria-label', 'Overlay another language’s vowels');
-  // Eight languages since v117: one at a time, Swedish and Spanish together (as v116 offered), or all of them.
-  // Seven accents of the British Isles since v134 (2026-12-21, David: "the most common British isles dialects"), in their
-  // own group: one at a time, Southern English beside any other, or all seven.
-  // A Canadian accent (Edmonton) since v135, in a North American group of its own.
-  const tongues = LANGS.filter(L => !L.accent), accents = LANGS.filter(L => L.accent === 'bi'), nam = LANGS.filter(L => L.accent === 'na');
-  const opt = (g, v, t) => { const o = el('option', null, t); o.value = v; g.append(o); };
-  opt(over, '', 'No overlay: American English only');
-  const og1 = el('optgroup'); og1.label = 'Languages'; over.append(og1);
-  for(const L of tongues) opt(og1, L.id, `Overlay: ${L.name} (${L.src})`);
-  opt(og1, 'sv,es', 'Overlay: Swedish and Spanish'); opt(og1, tongues.map(L => L.id).join(','), 'Overlay: all ' + tongues.length + ' languages');
-  const og2 = el('optgroup'); og2.label = 'British Isles accents (English)'; over.append(og2);
-  for(const L of accents) opt(og2, L.id, `Overlay: ${L.name} English (${L.src})`);
-  for(const L of accents.slice(1)) opt(og2, 'sse,' + L.id, `Overlay: Southern English and ${L.name}`);
-  opt(og2, accents.map(L => L.id).join(','), 'Overlay: all ' + accents.length + ' British Isles accents');
-  const og3 = el('optgroup'); og3.label = 'North American accents (English)'; over.append(og3);
-  for(const L of nam){ opt(og3, L.id, `Overlay: ${L.name} English (${L.src})`); opt(og3, 'sse,' + L.id, `Overlay: Southern English and ${L.name}`); }
-  const overShow = el('span', 'accshow'); overShow.setAttribute('aria-hidden', 'true');
-  const overBox = el('span', 'accsel dvover'); overBox.append(overShow, over);
-  over.addEventListener('change', () => { store.vlang = over.value; keepStore(); track('desk', { what:'vlang', tab: over.value || 'none' }); sync(); });
+  // Show and compare (2026-12-21, v139, David chose it of four mockups: "Both. We need to be able to explore in any
+  // direction!"). Two slots over the chart, Show and Compare, each one set of vowels; a tap on a slot opens a browser under
+  // them with three ways in: Place (by region: flags for languages, the vowels' outline for a town), Sound (sorted by a
+  // measure of what the vowels do, vowel.js SORTS) and Near (the sets that sound closest to the one shown, setDistance).
+  // A pick fills the open slot. Kept as store.vlang (ids, comma-joined) as before, so an older "all eight" still shows.
+  const SVGN = 'http://www.w3.org/2000/svg';
+  const shape = (id, w = 46, h = 30) => {   // a set's vowels as an outline, American English dashed behind it
+    const svg = document.createElementNS(SVGN, 'svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
+    svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'dvshape'); svg.dataset.lang = id;
+    const P = q => [3 + q[0] * (w - 6), 3 + q[1] * (h - 6)], poly = (H, cls) => { const g = document.createElementNS(SVGN, 'polygon');
+      g.setAttribute('points', H.map(q => P(q).map(n => n.toFixed(1)).join(',')).join(' ')); g.setAttribute('class', cls); svg.append(g); };
+    if(id !== 'en') poly(shapeOf('en').hull, 'base');
+    const S2 = shapeOf(id); poly(S2.hull, 'hull');
+    for(const q of S2.pts){ const c = document.createElementNS(SVGN, 'circle'), [x, y] = P(q); c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', 1.4); svg.append(c); }
+    return svg; };
+  const FLAG = { en:'🇺🇸', sv:'🇸🇪', es:'🇪🇸', fr:'🇫🇷', de:'🇩🇪', nl:'🇳🇱', ko:'🇰🇷', tr:'🇹🇷', ja:'🇯🇵', edm:'🇨🇦' };
+  const WHERE = { en:'Michigan', sv:'Stockholm', es:'Madrid', fr:'France', de:'Kiel', nl:'Netherlands', ko:'Seoul', tr:'Turkey', ja:'Tokyo',
+    sse:'England · London', brm:'England · Midlands', lvp:'England · North', nwa:'Wales', gla:'Scotland', roi:'Ireland', uls:'Northern Ireland', edm:'Canada · Edmonton' };
+  const short = id => ({ sse:'Southern English', en:'American', edm:'Canadian' })[id] || setOf(id).name;
+  const slotIds = () => { const a = String(store.vlang || '').split(',').filter(langOf); return [a[0] || '', a[1] || '', a.slice(2)]; };
+  let open = -1, btab = ['place', 'sound', 'near'].includes(store.vbtab) ? store.vbtab : 'place', bsort = SORTS.some(r => r[0] === store.vsort) ? store.vsort : 'oo', bkey = '';
+  const setVlang = (ids, why) => { store.vlang = ids.filter(Boolean).join(','); keepStore(); track('desk', { what:'vlang', tab: store.vlang || 'none', via: why }); sync(); };
+  const pickSet = id => { const [a, b] = slotIds(), s = [a, b]; s[open] = id; if(id && s[1 - open] === id) s[1 - open] = ''; setVlang(s, btab); };
+  const cmp = el('div', 'dvcmp');
+  const slotBtn = i => { const b = el('button', 'dvslot'); b.type = 'button'; b.addEventListener('click', () => { open = open === i ? -1 : i; bkey = ''; sync(); }); return b; };
+  const slots = [slotBtn(0), slotBtn(1)];
+  const more = el('button', 'dvmore'); more.type = 'button'; more.addEventListener('click', () => { const [a, b] = slotIds(); setVlang([a, b], 'trim'); });
+  cmp.append(slots[0], slots[1], more);
+  const brw = el('div', 'dvbrowse'); brw.hidden = true; brw.setAttribute('role', 'region'); brw.setAttribute('aria-label', 'Choose vowels to overlay');
+  const btabs = el('div', 'dchips dvbtabs'); btabs.setAttribute('role', 'group'); btabs.setAttribute('aria-label', 'Browse by');
+  const tabBtn = {}; for(const [k, t] of [['place', 'Place'], ['sound', 'Sound'], ['near', 'Near']]){ const b = el('button', 'dchip', t); b.type = 'button';
+    b.addEventListener('click', () => { btab = store.vbtab = k; keepStore(); track('desk', { what:'vbrowse', tab:k }); bkey = ''; sync(); }); tabBtn[k] = b; btabs.append(b); }
+  const none = el('button', 'dchip dvnone', 'None'); none.type = 'button'; none.addEventListener('click', () => pickSet(''));
+  const shut = el('button', 'dchip dvshut', 'Done'); shut.type = 'button'; shut.addEventListener('click', () => { open = -1; bkey = ''; sync(); slots[0].focus(); });
+  btabs.append(none, shut);
+  const bbody = el('div', 'dvbbody'); brw.append(btabs, bbody);
+  const tile = (id, on) => { const b = el('button', 'dvtile'); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const name = el('span', 'dvtn'); if(FLAG[id]) name.append(el('span', 'dvflag', FLAG[id] + ' ')); name.append(short(id));
+    b.append(shape(id, 54, 34), name); b.setAttribute('aria-label', `${setOf(id).name}, ${WHERE[id]}`);
+    b.addEventListener('click', () => pickSet(on ? '' : id)); return b; };
+  const grp = (t, ids, pick) => { const h = el('p', 'dvgh', t), g = el('div', 'dvtiles'); for(const id of ids) g.append(tile(id, pick.includes(id))); bbody.append(h, g); };
+  const browse = () => {   // rebuilt only when what it shows changes
+    const [a, b, rest] = slotIds(), v = vowelOf(S.vowel), anchor = a || (v && v.lang) || 'en';
+    for(const i of [0, 1]){ const id = [a, b][i], s = slots[i], k = `${i}|${id}|${open}`; if(s.dataset.k === k) continue; s.dataset.k = k;
+      s.replaceChildren(id ? shape(id, 40, 26) : el('span', 'dvempty'), Object.assign(el('span', 'dvsl'), { textContent: '' }));
+      const t = s.lastChild; t.append(el('small', null, i ? 'Compare' : 'Show'), el('b', null, id ? short(id) : 'None'));
+      s.setAttribute('aria-expanded', open === i ? 'true' : 'false'); s.classList.toggle('open', open === i);
+      s.setAttribute('aria-label', `${i ? 'Compare' : 'Show'}: ${id ? setOf(id).name : 'none'}. Choose`); }
+    more.hidden = !rest.length; if(rest.length) more.textContent = `+${rest.length} more · keep two`;
+    brw.hidden = open < 0; if(open < 0){ bkey = ''; return; }
+    const k = [btab, bsort, a, b, anchor, open].join('|'); if(bkey === k) return; bkey = k;
+    for(const [t, x] of Object.entries(tabBtn)) x.setAttribute('aria-pressed', t === btab ? 'true' : 'false');
+    none.hidden = !(open ? b : a); bbody.replaceChildren(); const pick = [a, b].filter(Boolean);
+    if(btab === 'place'){
+      grp('Languages', LANGS.filter(L => !L.accent).map(L => L.id), pick);
+      grp('British Isles', LANGS.filter(L => L.accent === 'bi').map(L => L.id), pick);
+      grp('North America', LANGS.filter(L => L.accent === 'na').map(L => L.id), pick);
+      bbody.append(el('p', 'dvnote', 'American English is the chart’s own, always under the others.'));
+    } else if(btab === 'sound'){
+      const sc = el('div', 'dchips dvsorts'); for(const r of SORTS){ const x = el('button', 'dchip', r[1]); x.type = 'button'; x.setAttribute('aria-pressed', r[0] === bsort ? 'true' : 'false');
+        x.addEventListener('click', () => { bsort = store.vsort = r[0]; keepStore(); track('desk', { what:'vsort', tab:r[0] }); sync(); }); sc.append(x); }
+      const R = SORTS.find(r => r[0] === bsort), [key, , dir, says, fmt] = R;
+      const list = SETS.map(L => L.id).sort((x, y) => dir * (traits(x)[key] - traits(y)[key])), vals = list.map(id => traits(id)[key]);
+      const lo = Math.min(...vals), hi = Math.max(...vals), rows = el('div', 'dvrows');
+      for(const id of list){ const t = traits(id), on = pick.includes(id), row = el('button', 'dvrow'); row.type = 'button';
+        row.setAttribute('aria-pressed', on ? 'true' : 'false'); if(id === 'en') row.disabled = true;
+        const nm = el('span', 'dvtn'); if(FLAG[id]) nm.append(el('span', 'dvflag', FLAG[id] + ' ')); nm.append(short(id));
+        const bar = el('span', 'dvbar'), fill = el('i'); fill.dataset.lang = id; fill.style.width = (8 + 92 * (hi > lo ? (t[key] - lo) / (hi - lo) : 1)) + '%'; bar.append(fill);
+        row.append(shape(id, 38, 24), nm, bar, el('span', 'dvval', fmt(t)));
+        row.setAttribute('aria-label', `${setOf(id).name}: ${fmt(t)}${id === 'en' ? ', the chart’s own' : ''}`);
+        row.addEventListener('click', () => pickSet(on ? '' : id)); rows.append(row); }
+      bbody.append(sc, el('p', 'dvnote', says), rows);
+    } else {
+      bbody.append(el('p', 'dvnote', `Closest by sound to ${setOf(anchor).name}${anchor === a ? ' (in Show)' : anchor === 'en' ? ' (the chart’s own)' : ' (playing)'}: each vowel against its nearest match in the other set.`));
+      const g = el('div', 'dvtiles'); for(const [id] of nearSets(anchor, 7).filter(n => n[0] !== 'en').slice(0, 6)) g.append(tile(id, pick.includes(id)));
+      bbody.append(g);
+    } };
   const langsShown = () => { const a = String(store.vlang || '').split(',').filter(langOf), v = vowelOf(S.vowel); if(v && v.lang && !a.includes(v.lang)) a.push(v.lang); return a; };
   // Spondees (2026-12-21, David: "spondee words … with a spectrum of minimal and maximal pairs"): a menu of two-syllable
   // words ordered by how far apart their two vowels sit (spondee.js), and two walks through them. A choice is your own
@@ -748,10 +805,6 @@ function vowelPanel(){
     showLangs(shown); sig = '';   // (the chart spans the languages shown too, so the harmonic lines move with it)
     xy.node.toggleAttribute('data-over', !!shown.length); xy.node.toggleAttribute('data-many', shown.length > 2);   // many: symbols only
     for(const l of xy.node.querySelectorAll('.dvlab[data-lang]')) l.hidden = !shown.includes(l.dataset.lang);
-    const ov = String(store.vlang || ''); if(over.value !== ov) over.value = ov;
-    const ids = ov ? ov.split(',').filter(langOf) : [];
-    const all = k => LANGS.filter(L => (L.accent || '') === k).every(L => ids.includes(L.id)) && ids.every(id => (langOf(id).accent || '') === k);
-    const w = !ids.length ? 'overlay' : all('') ? 'all languages' : all('bi') ? 'British Isles' : ids.map(id => langOf(id).name).join(' + '); if(overShow.textContent !== w) overShow.textContent = w;
     for(const l of xy.node.querySelectorAll('.dvlab')){ const F = formants(vowelOf(l.dataset.v), S.voice), [x, y] = padOf(F[0], F[1]);
       l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; l.classList.remove('nl', 'nr'); }
     // Two of a language's vowels on almost the same spot (Swedish /iː/ and /yː/ differ mostly in F3) sit side by side,
@@ -763,10 +816,10 @@ function vowelPanel(){
   const spec = el('canvas', 'dvspec'); spec.setAttribute('role', 'img');
   const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
   const note = el('p', 'dvnote', '');
-  const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'), overBox);
+  const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'));
   const sw = sweepBlock(hb, () => vowelSpec({ ...S, mode:'groove' }), () => { draw(); sync(); });
   const bt = beatBlock(hb, () => vowelSpec({ ...S, mode:'groove' }));
-  box.append(head, spBox, wordLine, syls, pickNote, axes, xy.node, spec, read, sw.node, bt.node, note);
+  box.append(head, spBox, wordLine, syls, pickNote, cmp, brw, axes, xy.node, spec, read, sw.node, bt.node, note);
   let sig = '', sig2 = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
@@ -812,7 +865,7 @@ function vowelPanel(){
         g.fillStyle = txt; g.font = `600 ${10 * d}px system-ui, sans-serif`; sp.f.forEach((f, i) => g.fillText('F' + (i + 1), X(f) - 6 * d, top - 5 * d)); }
       spec.setAttribute('aria-label', sp ? `The mouth's curve over the drone: peaks at ${sp.f.join(', ')} hertz` : 'The drone with no vowel'); }
   };
-  const sync = () => { sel.sync(); voice.sync(); place(); chips(); spSync();
+  const sync = () => { sel.sync(); voice.sync(); place(); browse(); chips(); spSync();
     if(!(document.body.dataset.running === 'true' && clock.tl)) clearLive();
     xy.sync();
     const vo = voiceOf(S.voice), nt = (vo[3] === 1 ? `${vo[1]}: the ${vo[2]}’s averages` : `${vo[1]}: the ${vo[2]}’s averages ×${vo[3]} (a guess)`)

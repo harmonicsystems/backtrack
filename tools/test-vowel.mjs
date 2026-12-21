@@ -37,3 +37,15 @@ test('an accent vowel travels in a link', () => {
   S.vowel = '0'; assert.ok(applyPreset(p)); assert.equal(S.vowel, 'lvp-hudd');
   assert.deepEqual(vowelSpec(S).f.slice(0, 2), formants(vowelOf('lvp-hudd'), S.voice).slice(0, 2));
 });
+
+test('overlay picker: every set has its traits and outline, and Near is symmetric and sorted', async () => {
+  const { SETS, traits, nearSets, setDistance, shapeOf, SORTS } = await import('../js/vowel.js');
+  assert.equal(SETS.length, LANGS.length + 1);
+  for(const L of SETS){ const t = traits(L.id);
+    for(const [k] of SORTS) assert.ok(Number.isFinite(t[k]), `${L.id} ${k}`);
+    assert.ok(shapeOf(L.id).hull.length >= 3, L.id); }
+  assert.equal(traits('gla').oo, 1751); assert.equal(traits('sv').round, 3); assert.equal(traits('en').far, 0);
+  assert.ok(Math.abs(setDistance('gla', 'uls') - setDistance('uls', 'gla')) < 1e-12);
+  const n = nearSets('gla', 4); assert.deepEqual(n.map(x => x[0]), ['roi', 'uls', 'brm', 'lvp']);
+  for(let i = 1; i < n.length; i++) assert.ok(n[i][1] >= n[i - 1][1]);
+});
