@@ -385,8 +385,11 @@ function sweepBlock(hb, specNow, onMove){
   const read = el('p', 'dvswread'); read.setAttribute('aria-live', 'polite');
   body.append(row, cv, btns, read); box.append(tog, body);
 
-  const hzOf = i => { const v = Math.round(clamp(+i.value || +S.a4, 400, 480) * 10) / 10; i.value = String(v); return v; };
-  const keepSt = () => { st.f = String(hzOf(fIn)); st.t = String(hzOf(tIn)); st.s = secSel.value; st.l = legSel.value; keepStore(); };
+  // What's typed is read only when it's committed (change: Done, Return, leaving the field): every input, click and the
+  // 1 s timer redraw the Desk, and a redraw that read and rewrote the field put 400 in place of the "4" being typed.
+  const tidy = (i, was) => { const v = Math.round(clamp(+i.value.replace(',', '.') || +was, 400, 480) * 10) / 10; i.value = String(v); return v; };
+  const hzOf = i => { const v = +(i === fIn ? st.f : st.t); return v >= 400 && v <= 480 ? v : +S.a4; };
+  const keepSt = () => { st.f = String(tidy(fIn, st.f)); st.t = String(tidy(tIn, st.t)); st.s = secSel.value; st.l = legSel.value; keepStore(); };
   for(const i of [fIn, tIn]) i.addEventListener('change', () => { keepSt(); if(on) start(); else show(); });
   for(const i of [secSel, legSel]) i.addEventListener('change', () => { keepSt(); if(on) start(); });
   tog.addEventListener('click', () => { st.open = !st.open; keepStore(); tog.setAttribute('aria-expanded', st.open); body.hidden = !st.open;
@@ -395,6 +398,7 @@ function sweepBlock(hb, specNow, onMove){
   let on = false, heard = false, began = 0, raf = 0, msg = '', lastText = 0, lastMove = 0;
   const end = () => { on = false; cancelAnimationFrame(raf); raf = 0; sweepK = 1; show(); onMove(); };
   const start = () => {
+    keepSt();                                             // (a value still being typed counts)
     if(!droneSounding() && document.body.dataset.running !== 'true'){
       if(hb.disabled){ msg = 'Turn the drone on (Setup ▸ Drone) to sweep it.'; show(); return; }
       hb.click();                                         // nothing sounding: Hear the drone, then sweep it
@@ -520,8 +524,8 @@ function beatBlock(hb, specNow){
   const there = el('p', 'dvswread dvbtthere');
   body.append(row, chips, btns, read, there); box.append(tog, body);
 
-  const rate = () => { const v = Math.round(clamp(+rIn.value || 2, .1, 20) * 10) / 10; rIn.value = String(v); return v; };
-  const keepSt = () => { st.r = String(rate()); st.p = pSel.value; keepStore(); };
+  const rate = () => +st.r;   // (the field is read only on change, as the sweep's: a redraw mid-typing rewrote it)
+  const keepSt = () => { const v = Math.round(clamp(+rIn.value.replace(',', '.') || +st.r || 2, .1, 20) * 10) / 10; rIn.value = String(v); st.r = String(v); st.p = pSel.value; keepStore(); };
   tog.addEventListener('click', () => { st.open = !st.open; keepStore(); tog.setAttribute('aria-expanded', st.open); body.hidden = !st.open;
     track('desk', { what:'beat', tab: st.open ? 'open' : 'close' }); show(); });
   rIn.addEventListener('change', () => { keepSt(); last = null; if(on) tick(); else show(); });
@@ -558,6 +562,7 @@ function beatBlock(hb, specNow){
   const nextSent = new Set();
   const stop = m => { on = false; clearInterval(timer); timer = 0; nextSent.clear(); last = null; beatOff(); msg = m || ''; show(); };
   const start = () => {
+    keepSt();
     if(S.dsrc !== 'synth'){ msg = 'The beat needs the Synth (Setup ▸ Drone): the Wash’s overtones aren’t known.'; show(); return; }
     if(!droneSounding() && document.body.dataset.running !== 'true'){
       if(hb.disabled){ msg = 'Turn the drone on (Setup ▸ Drone) to hear a beat.'; show(); return; }
