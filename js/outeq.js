@@ -50,5 +50,21 @@ export function makeOutEq(c, from){
     glide(pre.gain, Math.pow(10, -headroom(db) / 20), now);
   }
   apply(true);
-  return { apply, analyser: an };
+  // Left and right for the Output tab's meters (desk.js, meters.js): built the first time Meters asks, unplugged when
+  // it stops asking. Two plain analysers, and two after the K-weighting of ITU-R BS.1770 (a +4 dB shelf at 1.68 kHz,
+  // then a high-pass at 38 Hz; Web Audio's shelf has no Q, so it is close, not exact) for the loudness in LUFS.
+  let st = null;
+  function stereo(on){
+    if(!on){ if(st){ try{ out.disconnect(st.inp); }catch(e){} st = null; } return null; }
+    if(st) return st;
+    const inp = c.createGain(); inp.channelCount = 2; inp.channelCountMode = 'explicit';   // a mono mix shows on both sides
+    const sp = c.createChannelSplitter(2), ks = c.createChannelSplitter(2), hs = c.createBiquadFilter(), hp = c.createBiquadFilter();
+    hs.type = 'highshelf'; hs.frequency.value = 1681.97; hs.gain.value = 4; hp.type = 'highpass'; hp.frequency.value = 38.14; hp.Q.value = .5;
+    const mk = () => { const a = c.createAnalyser(); a.fftSize = 2048; a.smoothingTimeConstant = 0; return a; };
+    st = { inp, L:mk(), R:mk(), KL:mk(), KR:mk() };
+    out.connect(inp); inp.connect(sp); sp.connect(st.L, 0); sp.connect(st.R, 1);
+    inp.connect(hs); hs.connect(hp); hp.connect(ks); ks.connect(st.KL, 0); ks.connect(st.KR, 1);
+    return st;
+  }
+  return { apply, analyser: an, stereo };
 }

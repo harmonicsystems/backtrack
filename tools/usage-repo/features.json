@@ -51,12 +51,14 @@
     {"id": "nbreath", "name": "Noise ▸ Pace ▸ Breath (Breathe moved into Noise)", "v": "v130", "shipped": "2026-12-20", "use": [{"change": ["nbr", "ncue", "nhum"]}], "on": {"mode": "noise", "p": "^b\\d"}},
     {"id": "spondee", "name": "Desk ▸ Vowel ▸ Spondees (two-vowel words, closest to farthest)", "v": "v136", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^spondee$"}}]},
     {"id": "compare-stage", "name": "Desk ▸ Vowel as a Compare stage (swap, Near chips, one vowel·voice button, tool pills)", "v": "v144", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^vlang$", "via": "^(swap|chip)$"}}, {"e": "desk", "where": {"what": "^vmenu$"}}]},
+    {"id": "output-scope", "name": "Desk ▸ Output (Waveform, Meters or Keys of what you hear, read only) and its strip row", "v": "v146", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^tab$", "tab": "^out$"}}, {"e": "desk", "where": {"what": "^scope$"}}, {"e": "desk", "where": {"what": "^scopeview$"}}]},
     {"id": "chord-browse", "name": "Desk ▸ Chords ▸ Progressions (a list of yours and the built-in ones)", "v": "v141", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^(cbrowse|cload)$"}}]},
     {"id": "noise", "name": "Noise sound, EQ, waves, timer", "v": "v29", "shipped": "2026-10-01", "use": [{"change": ["ncolor", "neq", "nwave", "nswell", "tosound", "towave", "toswell", "nvol"]}, {"panel": ["nsound", "neq", "nwave", "ntimer"]}]},
     {"id": "sing", "name": "Sing", "v": "v50", "shipped": "2026-12-01", "use": [{"e": "sing"}]},
     {"id": "car", "name": "The car's buttons", "v": "v40", "shipped": "2026-11-22", "use": [{"e": "car"}]},
     {"id": "layers", "name": "Layers", "v": "v71", "shipped": "2026-12-05", "use": [{"e": "tap", "where": {"what": "^layers-on$"}}], "on": {"since": "2026-12-20", "s": {"ui": "^layers$"}}},
     {"id": "levels", "name": "Levels (drums, drone)", "v": "v1", "shipped": "2026-09-01", "use": [{"change": ["dvol", "wvol"]}]},
-    {"id": "modes", "name": "Breathe and Tune modes (Tune removed in v124, Breathe moved into Noise in v130)", "v": "v13", "shipped": "2026-09-25", "use": [{"e": "start", "where": {"mode": "^(breathe|tune)$"}}, {"change": ["bsound", "tlines", "tspeed", "tdrone", "pattern"]}, {"panel": ["pattern", "sound", "tkey", "tlines", "tsound"]}]}
+    {"id": "modes", "name": "Breathe and Tune modes (Tune removed in v124, Breathe moved into Noise in v130)", "v": "v13", "shipped": "2026-09-25", "use": [{"e": "start", "where": {"mode": "^(breathe|tune)$"}}, {"change": ["bsound", "tlines", "tspeed", "tdrone", "pattern"]}, {"panel": ["pattern", "sound", "tkey", "tlines", "tsound"]}]},
+    {"id": "labs", "name": "Labs list (Setup ▸ Save ▸ Labs, Desk ⋯ ▸ Labs)", "v": "v147", "shipped": "2026-12-21", "use": [{"panel": ["labs"]}, {"e": "tap", "where": {"what": "^lab-"}}]}
   ]
 }

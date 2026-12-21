@@ -9,6 +9,7 @@ export const DTABS = [
   ['vowel', 'Vowel', 'A mouth shape'],
   ['mix', 'Mixer', 'Layer levels'],
   ['tape', 'Tape', 'Wobble and wear'],
+  ['out', 'Output', 'What you hear, read only'],
 ];
 export const DEFAULT_TABS = ['chords', 'drum', 'drone', 'vowel', 'mix'];
 export const MAX_TABS = 5;   // what fits across a phone with room for a thumb

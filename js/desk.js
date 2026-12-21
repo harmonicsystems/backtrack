@@ -30,6 +30,8 @@ import { SPONDEES, WIDEST, kindOf, walk, patternOf, wordsIn, spondeeOf } from '.
 import { chordsPanel } from './cpad.js';
 import { drumPanel } from './drumtab.js';
 import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab } from './dtabs.js';
+import { createScope, drawScope, PAGE_BARS, PAGE_COLS } from './scope.js';
+import { createMeters, createKeys, drawMeters, drawLoud, drawKeys, noteName } from './meters.js';
 
 const KEY = 'backtrack-desk';
 // Hear (app.js): the same button as Setup ▸ Drone's, so one handler and one look
@@ -1100,9 +1102,9 @@ function modeMenu(){
   sync();
   return { node:f, sync };
 }
-function moreMenu(editTabs){
+function moreMenu(editTabs, openOut){
   const w = el('div', 'dmore'), b = el('button', 'btn icon dmorebtn', '⋯'), m = el('div', 'dmenu');
-  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night, Turn and Edit tabs'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
+  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night, Turn, What you hear, Edit tabs and Labs'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
   m.hidden = true; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'More');
   const open = on => { m.hidden = !on; b.setAttribute('aria-expanded', on); };
   const item = (target, id, text) => { const x = el('button', 'dmitem', text); x.type = 'button'; x.id = id;
@@ -1110,13 +1112,132 @@ function moreMenu(editTabs){
   const night = item('night', 'dmore-night', 'Night'), turn = item('turn', 'dmore-turn', 'Turn sideways');
   const edit = el('button', 'dmitem', 'Edit tabs'); edit.type = 'button'; edit.id = 'dmore-tabs';
   edit.addEventListener('click', () => { open(false); editTabs(); });
-  m.append(night, turn, edit); w.append(b, m);
+  const outb = el('button', 'dmitem', 'What you hear'); outb.type = 'button'; outb.id = 'dmore-out';
+  outb.addEventListener('click', () => { open(false); openOut(); });
+  const labs = el('button', 'dmitem', 'Labs'); labs.type = 'button'; labs.id = 'dmore-labs';
+  labs.addEventListener('click', () => { open(false); openSheet('setup'); openSub('labs'); });
+  m.append(night, turn, outb, edit, labs); w.append(b, m);
   b.addEventListener('click', () => open(m.hidden));
   document.addEventListener('pointerdown', e => { if(!m.hidden && !w.contains(e.target)) open(false); }, true);
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.hidden){ open(false); b.focus(); } });
-  const sync = () => { night.setAttribute('aria-pressed', $('night').getAttribute('aria-pressed')); turn.setAttribute('aria-pressed', $('turn').getAttribute('aria-pressed')); edit.hidden = document.body.dataset.mode !== 'groove'; };   // (the Noise Desk has its own tabs)
+  const sync = () => { night.setAttribute('aria-pressed', $('night').getAttribute('aria-pressed')); turn.setAttribute('aria-pressed', $('turn').getAttribute('aria-pressed')); edit.hidden = outb.hidden = document.body.dataset.mode !== 'groove'; };   // (the Noise Desk has its own tabs)
   sync();
   return { node:w, sync };
+}
+
+// ---- Output (2026-12-21, David chose the Waveform, then asked for the other two: "I want to be able to switch between
+//      the three visuals quickly!"): what the speakers get, read only. Waveform · Meters · Keys on one switch (and a
+//      sideways swipe on the picture); the strip's row (On the strip) shows the one chosen. ----
+const dbText = v => v === -Infinity || v < -99 ? '–' : `${v > -0.05 ? '0.0' : v.toFixed(1).replace('-', '−')} dB`;
+const luText = v => v === -Infinity || v < -69 ? '–' : `${v.toFixed(1).replace('-', '−')}`;
+const SVIEWS = [['wave', 'Waveform'], ['meters', 'Meters'], ['keys', 'Keys']];
+const SNOTES = {
+  wave: 'Read only. Drawn from the last step before the speakers: after the effects, Tape and the Output EQ. A page is 8 bars; the page before stays faint until the playhead passes.',
+  meters: 'Read only, from the same last step, left and right. Bars: average solid, peak lighter, the tick the loudest of 2 s. LUFS is K-weighted loudness (close to BS.1770); since play counts from the start, or from choosing Meters.',
+  keys: 'Read only, from the same last step: the sound folded onto the keys, a bar per semitone at your A, the loudest notes named. Overtones show as well as the notes played.'
+};
+function outputPanel(scope, meters, keys){
+  const box = el('div', 'dpanel dout'); box.dataset.pane = 'out';
+  const view = () => SVIEWS.some(v => v[0] === store.scopeView) ? store.scopeView : 'wave';
+  const head = el('div', 'dphead'), title = el('b', null, 'What you hear'), pin = el('button', 'dchip', 'On the strip');
+  pin.type = 'button'; pin.setAttribute('aria-label', 'Show a small picture of what you hear on the strip');
+  pin.addEventListener('click', () => { store.scopeStrip = !store.scopeStrip; keepStore(); track('desk', { what:'scope', on:store.scopeStrip }); sync(); draw(true); });
+  head.append(title, pin);
+  const seg = el('div', 'seg dsview'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Picture');
+  const segb = SVIEWS.map(([k, n]) => { const b = el('button', null, n); b.type = 'button'; b.dataset.v = k; b.addEventListener('click', () => setView(k, 'tap')); return b; });
+  seg.append(...segb);
+  // Waveform
+  const wv = el('div', 'dsv'); wv.dataset.v = 'wave';
+  const cv = el('canvas', 'dscope'); cv.setAttribute('role', 'img');
+  const legend = el('div', 'dslegend');
+  for(const [k, n] of [['low', 'Low'], ['mid', 'Mid'], ['high', 'High']]){ const s = el('span'); s.append(el('i', 'sw-' + k), n); legend.append(s); }
+  const cells = (parent, n) => (k) => { const d = el('div'); const v = el('b'); d.append(el('small', null, k), v); parent.append(d); return v; };
+  const nums = el('div', 'dsnums'), cell = cells(nums);
+  const pk = cell('Page peak'), av = cell('Average, 3 s'), cl = cell('Clips');
+  wv.append(cv, legend, nums);
+  // Meters
+  const mv = el('div', 'dsv'); mv.dataset.v = 'meters';
+  const mcvb = el('canvas', 'dscope dmeter'); mcvb.setAttribute('role', 'img');
+  const mnums = el('div', 'dsnums four'), mcell = cells(mnums);
+  const lnow = mcell('LUFS now'), lint = mcell('Since play'), ltp = mcell('True peak'), lcor = mcell('Left–right');
+  const lcap = el('small', 'dscap', 'Loudness over the page (LUFS)'), lcv = el('canvas', 'dscope dloud'); lcv.setAttribute('role', 'img');
+  mv.append(mcvb, mnums, lcap, lcv);
+  // Keys
+  const kv = el('div', 'dsv'); kv.dataset.v = 'keys';
+  const kcv = el('canvas', 'dscope dkeys'); kcv.setAttribute('role', 'img');
+  const top = el('p', 'dstop');
+  const bal = el('div', 'dsbal'), bals = [['low', 'Low'], ['mid', 'Mid'], ['high', 'High']].map(([k, n]) => {
+    const d = el('div'), bar = el('i', 'sw-' + k), v = el('b'); d.append(el('small', null, n), v, el('span', 'dsbar', null)); d.lastChild.append(bar); bal.append(d); return [bar, v]; });
+  kv.append(kcv, top, bal);
+  const note = el('p', 'dread');
+  box.append(head, seg, wv, mv, kv, note);
+  // a sideways swipe on a picture steps through the three
+  for(const c of [cv, mcvb, lcv, kcv]){ let x0 = null, y0 = 0;
+    c.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+    c.addEventListener('pointerup', e => { if(x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5){ const i = SVIEWS.findIndex(v => v[0] === view()); setView(SVIEWS[(i + (dx < 0 ? 1 : 2)) % 3][0], 'swipe'); } });
+    c.addEventListener('pointercancel', () => { x0 = null; }); c.style.touchAction = 'pan-y'; }
+  // the strip's row
+  const mini = el('div', 'dscopes'), mcv = el('canvas', 'dscope dscopem'), mpk = el('span', 'dspk');
+  mcv.setAttribute('role', 'img'); mini.append(mcv, mpk);
+  mini.addEventListener('click', () => { track('desk', { what:'tab', tab:'out', via:'strip' }); showOut(); });
+  let showOut = () => {};
+  let labelKey = '', labels = [], lastNums = 0, lastKeys = 0, loudCol = -2;
+  const labelsFor = (p, R) => { const k = p + '|' + presetKey() + '|' + (R ? R.from + '/' + R.to : ''); if(k === labelKey) return labels;
+    labelKey = k; labels = []; let prev = '';
+    for(let b = 0; b < PAGE_BARS; b++){ const c = chordNow(p * PAGE_BARS + b, R); if(c && c.name !== prev){ labels.push({ col: b * PAGE_COLS / PAGE_BARS, text:c.name }); prev = c.name; } }
+    return labels; };
+  const tabShows = () => !box.hidden && store.space === 'desk';
+  const stripShows = () => store.scopeStrip && !mini.hidden;
+  let R = null;
+  function setView(k, via){
+    if(k === view()) return; store.scopeView = k; keepStore(); track('desk', { what:'scopeview', tab:k, via });
+    if(k !== 'meters') meters.off();
+    sync(); requestAnimationFrame(() => draw(true));
+  }
+  function numbers(){
+    const v = view(), s = scope.state();
+    if(v === 'wave'){ pk.textContent = dbText(s.peak); av.textContent = dbText(s.level); cl.textContent = s.clips; cl.classList.toggle('bad', s.clips > 0); mpk.textContent = dbText(s.peak);
+      const words = s.col < 0 ? 'Nothing heard yet' : `Peak ${dbText(s.peak)}, average ${dbText(s.level)}, ${s.clips} clips`;
+      cv.setAttribute('aria-label', 'Output waveform, 8 bars. ' + words); mcv.setAttribute('aria-label', 'Output waveform. ' + words); }
+    else if(v === 'meters'){ const m = meters.state();
+      lnow.textContent = luText(m.mom); lint.textContent = luText(m.int); ltp.textContent = m.live ? dbText(m.tpDb) : '–'; ltp.classList.toggle('bad', m.tpDb > -0.1);
+      lcor.textContent = m.corr == null ? '–' : (m.corr >= 0 ? '+' : '−') + Math.abs(m.corr).toFixed(2);
+      mpk.textContent = m.live ? luText(m.mom) + ' LUFS' : '– LUFS';
+      const words = !m.live ? 'Nothing heard yet' : `left peak ${dbText(m.pkDb[0])}, right ${dbText(m.pkDb[1])}, ${luText(m.mom)} LUFS now, ${luText(m.int)} since play`;
+      mcvb.setAttribute('aria-label', 'Output meters: ' + words); mcv.setAttribute('aria-label', 'Output meters: ' + words); lcv.setAttribute('aria-label', 'Loudness over the page'); }
+    else { const k = keys.state(), names = k.top.map(([m]) => noteName(m, pcName));
+      top.textContent = !k.live ? 'Plays while the groove plays.' : names.length ? 'Loudest: ' + names.join(' · ') : 'Nothing loud enough to name.';
+      bals.forEach(([bar, b], i) => { const x = [k.low, k.mid, k.high][i]; b.textContent = k.live ? Math.round(x * 100) + '%' : '–'; bar.style.width = (k.live ? x * 100 : 0) + '%'; });
+      mpk.textContent = names[0] || '–';
+      const words = !k.live ? 'Nothing heard yet' : (names.length ? 'loudest ' + names.join(', ') : 'quiet');
+      kcv.setAttribute('aria-label', 'Output spectrum on a keyboard: ' + words); mcv.setAttribute('aria-label', 'Output spectrum: ' + words); }
+  }
+  function draw(force){
+    const v = view(), t = performance.now(), tab = tabShows() || force, strip = stripShows();
+    if(v === 'wave'){ const p = scope.page() == null ? 0 : scope.page();
+      if(tab) drawScope(cv, scope, { labels: labelsFor(p, R), force });
+      if(strip) drawScope(mcv, scope, { small:true, force }); }
+    else if(v === 'meters'){ if(tab){ drawMeters(mcvb, meters); const c = meters.state().col; if(force || c !== loudCol){ loudCol = c; drawLoud(lcv, meters); } } if(strip) drawMeters(mcv, meters, { small:true }); }
+    else { if(tab) drawKeys(kcv, keys, { pcName }); if(strip) drawKeys(mcv, keys, { small:true }); }
+    if(force || t - lastNums > 250){ lastNums = t; numbers(); }
+  }
+  // per frame while playing: the waveform always reads (cheap, so its page is whole when you come back to it); Meters
+  // reads while chosen (it builds the left/right tap); Meters reads up to 30 times a second (the analysers hold 43 ms, so nothing is missed), Keys 10 times a second, only while it shows.
+  const frame = (w, r) => { R = r; const v = view();
+    const moved = scope.read(w, clock.t0);
+    if(v === 'wave'){ if(moved) draw(false); return; }
+    const t = performance.now();
+    if(v === 'meters'){ if(t - lastKeys < 33) return; lastKeys = t; if(meters.read(w, clock.t0) && (tabShows() || stripShows())) draw(false); return; }
+    if(t - lastKeys < 100 || !(tabShows() || stripShows())) return; lastKeys = t;
+    if(keys.read(+S.a4 || 440)) draw(false); };
+  const sync = () => { pin.setAttribute('aria-pressed', !!store.scopeStrip); mini.hidden = !store.scopeStrip; const v = view();
+    for(const b of segb) b.setAttribute('aria-pressed', b.dataset.v === v);
+    for(const d of [wv, mv, kv]) d.hidden = d.dataset.v !== v;
+    mini.dataset.v = v; note.textContent = SNOTES[v]; };
+  for(const c of [cv, mcv, mcvb, lcv, kcv]) new ResizeObserver(() => draw(true)).observe(c);
+  sync();
+  return { node:box, mini, frame, sync, draw, onOpen: f => { showOut = f; } };
 }
 
 // ---- Edit tabs (⋯): which tabs show and their order, in the pad's place. Every change shows in the tabs at once. ----
@@ -1154,12 +1275,13 @@ export function initDesk(){
   const chans = CHANNELS.map(channel); mix.append(...chans.map(c => c.node));
   const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel(), cpad = chordsPanel({ store, keepStore, track });
   const drum = drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode });
-  panels.append(cpad.node, drum.node, mix, tape.node, drone.node, vowel.node);
+  const out = outputPanel(createScope(), createMeters(), createKeys());
+  panels.append(cpad.node, drum.node, mix, tape.node, drone.node, vowel.node, out.node);
   let shown = shownTabs(store.tabs), editing = false;
   const paint = () => { const t = editing ? 'edit' : store.tab; document.body.dataset.dtab = t;   // (the strip's chord line hides under Chords: the tab has them)
     for(const b of tabs.children) b.setAttribute('aria-pressed', b.dataset.t === t);
     for(const p of panels.children) p.hidden = p.dataset.pane !== t; };
-  const showTab = t => { editing = false; store.tab = t; keepStore(); paint(); };
+  const showTab = t => { editing = false; store.tab = t; keepStore(); paint(); if(t === 'out') requestAnimationFrame(() => out.draw(true)); };
   const drawTabs = () => tabs.replaceChildren(...shown.map(t => { const b = el('button', null, DTABS.find(x => x[0] === t)[1]); b.type = 'button'; b.dataset.t = t;
     b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); soon(); }); return b; }));
   const setTabs = next => { if(next.join() === shown.join()) return; shown = next; store.tabs = next; if(!next.includes(store.tab)) store.tab = next[0]; keepStore(); drawTabs(); paint();
@@ -1167,21 +1289,24 @@ export function initDesk(){
   const editor = tabEditor(() => shown, setTabs, () => { showTab(store.tab); $('dmore').focus({ preventScroll:true }); soon(); });
   panels.append(editor.node); drawTabs();
   const editTabs = () => { if(store.space !== 'desk') setSpace('desk'); editing = true; paint(); editor.open(); };
+  // Output opens from ⋯ and from the strip's row too, as a tab or not (a sixth tab waits for Edit tabs)
+  const openOut = () => { if(store.space !== 'desk') setSpace('desk'); showTab('out'); };
   const head = headLine(), dline = chordLine('desk-chords'), focus = focusView(), fhead = headLine();
   focus.node.prepend(fhead.node);
   root.append(panels);   // the tabs, what plays and its chords go in the strip: the tabs by the thumb, the source together
   const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; ws.sync(); root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; refresh(); loop(); };
   const ws = spaceSwitch(setSpace);
   $('code').before(ws.node);
-  const mode = modeMenu(), more = moreMenu(editTabs);
+  const mode = modeMenu(), more = moreMenu(editTabs, () => { track('desk', { what:'tab', tab:'out', via:'more' }); openOut(); });
   document.querySelector('.nav .logo').before(mode.node); $('night').after(more.node);
   const st = strip(), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
-  st.node.prepend(tabs, head.node, dline.node);
+  st.node.prepend(tabs, head.node, dline.node, out.mini);
   // Noise has a Desk of its own in the same shell (ndesk.js), built with these helpers
   const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track });
   $('thumbs').before(root, focus.node, noise.root);
   $('thumbs').after(st.node, noise.strip);
   $('bquick').after(full.node);
+  out.onOpen(openOut);
   showTab(shown.includes(store.tab) ? store.tab : shown[0]);
   if(LINK_MIX) Object.assign(store, { muted:[], solo:null, keep:{} });   // a link set the levels: it is the mix, so no mute of ours stays on it
   applyMutes();
@@ -1192,10 +1317,11 @@ export function initDesk(){
     if(store.space === 'desk' && store.tab === 'chords') cpad.frame(w);
     if(store.space === 'desk' && store.tab === 'drum') drum.frame(w);
     if(store.space === 'focus') focus.frame(w, R, pos);
+    if(w) out.frame(w, R);
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, out.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
   let raf = 0;
   function refresh(){ raf = 0; for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };

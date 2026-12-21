@@ -243,6 +243,14 @@ body[data-sound="machine"] .drums-only:not(.machine-too),body[data-sound="machin
 .shufnow p{margin:0 0 var(--sp-1)}
 #shufdeal{width:100%}
 .fxlinks .linkbtn{font-size:var(--fs-sm); margin:0; text-align:left}
+.labs{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px}
+.labh{grid-column:1 / -1; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); padding:6px 0 0}
+.labs .labh:first-child{padding-top:0}
+.labrow{display:block; padding:6px 9px; border:1px solid var(--border-color); border-radius:10px; background:var(--surface); color:var(--text); text-decoration:none}
+.labrow b{display:flex; justify-content:space-between; gap:6px; font-size:14px; font-weight:600; line-height:1.25}
+.labrow small{display:block; font-size:12px; line-height:1.25; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.labrow i{font-style:normal; font-size:12px; font-weight:600; color:var(--primary-strong); white-space:nowrap}
+.labrow i:empty{display:none}
 .alinks{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px 12px}
 .oeqlink .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .tapelink .dot,.tapebtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
@@ -959,6 +967,30 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .ddstep.now{outline:1.5px solid var(--text); outline-offset:0}
 .ddlevel.off{opacity:.6}
 .dtedit .dphead{justify-content:space-between}
+/* Output (Desk ▸ Output and the strip's row): the waveform of what the speakers get, read only */
+.dout .dphead{justify-content:space-between}
+.dscope{display:block; width:100%; height:168px; border:var(--border-w) solid var(--border-color); border-radius:10px; background:var(--bg)}
+.dslegend{display:flex; gap:14px; margin-top:8px; font-size:13px; color:var(--text-muted)}
+.dslegend span{display:inline-flex; align-items:center; gap:5px} .dslegend i{width:12px; height:8px; border-radius:2px}
+.sw-low{background:var(--primary-strong)} .sw-mid{background:var(--ch-bass)} .sw-high{background:var(--primary)}
+.dsnums{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:10px}
+.dsnums div{display:grid; gap:2px; padding:7px 9px; border:var(--border-w) solid var(--border-color); border-radius:10px}
+.dsnums small{font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .dsnums b{font:600 17px/1.2 'IBM Plex Mono', ui-monospace, monospace; white-space:nowrap}
+.dsnums b.bad{color:var(--ch-beat)}
+.dsview{width:100%; margin:0 0 10px}
+.dsv[hidden]{display:none}
+.dmeter{height:74px} .dloud{height:72px} .dkeys{height:210px}
+.dsnums.four{grid-template-columns:repeat(2, minmax(0, 1fr))}
+.dscap{display:block; margin:12px 0 4px; font-size:12px; color:var(--text-muted)}
+.dstop{margin:8px 0 0; font-size:14px; min-height:1.3em}
+.dsbal{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:8px}
+.dsbal div{display:grid; grid-template-columns:1fr auto; gap:2px 6px; padding:7px 9px; border:var(--border-w) solid var(--border-color); border-radius:10px}
+.dsbal small{font-size:12px; color:var(--text-muted)} .dsbal b{font:600 15px/1.2 'IBM Plex Mono', ui-monospace, monospace}
+.dsbar{grid-column:1 / -1; height:5px; border-radius:3px; background:var(--bg-raised); overflow:hidden} .dsbar i{display:block; height:100%; width:0}
+.dscopes{display:flex; align-items:center; gap:8px; cursor:pointer}
+.dscopes[hidden]{display:none}
+.dscopem{flex:1 1 0; min-width:0; height:34px; border-radius:8px}
+.dspk{flex:none; min-width:6.5ch; text-align:right; font:500 13px 'IBM Plex Mono', ui-monospace, monospace; color:var(--text-muted)}
 .dtedit .dphead b:focus{outline:none}
 .dtrows{display:grid; gap:6px}
 .dtrow{display:flex; align-items:center; gap:6px; min-height:44px}
@@ -1509,6 +1541,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow sub" data-tab="bass" data-modes="groove" aria-controls="panel-bass"><span class="gk">Bass</span></button>
         <button class="grow sub" data-tab="usage" data-modes="groove noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
         <button class="grow sub" data-tab="upload" data-modes="groove noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
+        <button class="grow sub" data-tab="labs" data-modes="groove noise" aria-controls="panel-labs"><span class="gk">Labs</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="ndrone" data-modes="noise" aria-controls="panel-ndrone"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-4 6-4 9 0s6 4 9 0"/><path d="M3 18h18"/></svg><span class="gk">Drone</span><span class="gv" id="gv-ndrone"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="neq" data-modes="noise" data-rare aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -1846,7 +1879,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="about">
         <div class="row"><span><span id="countwrap"><span id="countlabel">Bars</span> <b id="bars-done">0</b> · </span>Elapsed <b id="elapsed">0:00</b></span><span class="badge" id="offline" hidden>Works offline</span></div>
         <div>This setup is the URL: <code id="hashview">?p=96-C</code> · nothing leaves this page</div>
-        <div class="row"><span>Harmonic Systems</span><span class="alinks"><button class="linkbtn oeqlink" data-opens="oeq"></button><button class="linkbtn" data-opens="usage">Usage log ›</button></span></div>
+        <div class="row"><span>Harmonic Systems</span><span class="alinks"><button class="linkbtn oeqlink" data-opens="oeq"></button><button class="linkbtn" data-opens="labs">Labs ›</button><button class="linkbtn" data-opens="usage">Usage log ›</button></span></div>
       </div>
     </section>
     <section class="panel" id="panel-oeq" role="tabpanel" hidden>
@@ -1866,6 +1899,22 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="field"><div class="flab"><label class="flabel" for="utoken">Access token</label><button class="linkbtn" id="utokforget" hidden>Forget it</button></div><input id="utoken" class="utext" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="uprow"><button class="btn primary" id="usend">Send now</button><div class="schint" id="ustat" aria-live="polite"></div></div>
       <div class="schint">With Upload on, this log's new events go to that repository after each session, and nowhere else. The token stays on this phone; make it for that one repository with Contents: Read and write only. Each home-screen shortcut needs it once.</div>
+    </section>
+    <section class="panel" id="panel-labs" role="tabpanel" hidden>
+      <div class="labs">
+        <div class="labh">Pages beside the app</div>
+        <a class="labrow" href="formant-lab.html" data-lab="formant"><b>Formant lab<i></i></b><small>Your vowel, live</small></a>
+        <a class="labrow" href="timbre-lab.html" data-lab="timbre"><b>Timbre lab<i></i></b><small>Orbs from harmonics</small></a>
+        <a class="labrow" href="timbre.html" data-lab="sketches"><b>Timbre sketches<i></i></b><small>First timbre pictures</small></a>
+        <a class="labrow" href="orb-lab.html" data-lab="orb"><b>Orb lab<i></i></b><small>Pitch orb sketches</small></a>
+        <a class="labrow" href="sound.html" data-lab="sound"><b>How sound moves<i></i></b><small>Waves and beating</small></a>
+        <div class="labh">Switches for this app</div>
+        <a class="labrow" href="?tap" data-lab="tap" data-flag="tap"><b>Tap Clock<i></i></b><small>Time on the keys</small></a>
+        <a class="labrow" href="?feel" data-lab="feel" data-flag="feel"><b>Voice study<i></i></b><small>Rated vowel trials</small></a>
+        <a class="labrow" href="?lab" data-lab="beatlab" data-flag="lab"><b>Beat view lab<i></i></b><small>Every beat picture</small></a>
+        <a class="labrow" href="?xray" data-lab="xray" data-flag="xray"><b>Audio x-ray<i></i></b><small>Output and clocks</small></a>
+      </div>
+      <div class="schint">Experiments: they may change or go. A switch reloads the app with it on, until you turn it off here.</div>
     </section>
 
     <section class="panel" id="panel-view" role="tabpanel" hidden>

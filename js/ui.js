@@ -831,7 +831,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['glib', 'synth', 'chords', 'shuf', 'bass', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log from Save; Upload from the Usage log)
+const SUBS = ['glib', 'synth', 'chords', 'shuf', 'bass', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload', 'labs'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log and Labs from Save; Upload from the Usage log)
 // the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
 let subBack = [], sview = 'tone', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
@@ -953,6 +953,7 @@ function initSynth(){
   toneBars = makeBars($('stbars'), { name: i => `Harmonic ${i + 1} of every note`, show: i => { tread = i; }, edit: (i, v) => toneBarEdit(i, v) });
   $('synthsw').addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if(b){ sview = b.dataset.sv; renderSynth(); } });
   document.querySelectorAll('[data-opens]').forEach(b => b.addEventListener('click', () => openSub(b.dataset.opens)));
+  labFlags(); document.querySelectorAll('[data-opens="labs"]').forEach(b => b.addEventListener('click', labFlags));
 }
 // ---- Setup ▸ Synth ▸ Tone's picker (tones.js keeps the edits and My sounds). Every change is a new S.stone through
 //      synthHooks.tone(hex, soon), so the drone (and Hear) changes as it does for a bar. ----
@@ -1355,4 +1356,16 @@ export function toast(text, { action, onAction, ms = 3500 } = {}){
   if(action){ const b = document.createElement('button'); b.textContent = action; b.addEventListener('click', () => { toastEl.classList.remove('on'); onAction && onAction(); }); toastEl.append(b); }
   toastEl.classList.add('on');
   toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms);
+}
+
+// Setup ▸ Save ▸ Labs (2026-12-21, David: "For each of these labs and any other experimental features, can we have an easy
+// way to access them within the app?"): the lab pages are plain links; the flags (?tap ?feel ?lab ?xray) are switches that
+// reload this address with the flag added or taken out (it then rides along in the address, as before).
+export function labFlags(){
+  for(const a of document.querySelectorAll('#panel-labs [data-flag]')){
+    const f = a.dataset.flag, u = new URL(location.href), on = u.searchParams.has(f);
+    if(on){ u.searchParams.delete(f); a.href = u.pathname + u.search; } else a.href = u.pathname + (u.search ? u.search + '&' : '?') + f;
+    const name = a.querySelector('b').firstChild.textContent; a.querySelector('i').textContent = on ? 'On' : 'Off';
+    a.setAttribute('aria-label', `${name}: ${on ? 'on, tap to turn it off' : 'off, tap to turn it on'}`);
+  }
 }

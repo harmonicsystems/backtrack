@@ -166,6 +166,7 @@ export function fxRun(on){ if(fx) fx.run(on); }   // the tape's hiss plays while
 let oeq = null;
 export function outEqApply(){ if(oeq) oeq.apply(); }
 export const outAnalyser = () => oeq && oeq.analyser;
+export const outStereo = on => oeq ? oeq.stereo(on) : null;   // the meters' left and right (outeq.js), built on asking
 export const fxReduction = () => fx ? fx.reduction() : 0;
 
 // Drop whatever is scheduled on p and glide to v. The glide starts one sample after the cancel point: a curve cut
