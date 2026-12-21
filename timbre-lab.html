@@ -161,7 +161,7 @@ document.addEventListener('visibilitychange', () => { if(document.hidden && ac) 
 
 // ---- shared maths
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-let T = 0, pv = 0, burst = -9;
+let T = 0, CLK = 0, pv = 0, burst = -9;
 const SPEED = .22;
 const sumAt = (ph, a = shown) => { let s = 0; for(let k = 0; k < H; k++) if(a[k]) s += a[k] * Math.sin((k + 1) * ph); return s; };
 function peak(a = shown){ let m = 1e-6; for(let i = 0; i < 128; i++) m = Math.max(m, Math.abs(sumAt(i / 128 * 2 * Math.PI, a))); return m; }
@@ -264,26 +264,45 @@ function ribbons(g, W, Hh){
   hint('In front, bold: what you hear. Drag to turn.');
 }
 
-// ---- waterfall: one cycle per moment, receding; a change rolls away as a ridge in the old tone's colour
-const hist = []; let lastPush = -1; const STEP = .12, ROWS = 50;
+// ---- waterfall: one cycle per moment, receding; a change rolls away as a ridge in the old tone's colour.
+// Its history runs on real elapsed time (CLK), not the decorative clock T, so it never freezes.
+// With Reduce Motion the rows don't scroll: a row is kept only when the tone changes, and the older ones step back one place.
+const hist = []; let lastPush = -1, lastKey = ''; const STEP = .12, ROWS = 50, SPAN = 6;
 function fall(g, W, Hh){
   graticule(g, W, Hh);
-  const M = 160;
-  if(T - lastPush >= STEP || !hist.length){ lastPush = T; const mm = peak(target), row = new Float32Array(M + 1);
+  const M = 160, calm = still.matches, key = target.join(',');
+  const push = () => { const mm = peak(target), row = new Float32Array(M + 1);
     for(let i = 0; i <= M; i++) row[i] = sumAt(i / M * 2 * Math.PI, target) / mm;
-    hist.unshift({ row, f: feats(target) }); if(hist.length > ROWS) hist.pop(); }
-  const frac = still.matches ? 0 : Math.min(1, (T - lastPush) / STEP), bg = css('--surface');
-  const rowAt = j => { const z = (j + frac) / ROWS, s = 1 - z * .6; return { z, cx: W / 2, w: W * .84 * s, y0: Hh * .82 - z * Hh * .6, amp: Hh * .14 * s }; };
+    hist.unshift({ t: CLK, row, f: feats(target) }); lastPush = CLK; lastKey = key; if(hist.length > ROWS) hist.pop(); };
+  if(calm){ if(key !== lastKey || !hist.length) push(); }
+  else { if(CLK - lastPush >= STEP || !hist.length || key !== lastKey) push();
+    while(hist.length > 1 && CLK - hist[hist.length - 1].t > SPAN) hist.pop(); }
+  const bg = css('--surface');
+  const depth = z => { const s = 1 - z * .6; return { s, w: W * .84 * s, y0: Hh * .82 - z * Hh * .6, amp: Hh * .14 * s }; };
+  const zOf = j => calm ? j / 8 : Math.min(1, (CLK - hist[j].t) / SPAN);
+  // faint time markers, one a second (fixed: the rows travel past them)
+  g.font = '10px "IBM Plex Mono", monospace'; g.fillStyle = css('--muted');
+  if(!calm) for(let sec = 1; sec <= SPAN; sec++){ const d = depth(sec / SPAN), y = d.y0 + d.amp * .15;
+    g.strokeStyle = css('--line'); g.globalAlpha = .9; g.lineWidth = 1; g.setLineDash([2, 4]);
+    g.beginPath(); g.moveTo(W / 2 - d.w / 2, y); g.lineTo(W / 2 + d.w / 2, y); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = .7; g.fillText(sec + ' s', W / 2 + d.w / 2 + 4, y + 3); g.globalAlpha = 1; }
   for(let j = hist.length - 1; j >= 0; j--){
-    const { z, cx, w, y0, amp } = rowAt(j), r = hist[j].row;
+    if(calm && j > 8) continue;
+    const z = zOf(j), { w, y0, amp } = depth(z), r = hist[j].row, cx = W / 2;
     const line = () => { g.beginPath(); for(let i = 0; i <= M; i++){ const x = cx - w / 2 + w * i / M; i ? g.lineTo(x, y0 - r[i] * amp) : g.moveTo(x, y0 - r[i] * amp); } };
     line(); g.lineTo(cx + w / 2, y0 + amp + 4); g.lineTo(cx - w / 2, y0 + amp + 4); g.closePath(); g.fillStyle = bg; g.fill();
-    line(); g.strokeStyle = j ? toneCol(hist[j].f, .95 - z * .75) : css('--ink'); g.lineWidth = j ? 1.5 : 2.8; g.lineJoin = 'round'; g.stroke();
+    // a row born on a whole second carries a soft highlight back with it, so a steady tone still shows time passing
+    const tick = !calm && j && Math.abs(hist[j].t - Math.round(hist[j].t)) < STEP / 2;
+    line(); g.lineJoin = 'round';
+    if(j){ g.strokeStyle = toneCol(hist[j].f, (.95 - z * .75) + (tick ? .25 : 0)); g.lineWidth = (tick ? 2.4 : 1.7) - z * 1.1; }
+    else { g.strokeStyle = css('--ink'); g.lineWidth = 3.4; }
+    g.stroke();
   }
   g.fillStyle = css('--muted'); g.font = '12px "IBM Plex Mono", monospace';
-  const f0 = rowAt(0), bk = rowAt(ROWS - 1);
-  g.fillText('now', 12, Math.min(Hh - 26, f0.y0 + f0.amp + 16)); g.fillText('6 s ago', 12, bk.y0 - bk.amp - 6);
-  hint('');
+  const f0 = depth(0), bk = depth(1);
+  g.fillText('now', 12, Math.min(Hh - 26, f0.y0 + f0.amp + 16));
+  g.fillText(calm ? 'earlier tones' : '6 s ago', 12, bk.y0 - bk.amp - 6);
+  hint(calm ? 'Reduce Motion: each change steps back a row' : '');
 }
 
 // ---- the strip: a harp at rest (a string per harmonic); playing, a drifting colour field with silk sheets
@@ -335,6 +354,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { pa
 let last = performance.now();
 function frame(now){
   const dt = Math.min(.1, (now - last) / 1000); last = now;
+  CLK += dt;                                          // real elapsed time: the waterfall's history
   if(!still.matches) T += dt;
   const k = 1 - Math.exp(-dt / .22);                 // a new tone morphs in over about half a second
   for(let i = 0; i < H; i++) shown[i] += (target[i] - shown[i]) * k;
