@@ -123,7 +123,7 @@ export function closeCtx(why){
   const old = ctx;
   clearTimeout(idleTimer); idleTimer = 0; washGen++; for(const c of chains){ c.done = true; clearTimeout(c.timer); } chains = []; bank = null;
   clickBus = null; machBus = null; dying.clear(); fx = null; oeq = null;
-  clearInterval(vowTimer); vowTimer = 0; vow = null;
+  clearInterval(vowTimer); vowTimer = 0; vow = null; det = null; swp = null; oldDet = [];
   old.onstatechange = null; ctx = null;
   if(old.sampleRate >= 44100) lastRate = old.sampleRate;             // (a call-quality 16/24 kHz engine mustn't set what renders decode at)
   for(const k in bus) bus[k] = null;
@@ -230,13 +230,13 @@ export const washRate = tuning;
 // fade ends. The pair is scaled to the drone's usual loudness (on average: the beating swings round it).
 function voice(c, buf, t, fade){
   const src = ctx.createBufferSource(), g = ctx.createGain();
-  src.buffer = buf; src.playbackRate.value = c.rate;
+  src.buffer = buf; src.playbackRate.value = c.rate; if(c.det) c.det.connect(src.detune);
   const end = t + buf.duration / c.rate - XF;
   g.gain.setValueCurveAtTime(EQ_IN, t, fade); g.gain.setValueCurveAtTime(EQ_OUT, end, XF);
   if(c.twin){
     const k = 1 / Math.sqrt(1 + c.twin.mix * c.twin.mix), mg = ctx.createGain(), tw = ctx.createBufferSource(), tg = ctx.createGain();
     mg.gain.value = k; tg.gain.value = c.twin.mix * k;
-    tw.buffer = buf; tw.playbackRate.value = c.rate * Math.max(.9, 1 - c.twin.hz / (FREQ[c.key] * c.rate));
+    tw.buffer = buf; tw.playbackRate.value = c.rate * Math.max(.9, 1 - c.twin.hz / (FREQ[c.key] * c.rate)); if(c.det) c.det.connect(tw.detune);
     src.connect(mg).connect(g); tw.connect(tg).connect(g); g.connect(c.g);
     tw.start(t); tw.stop(end + XF + .05); c.voices.add(tw); tw.onended = () => c.voices.delete(tw);
   } else src.connect(g).connect(c.g);
@@ -245,7 +245,7 @@ function voice(c, buf, t, fade){
   return end;
 }
 function chainStart(buf, key, rate, t, fade){
-  const c = { key, rate, g: ctx.createGain(), voices: new Set(), timer: 0, done: false, twin: null };   // (Phase, hidden 2026-12-04: twinSpec gave the twin)
+  const c = { key, rate, g: ctx.createGain(), voices: new Set(), timer: 0, done: false, twin: null, det: detNode() };   // (Phase, hidden 2026-12-04: twinSpec gave the twin)
   c.g.connect(bus.wash); chains.push(c);
   const loop = (tt, f) => { const next = voice(c, buf, tt, f);
     c.timer = setTimeout(() => { if(!c.done) loop(next, XF); }, (next - ctx.currentTime - 1.5) * 1000); };
@@ -277,8 +277,70 @@ function synthStart(fade){
   if(!ctx) return;
   const d = hooks.drone() || firstStep(), now = ctx.currentTime;
   if(bank) bank.stop(now, fade);
-  bank = makeBank(ctx, bus.wash, { ...synthSpec(), twin: null }, voicingNow(), now + .05, fade); bank.d = d;
+  bank = makeBank(ctx, bus.wash, { ...synthSpec(), twin: null, detune: detNode() }, voicingNow(), now + .05, fade); bank.d = d;
 }
+// ---- the tuning sweep (the Desk's Vowel tab, 2026-12-21, David: hold one vowel and one chord while A moves between two
+//      values, to hear which overtone each formant favours; the formants stay put in hertz, so A moving is what moves the
+//      partials under them). One ConstantSource in cents feeds the detune of every drone voice, the Synth's oscillators
+//      and the Wash's sources, so one ramp glides them all, phase-continuous and exact to the sample, whatever moves,
+//      morphs or crossfades happen meanwhile (a voice made later joins the same source). Keeping an A swaps in a fresh
+//      source at 0 for the drone that setTuning() builds, while the old voices keep theirs through their fade, so
+//      nothing jumps. Live only: a file renders at the tuning set. (synth.js's in-phase joins assume no detune, so a
+//      note joining mid-sweep starts within a fraction of a cycle of its neighbours: inaudible on a drone.)
+let det = null, swp = null, oldDet = [];          // swp: { a4, from, to, sec, loop, t0 } (cents against a4), or held { a4, held }
+function detNode(){
+  if(!ctx || !ctx.createConstantSource) return null;
+  if(!det){ det = ctx.createConstantSource(); det.offset.value = 0; det.start(); }
+  return det;
+}
+const sweepCentsAt = (q, t) => {                    // where a sweep stands at time t (cents)
+  if(q.held != null) return q.held;
+  const u = Math.max(0, t - q.t0) / q.sec;
+  if(!q.loop) return u >= 1 ? q.to : q.from + (q.to - q.from) * u;
+  const k = Math.floor(u), f = u - k; return k % 2 ? q.to + (q.from - q.to) * f : q.from + (q.to - q.from) * f;
+};
+// Run a sweep from `from` to `to` (A in hertz, against the tuning set now) over `sec` seconds; loop: there and back again
+// (ramps scheduled ten minutes ahead). Starts from where the drone is now, gliding there over 0.3 s first.
+export function sweepRun(from, to, sec, loop){
+  const n = detNode(); if(!n) return false;
+  const a4 = +S.a4, cf = 1200 * Math.log2(from / a4), ct = 1200 * Math.log2(to / a4), now = ctx.currentTime, t0 = now + .3, p = n.offset;
+  if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); }
+  p.linearRampToValueAtTime(cf, t0);
+  const legs = loop ? Math.ceil(600 / sec) : 1;
+  for(let k = 1; k <= legs; k++) p.linearRampToValueAtTime(k % 2 ? ct : cf, t0 + k * sec);
+  swp = { a4, from: cf, to: ct, sec, loop, t0 };
+  return true;
+}
+// Hold the sweep where it is now (the drone stays at that A).
+export function sweepHold(){
+  if(!det || !swp || !ctx) return;
+  const c = sweepCentsAt(swp, ctx.currentTime), p = det.offset, now = ctx.currentTime;
+  if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
+  p.setValueAtTime(c, now + .005); swp = { a4: swp.a4, held: c };
+}
+// Back to the tuning set, gliding over `d` seconds (Off, or the drone stopped: then at once).
+export function sweepOff(d = .6){
+  swp = null; if(!det || !ctx) return;
+  const p = det.offset, now = ctx.currentTime;
+  if(p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); }
+  if(d > 0) p.linearRampToValueAtTime(0, now + d); else p.setValueAtTime(0, now);
+}
+// The A the drone sounds at now (hertz, unrounded), or null with no sweep. Also whether it's moving.
+export function sweepNow(){
+  if(!swp || !ctx) return null;
+  const t = ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0), c = sweepCentsAt(swp, t);   // (as heard)
+  const moving = swp.held == null && (swp.loop || t < swp.t0 + swp.sec);
+  return { a4: swp.a4, cents: c, hz: swp.a4 * Math.pow(2, c / 1200), moving };
+}
+// Keep the A the sweep stands at: the voices sounding keep their detune through the fade that setTuning() gives them,
+// and the drone it builds at the new A plays from a fresh source at 0.
+export function sweepKeep(){
+  if(!det || !ctx) return; sweepHold();
+  const old = det, now = ctx.currentTime; oldDet.push(old); det = null; swp = null;
+  setTimeout(() => { try{ old.stop(); }catch(e){} oldDet = oldDet.filter(x => x !== old); }, 6000);   // (the old drone has faded by then)
+}
+// Whether a drone voice is sounding (the sweep ends when it doesn't).
+export const droneSounding = () => !!ctx && (!!bank || chains.some(c => !c.done));
 // The voicing for the bar under way (hooks.voicing: a groove's progression or walk), else home.
 const voicingNow = () => hooks.voicing() || synthVoicing(-1, S, null, washRate());
 // Live edits from Setup ▸ Synth: new levels of the same notes glide; other notes, or a new tone, morph in phase
