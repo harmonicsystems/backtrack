@@ -185,6 +185,49 @@ LANGS.push(...ACCENTS);
 for(const L of LANGS) for(const v of L.vowels) v.lang = L.id;
 export const langOf = id => LANGS.find(L => L.id === id) || null;
 const ALL = [...VOWELS, ...LANGS.flatMap(L => L.vowels)];
+// Browsing the overlays by sound (2026-12-21, David: "Both. We need to be able to explore in any direction!", for a picker
+// that finds a set by place or by what its vowels do). Every measure is from the men's F1 and F2 (the one table every set
+// has), in Bark so a step means about as much high as low. American English (the chart's own, Hillenbrand) is 'en'.
+const bark = f => 26.81 * f / (1960 + f) - 0.53;
+export const SETS = [{ id:'en', name:'American English', src:'Michigan (Hillenbrand 1995)', vowels: VOWELS }, ...LANGS];
+export const setOf = id => SETS.find(L => L.id === id) || null;
+const hullOf = P => { const p = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = []; for(const q of p){ while(lo.length > 1 && cr(lo.at(-2), lo.at(-1), q) <= 0) lo.pop(); lo.push(q); }
+  for(const q of p.reverse()){ while(up.length > 1 && cr(up.at(-2), up.at(-1), q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
+const barkOf = id => setOf(id).vowels.map(v => [bark(v[5]), bark(v[4])]);
+const nnMean = (A, B, self) => A.reduce((t, p, i) => t + Math.min(...B.filter((_, j) => !self || j !== i).map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))), 0) / A.length;
+// How far apart two sets sound: each vowel's distance to its nearest match in the other set, averaged both ways (Bark).
+export const setDistance = (a, b) => { const A = barkOf(a), B = barkOf(b); return (nnMean(A, B) + nnMean(B, A)) / 2; };
+export const nearSets = (id, n = 6) => SETS.filter(L => L.id !== id).map(L => [L.id, setDistance(id, L.id)]).sort((x, y) => x[1] - y[1]).slice(0, n);
+const TC = {};
+export function traits(id){
+  if(TC[id]) return TC[id]; const L = setOf(id), B = barkOf(id), H = hullOf(B);
+  const u = L.vowels.filter(v => /^u/.test(v[2])), oo = (u.length ? u : L.vowels.filter(v => /^ɯ/.test(v[2])));
+  return TC[id] = {
+    oo: Math.round(Math.max(...oo.map(v => v[5]))),                                    // F2 of its /u/ (Japanese: ɯː), Hz
+    area: Math.abs(H.reduce((t, a, i) => { const b = H[(i + 1) % H.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2,   // Bark²
+    crowd: nnMean(B, B, true),                                                          // mean distance to the nearest vowel, Bark
+    round: L.vowels.filter(v => /[yøʏœʉ]/.test(v[2])).length,                           // front rounded vowels
+    n: L.vowels.length,
+    far: id === 'en' ? 0 : nnMean(B, barkOf('en')),                                     // mean distance to the nearest American vowel
+  };
+}
+// The sorts the picker offers: label, which way is first, the line that says what it measures, and how a value reads.
+export const SORTS = [
+  ['oo', 'oo forward', -1, 'Where the oo of “goose” sits: forward toward ee first, back last (F2 of /u/).', t => t.oo + ' Hz'],
+  ['area', 'Big space', -1, 'How much of the mouth the vowels span: the area inside them, widest first.', t => t.area.toFixed(1)],
+  ['crowd', 'Crowded', 1, 'How close each vowel sits to its nearest neighbour: most crowded first.', t => t.crowd.toFixed(2)],
+  ['round', 'ü and ö', -1, 'Front rounded vowels (y ø ʏ œ ʉ): tongue forward, lips rounded.', t => String(t.round)],
+  ['n', 'Many vowels', -1, 'How many vowels the set has.', t => String(t.n)],
+  ['far', 'Unlike American', -1, 'How far each vowel sits from the nearest American one, on average: farthest first.', t => t.far.toFixed(2)],
+];
+// A set's vowels as a small outline: men's F2 across (front left), F1 down (close at the top), on one fixed scale for every set.
+const SX = f2 => Math.log(2450 / f2) / Math.log(2450 / 680), SY = f1 => Math.log(f1 / 250) / Math.log(820 / 250);
+const SH = {};
+export function shapeOf(id){
+  if(SH[id]) return SH[id]; const pts = setOf(id).vowels.map(v => [SX(v[5]), SY(v[4])]);
+  return SH[id] = { pts, hull: hullOf(pts) };
+}
 export const vowelOf = id => ALL.find(v => v[0] === id) || null;
 // The same vowels for adult women and for children (10–12 years), from the same study's tables: F1 F2 F3 by vowel id.
 const WOMEN = { ee:[437, 2761, 3372], ih:[483, 2365, 3053], ay:[536, 2530, 3047], eh:[731, 2058, 2979], ae:[669, 2349, 2972], ah:[936, 1551, 2815],
