@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>About BackTrack</title>
+<meta name="description" content="What BackTrack is, 24 short things to listen to, and a glossary of the words of sound and music.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* The app's tokens (index.html), as sound.html has them, so the page reads as part of BackTrack in day and night. */
+:root{
+  --font:'Inter',system-ui,-apple-system,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --primary:#326AB2; --primary-soft:#EAF0F6; --on-primary:#FFFFFF; --accent:#1F8F4E;
+  --bg:#FBFBFC; --bg-raised:#F3F4F6; --surface:#FFFFFF;
+  --text:#212426; --text-muted:#62676E; --border-color:#E2E3E4;
+  --radius:8px; --radius-lg:14px;
+  --shadow:0 1px 3px rgba(0,0,0,.07), 0 3px 10px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="night"]){
+  --primary:#6F9BD6; --primary-soft:#1B2638; --on-primary:#0B1220; --accent:#5FD08F;
+  --bg:#121417; --bg-raised:#181B1F; --surface:#1A1C20;
+  --text:#E4E6EA; --text-muted:#9DA2AA; --border-color:#2C3036;
+  --shadow:0 1px 3px rgba(0,0,0,.4), 0 3px 10px rgba(0,0,0,.3);
+}}
+:root[data-theme="night"]{
+  --primary:#C0473A; --primary-soft:#2A0F0C; --on-primary:#0B0505; --accent:#A8543A;
+  --bg:#070404; --bg-raised:#0E0707; --surface:#100808;
+  --text:#B9473B; --text-muted:#7A3A31; --border-color:#2A1310;
+  --shadow:none;
+}
+*{ box-sizing:border-box; min-width:0; }
+html{ background:var(--bg); color:var(--text); font:16px/1.5 var(--font); -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
+@media (prefers-reduced-motion: reduce){ html{ scroll-behavior:auto; } }
+body{ margin:0; padding:max(16px, env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom)); }
+main{ max-width:920px; margin:0 auto; }
+header{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:4px 0 10px; }
+h1{ font-size:27px; letter-spacing:-.02em; line-height:1.15; margin:0; }
+a{ color:var(--primary); }
+header a, .more a{ text-decoration:none; font-weight:500; white-space:nowrap; }
+:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+.lede{ font-size:18px; line-height:1.45; margin:0 0 12px; max-width:38em; }
+.intro p{ margin:0 0 12px; max-width:40em; }
+.intro .quiet{ color:var(--text-muted); font-size:15px; }
+.does{ list-style:none; padding:0; margin:16px 0; display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); }
+.does li{ background:var(--surface); border:1px solid var(--border-color); border-radius:var(--radius-lg); padding:12px 14px; font-size:15px; line-height:1.4; }
+.does b{ display:block; font-size:16px; margin-bottom:2px; }
+nav.jump{ position:sticky; top:0; z-index:2; display:flex; gap:6px; overflow-x:auto; padding:8px 16px; margin:14px -16px 6px; background:color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); scrollbar-width:none; }
+nav.jump::-webkit-scrollbar{ display:none; }
+.pill{ flex:none; display:inline-flex; align-items:center; height:36px; padding:0 14px; border-radius:18px; border:1px solid var(--border-color); background:var(--surface);
+  color:var(--text); font:500 14px var(--font); text-decoration:none; cursor:pointer; white-space:nowrap; }
+.pill[aria-pressed="true"]{ border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
+h2{ font-size:22px; letter-spacing:-.02em; margin:30px 0 2px; scroll-margin-top:60px; }
+h3.group{ font-size:13px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--text-muted); margin:22px 0 2px; scroll-margin-top:60px; }
+.sub{ color:var(--text-muted); margin:0 0 12px; font-size:15px; }
+.cards{ display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.card{ background:var(--surface); border:1px solid var(--border-color); border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:14px; scroll-margin-top:64px;
+  display:grid; grid-template-rows:auto auto 1fr; gap:10px; }
+.card.on{ border-color:var(--primary); }
+.top{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.card h4{ font-size:17px; letter-spacing:-.01em; margin:0; line-height:1.25; }
+.card h4 small{ font:500 12px var(--mono); color:var(--text-muted); margin-right:6px; }
+.play{ flex:none; min-width:78px; height:40px; padding:0 14px; border-radius:20px; border:1px solid var(--primary); background:var(--primary); color:var(--on-primary);
+  font:600 15px var(--font); cursor:pointer; }
+.play[aria-pressed="true"]{ background:transparent; color:var(--primary); }
+.card canvas{ display:block; width:100%; height:128px; border-radius:var(--radius); background:var(--bg-raised); }
+.hear{ margin:0; font-size:15px; line-height:1.45; }
+.now{ display:block; min-height:1.4em; margin-top:4px; font:500 13px var(--mono); color:var(--primary); }
+/* the glossary */
+.find{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 4px; }
+#q{ flex:1 1 220px; height:44px; padding:0 14px; border-radius:22px; border:1px solid var(--border-color); background:var(--surface); color:var(--text); font:16px var(--font); }
+#q::placeholder{ color:var(--text-muted); }
+.kinds{ display:flex; gap:6px; overflow-x:auto; padding:4px 16px; margin:0 -16px; scrollbar-width:none; }
+.kinds::-webkit-scrollbar{ display:none; }
+#count{ color:var(--text-muted); font-size:13px; margin:6px 0 8px; min-height:1.5em; }
+dl{ margin:0; display:grid; gap:0 28px; grid-template-columns:repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.term{ border-top:1px solid var(--border-color); padding:12px 0; break-inside:avoid; }
+.term[hidden]{ display:none; }
+dt{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-weight:600; font-size:17px; }
+dt small{ font:500 12px var(--mono); color:var(--text-muted); font-weight:500; margin-left:8px; white-space:nowrap; }
+dd{ margin:3px 0 0; font-size:15px; line-height:1.45; }
+dd .in{ display:block; margin-top:4px; font-size:13px; color:var(--text-muted); }
+.hearit{ flex:none; height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--border-color); background:var(--surface); color:var(--primary);
+  font:600 13px var(--font); cursor:pointer; white-space:nowrap; }
+.hearit[aria-pressed="true"]{ border-color:var(--primary); background:var(--primary-soft); }
+.see{ display:block; font-size:13px; margin-top:2px; }
+.more{ display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); margin:10px 0 0; padding:0; list-style:none; }
+.more a{ display:block; background:var(--surface); border:1px solid var(--border-color); border-radius:var(--radius-lg); padding:12px 14px; color:var(--text); white-space:normal; }
+.more b{ display:block; color:var(--primary); }
+.more span{ font-size:14px; font-weight:400; color:var(--text-muted); }
+footer{ color:var(--text-muted); font-size:13px; text-align:center; margin-top:36px; }
+</style>
+
+<main>
+<header><h1>About BackTrack</h1><a href="./" id="back">‹ BackTrack</a></header>
+
+<section class="intro" aria-label="What BackTrack is">
+  <p class="lede">BackTrack is a practice partner for anyone who sings or plays. It keeps time, holds a note for you to tune to, and shows you what you are hearing.</p>
+  <ul class="does">
+    <li><b>It plays</b>Drums or a click at any tempo, with a drone or a set of chords underneath in any key.</li>
+    <li><b>It shows</b>The beat, the chord and the sound itself as pictures you can read from across the room.</li>
+    <li><b>It listens, but never records</b>Sing or play a note and it shows how close you are. Nothing is saved or sent.</li>
+  </ul>
+  <p class="quiet">This page is for the curious. You don’t need to read music or know any physics: below are 24 short sounds, each with a picture, and a glossary of the words that come up. Turn your volume up a little, and use headphones if you have them. Nothing plays until you press Play.</p>
+</section>
+
+<nav class="jump" aria-label="On this page" id="jump"></nav>
+
+<h2 id="listen">Listen</h2>
+<p class="sub">Each one lasts a few seconds. The picture shows what you are hearing; the part that is sounding lights up.</p>
+<div id="examples"></div>
+
+<h2 id="glossary">Glossary</h2>
+<p class="sub">Plain meanings for the words of sound and music. Where a word has a sound, you can hear it.</p>
+<div class="find">
+  <input id="q" type="search" placeholder="Search for a word" aria-label="Search the glossary" autocomplete="off" autocapitalize="off" spellcheck="false">
+</div>
+<div class="kinds" id="kinds" role="group" aria-label="Kind of word"></div>
+<p id="count" aria-live="polite"></p>
+<dl id="terms"></dl>
+
+<h2 id="more">Keep exploring</h2>
+<p class="sub">Live pictures, drawn from the sound as it plays.</p>
+<ul class="more">
+  <li><a href="sound.html"><b>How sound moves ›</b><span>A wave, the harmonic series, beating and phase, with sliders to change them.</span></a></li>
+  <li><a href="formant-lab.html"><b>Formant lab ›</b><span>Sing a vowel and watch where it lands. Uses the microphone; nothing is recorded.</span></a></li>
+  <li><a href="timbre-lab.html"><b>Timbre lab ›</b><span>Draw a sound’s harmonics and hear its colour change.</span></a></li>
+  <li><a href="./"><b>BackTrack ›</b><span>The app itself. Press play.</span></a></li>
+</ul>
+
+<footer>Part of BackTrack · Harmonic Systems · tones at A = 440</footer>
+</main>
+
+<script type="module">
+import { GROUPS, EXAMPLES, exampleOf, lengthOf, KINDS, GLOSSARY } from './js/about.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let C = {};
+const colors = () => { C = { p: css('--primary'), a: css('--accent'), t: css('--text'), m: css('--text-muted'), b: css('--border-color'), bg: css('--bg-raised'), s: css('--surface'), soft: css('--primary-soft'), on: css('--on-primary') }; };
+colors();
+
+/* ---------- the page: jump links, the examples by group, the glossary ---------- */
+const jump = $('#jump');
+[...GROUPS.map(([id, name]) => ['g-' + id, name]), ['glossary', 'Glossary'], ['more', 'More']].forEach(([id, name]) => { const a = el('a', 'pill', name); a.href = '#' + id; jump.append(a); });
+
+const cards = new Map();                                        // example id → { card, canvas, now, btn }
+const buttons = new Map();                                      // example id → every button that plays it
+const addBtn = (id, b) => { if(!buttons.has(id)) buttons.set(id, []); buttons.get(id).push(b); b.addEventListener('click', () => toggle(id, b)); };
+let n = 0;
+for(const [gid, gname, gsub] of GROUPS){
+  const h = el('h3', 'group', gname); h.id = 'g-' + gid;
+  const sub = el('p', 'sub', gsub), grid = el('div', 'cards');
+  for(const ex of EXAMPLES.filter(e => e.group === gid)){
+    n++;
+    const card = el('article', 'card'); card.id = 'ex-' + ex.id;
+    const top = el('div', 'top'), h4 = el('h4'), num = el('small', '', String(n).padStart(2, '0')), btn = el('button', 'play', 'Play');
+    h4.append(num, ex.title); btn.type = 'button'; btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-label', 'Play: ' + ex.title);
+    top.append(h4, btn);
+    const cv = el('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'A picture of ' + ex.title.toLowerCase() + ': ' + ex.parts.join(', '));
+    const p = el('p', 'hear', ex.hear), now = el('span', 'now'); now.setAttribute('aria-hidden', 'true'); p.append(now);
+    card.append(top, cv, p); grid.append(card);
+    cards.set(ex.id, { card, cv, now, ex, part: -1 }); addBtn(ex.id, btn);
+  }
+  $('#examples').append(h, sub, grid);
+}
+
+const kindName = Object.fromEntries(KINDS), terms = $('#terms'), rows = [];
+for(const [word, kind, means, exId, where] of [...GLOSSARY].sort((a, b) => a[0].localeCompare(b[0]))){
+  const row = el('div', 'term'), dt = el('dt'), name = el('span', '', word), dd = el('dd', '', means);
+  name.append(el('small', '', kindName[kind])); dt.append(name);
+  const ex = exId && exampleOf(exId);
+  if(ex){ const b = el('button', 'hearit', '▶ Hear it'); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', `Hear it: ${word} (${ex.title})`); dt.append(b); addBtn(ex.id, b); }
+  if(where || ex){ const s = el('span', 'in'); if(where) s.append('In BackTrack: ' + where);
+    if(ex){ const k = el('span', 'see'), a = el('a', '', 'See the picture ›'); a.href = '#ex-' + ex.id; k.append(a); s.append(k); } dd.append(s); }
+  row.append(dt, dd); terms.append(row);
+  rows.push({ row, kind, text: (word + ' ' + means + ' ' + where).toLowerCase() });
+}
+let kind = 'all';
+const kinds = $('#kinds');
+[['all', 'All'], ...KINDS.filter(([id]) => GLOSSARY.some(t => t[1] === id))].forEach(([id, name]) => { const b = el('button', 'pill', name); b.type = 'button'; b.dataset.kind = id; b.setAttribute('aria-pressed', id === 'all' ? 'true' : 'false');
+  b.addEventListener('click', () => { kind = id; kinds.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); filter(); }); kinds.append(b); });
+function filter(){
+  const words = $('#q').value.toLowerCase().trim().split(/\s+/).filter(Boolean); let shown = 0;
+  for(const r of rows){ const ok = (kind === 'all' || r.kind === kind) && words.every(w => r.text.includes(w)); r.row.hidden = !ok; if(ok) shown++; }
+  $('#count').textContent = shown === rows.length ? `${rows.length} words` : shown ? `${shown} of ${rows.length} words` : 'No word matches. Try a shorter search, or All.';
+}
+$('#q').addEventListener('input', filter); filter();
+
+/* ---------- the engine: one context while something plays, closed when nothing does (as in the app and sound.html) ---------- */
+let ctx = null, out = null, playing = null, closing = null;
+async function ensure(){
+  if(closing) await closing;
+  if(ctx) return ctx;
+  try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}   // iOS: play with the ringer switch off
+  ctx = new AudioContext();
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .15;   // a safety net; the examples sit well under it
+  out = ctx.createGain(); out.gain.value = 0; out.connect(lim).connect(ctx.destination);
+  return ctx;
+}
+function mark(id, on){
+  for(const b of buttons.get(id) || []){ b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = b.classList.contains('play') ? (on ? 'Stop' : 'Play') : (on ? '■ Stop' : '▶ Hear it'); }
+  const k = cards.get(id); k.card.classList.toggle('on', on); if(!on){ k.part = -1; k.now.textContent = ''; paint(k); }
+}
+function stopAll(){
+  if(!playing) return;
+  const p = playing; playing = null; mark(p.id, false);
+  const c = ctx, t = c.currentTime;
+  out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, .03);
+  const o = out; out = null; ctx = null;
+  closing = new Promise(r => setTimeout(() => { try{ o.disconnect(); }catch(e){} c.close().catch(() => {}); closing = null; r(); }, 260));
+}
+let asked = 0;
+async function toggle(id){
+  const was = playing && playing.id, mine = ++asked;
+  stopAll();
+  if(was === id) return;
+  await ensure();
+  await ctx.resume();
+  if(mine !== asked) return;                                    // another tap came while the context was opening
+  const ex = exampleOf(id), t = ctx.currentTime + .06;
+  out.gain.setValueAtTime(1, ctx.currentTime);
+  const spans = ex.play(ctx, out, t);
+  playing = { id, t0: t, spans, end: t + lengthOf(ex, spans) };
+  mark(id, true); tick();
+}
+const heard = () => ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
+function tick(){
+  if(!playing) return;
+  if(ctx.currentTime >= playing.end){ stopAll(); return; }
+  const k = cards.get(playing.id), t = heard() - playing.t0;
+  let part = -1; playing.spans.forEach(([a, b], i) => { if(t >= a - .02 && t < b) part = i; });
+  if(t < 0) part = 0;
+  if(part !== k.part && part >= 0){ k.part = part; k.now.textContent = k.ex.parts.length > 1 ? 'Now: ' + k.ex.parts[part] : ''; paint(k); }
+  requestAnimationFrame(tick);
+}
+addEventListener('pagehide', stopAll);
+document.addEventListener('visibilitychange', () => { if(document.hidden) stopAll(); });
+
+/* ---------- the pictures: still, drawn once and again only when the part sounding changes ---------- */
+function paint(k){
+  const cv = k.cv, r = Math.min(3, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+  if(!w || !h) return;
+  if(cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.globalAlpha = 1; g.setLineDash([]);
+  k.ex.draw(g, w, h, C, k.part);
+}
+const paintAll = () => { colors(); for(const k of cards.values()) paint(k); };
+paintAll();
+new ResizeObserver(() => paintAll()).observe($('#examples'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintAll);
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(paintAll);
+</script>
+</html>
