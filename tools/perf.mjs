@@ -33,6 +33,7 @@ const SCENARIOS = [
   ['playing desk mixer',         '?p=c96-C/ys',                    40, { play:true, ls:DESK }],
   ['playing focus clock',        '?p=c96-C/ys/pmi',                60, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"space":"focus"}' } }],
   ['playing focus piano',        '?p=c96-C/ys/pmi',                60, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"space":"focus","fpick":"chords","fpic":{"chords":"keys"}}' } }],
+  ['playing desk output',        '?p=c96-C/ys/pmi',                70, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true}' } }],
   ['playing tape grain',         '?p=c96-C/ys/ext',               100, { play:true }],
   ['playing tape on the desk',   '?p=c96-C/ys/ext',                40, { play:true, ls:DESK }],
   ['playing everything',         '?p=c96-C/ys/pmi/eh/ext/vah/arup/lplain', 100, { play:true }],

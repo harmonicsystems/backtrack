@@ -30,6 +30,7 @@ import { SPONDEES, WIDEST, kindOf, walk, patternOf, wordsIn, spondeeOf } from '.
 import { chordsPanel } from './cpad.js';
 import { drumPanel } from './drumtab.js';
 import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab } from './dtabs.js';
+import { createScope, drawScope, PAGE_BARS, PAGE_COLS } from './scope.js';
 
 const KEY = 'backtrack-desk';
 // Hear (app.js): the same button as Setup ▸ Drone's, so one handler and one look
@@ -1100,9 +1101,9 @@ function modeMenu(){
   sync();
   return { node:f, sync };
 }
-function moreMenu(editTabs){
+function moreMenu(editTabs, openOut){
   const w = el('div', 'dmore'), b = el('button', 'btn icon dmorebtn', '⋯'), m = el('div', 'dmenu');
-  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night, Turn and Edit tabs'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
+  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night, Turn, What you hear and Edit tabs'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
   m.hidden = true; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'More');
   const open = on => { m.hidden = !on; b.setAttribute('aria-expanded', on); };
   const item = (target, id, text) => { const x = el('button', 'dmitem', text); x.type = 'button'; x.id = id;
@@ -1110,13 +1111,61 @@ function moreMenu(editTabs){
   const night = item('night', 'dmore-night', 'Night'), turn = item('turn', 'dmore-turn', 'Turn sideways');
   const edit = el('button', 'dmitem', 'Edit tabs'); edit.type = 'button'; edit.id = 'dmore-tabs';
   edit.addEventListener('click', () => { open(false); editTabs(); });
-  m.append(night, turn, edit); w.append(b, m);
+  const outb = el('button', 'dmitem', 'What you hear'); outb.type = 'button'; outb.id = 'dmore-out';
+  outb.addEventListener('click', () => { open(false); openOut(); });
+  m.append(night, turn, outb, edit); w.append(b, m);
   b.addEventListener('click', () => open(m.hidden));
   document.addEventListener('pointerdown', e => { if(!m.hidden && !w.contains(e.target)) open(false); }, true);
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.hidden){ open(false); b.focus(); } });
-  const sync = () => { night.setAttribute('aria-pressed', $('night').getAttribute('aria-pressed')); turn.setAttribute('aria-pressed', $('turn').getAttribute('aria-pressed')); edit.hidden = document.body.dataset.mode !== 'groove'; };   // (the Noise Desk has its own tabs)
+  const sync = () => { night.setAttribute('aria-pressed', $('night').getAttribute('aria-pressed')); turn.setAttribute('aria-pressed', $('turn').getAttribute('aria-pressed')); edit.hidden = outb.hidden = document.body.dataset.mode !== 'groove'; };   // (the Noise Desk has its own tabs)
   sync();
   return { node:w, sync };
+}
+
+// ---- Output (2026-12-21, David chose the Waveform): what the speakers get, 8 bars a page, read only. One scope feeds
+//      the tab and the strip's row (On the strip). ----
+const dbText = v => v === -Infinity || v < -99 ? '–' : `${v > -0.05 ? '0.0' : v.toFixed(1).replace('-', '−')} dB`;
+function outputPanel(scope){
+  const box = el('div', 'dpanel dout'); box.dataset.pane = 'out';
+  const head = el('div', 'dphead'), title = el('b', null, 'What you hear'), pin = el('button', 'dchip', 'On the strip');
+  pin.type = 'button'; pin.setAttribute('aria-label', 'Show a small waveform on the strip');
+  pin.addEventListener('click', () => { store.scopeStrip = !store.scopeStrip; keepStore(); track('desk', { what:'scope', on:store.scopeStrip }); sync(); draw(true); });
+  head.append(title, pin);
+  const cv = el('canvas', 'dscope'); cv.setAttribute('role', 'img');
+  const legend = el('div', 'dslegend');
+  for(const [k, n] of [['low', 'Low'], ['mid', 'Mid'], ['high', 'High']]){ const s = el('span'); s.append(el('i', 'sw-' + k), n); legend.append(s); }
+  const nums = el('div', 'dsnums'), cell = (k) => { const d = el('div'); const v = el('b'); d.append(el('small', null, k), v); nums.append(d); return v; };
+  const pk = cell('Page peak'), av = cell('Average, 3 s'), cl = cell('Clips');
+  const note = el('p', 'dread', 'Read only. Drawn from the last step before the speakers: after the effects, Tape and the Output EQ. A page is 8 bars; the page before stays faint until the playhead passes.');
+  box.append(head, cv, legend, nums, note);
+  const mini = el('div', 'dscopes'), mcv = el('canvas', 'dscope dscopem'), mpk = el('span', 'dspk');
+  mcv.setAttribute('role', 'img'); mini.append(mcv, mpk);
+  mini.addEventListener('click', () => { track('desk', { what:'tab', tab:'out', via:'strip' }); showOut(); });
+  let showOut = () => {};
+  let labelKey = '', labels = [], lastNums = 0;
+  const labelsFor = (p, R) => { const k = p + '|' + presetKey() + '|' + (R ? R.from + '/' + R.to : ''); if(k === labelKey) return labels;
+    labelKey = k; labels = []; let prev = '';
+    for(let b = 0; b < PAGE_BARS; b++){ const c = chordNow(p * PAGE_BARS + b, R); if(c && c.name !== prev){ labels.push({ col: b * PAGE_COLS / PAGE_BARS, text:c.name }); prev = c.name; } }
+    return labels; };
+  const tabShows = () => !box.hidden && store.space === 'desk';
+  let R = null;
+  function draw(force){
+    const p = scope.page() == null ? 0 : scope.page();
+    if(tabShows() || force) drawScope(cv, scope, { labels: labelsFor(p, R), force });
+    if(store.scopeStrip && !mini.hidden) drawScope(mcv, scope, { small:true, force });
+    const t = performance.now();
+    if(force || t - lastNums > 250){ lastNums = t; const s = scope.state();
+      pk.textContent = mpk.textContent = dbText(s.peak); av.textContent = dbText(s.level); cl.textContent = s.clips; cl.classList.toggle('bad', s.clips > 0);
+      const words = s.col < 0 ? 'Nothing heard yet' : `Peak ${dbText(s.peak)}, average ${dbText(s.level)}, ${s.clips} clips`;
+      cv.setAttribute('aria-label', 'Output waveform, 8 bars. ' + words); mcv.setAttribute('aria-label', 'Output waveform. ' + words); }
+  }
+  // per frame while playing: a read; a redraw only when the playhead moved a column
+  const frame = (w, r) => { R = r; if(scope.read(w, clock.t0)) draw(false); };
+  const sync = () => { pin.setAttribute('aria-pressed', !!store.scopeStrip); mini.hidden = !store.scopeStrip; };
+  new ResizeObserver(() => draw(true)).observe(cv);
+  new ResizeObserver(() => draw(true)).observe(mcv);
+  sync();
+  return { node:box, mini, frame, sync, draw, onOpen: f => { showOut = f; } };
 }
 
 // ---- Edit tabs (⋯): which tabs show and their order, in the pad's place. Every change shows in the tabs at once. ----
@@ -1154,12 +1203,13 @@ export function initDesk(){
   const chans = CHANNELS.map(channel); mix.append(...chans.map(c => c.node));
   const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel(), cpad = chordsPanel({ store, keepStore, track });
   const drum = drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode });
-  panels.append(cpad.node, drum.node, mix, tape.node, drone.node, vowel.node);
+  const out = outputPanel(createScope());
+  panels.append(cpad.node, drum.node, mix, tape.node, drone.node, vowel.node, out.node);
   let shown = shownTabs(store.tabs), editing = false;
   const paint = () => { const t = editing ? 'edit' : store.tab; document.body.dataset.dtab = t;   // (the strip's chord line hides under Chords: the tab has them)
     for(const b of tabs.children) b.setAttribute('aria-pressed', b.dataset.t === t);
     for(const p of panels.children) p.hidden = p.dataset.pane !== t; };
-  const showTab = t => { editing = false; store.tab = t; keepStore(); paint(); };
+  const showTab = t => { editing = false; store.tab = t; keepStore(); paint(); if(t === 'out') requestAnimationFrame(() => out.draw(true)); };
   const drawTabs = () => tabs.replaceChildren(...shown.map(t => { const b = el('button', null, DTABS.find(x => x[0] === t)[1]); b.type = 'button'; b.dataset.t = t;
     b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); soon(); }); return b; }));
   const setTabs = next => { if(next.join() === shown.join()) return; shown = next; store.tabs = next; if(!next.includes(store.tab)) store.tab = next[0]; keepStore(); drawTabs(); paint();
@@ -1167,21 +1217,24 @@ export function initDesk(){
   const editor = tabEditor(() => shown, setTabs, () => { showTab(store.tab); $('dmore').focus({ preventScroll:true }); soon(); });
   panels.append(editor.node); drawTabs();
   const editTabs = () => { if(store.space !== 'desk') setSpace('desk'); editing = true; paint(); editor.open(); };
+  // Output opens from ⋯ and from the strip's row too, as a tab or not (a sixth tab waits for Edit tabs)
+  const openOut = () => { if(store.space !== 'desk') setSpace('desk'); showTab('out'); };
   const head = headLine(), dline = chordLine('desk-chords'), focus = focusView(), fhead = headLine();
   focus.node.prepend(fhead.node);
   root.append(panels);   // the tabs, what plays and its chords go in the strip: the tabs by the thumb, the source together
   const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; ws.sync(); root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; refresh(); loop(); };
   const ws = spaceSwitch(setSpace);
   $('code').before(ws.node);
-  const mode = modeMenu(), more = moreMenu(editTabs);
+  const mode = modeMenu(), more = moreMenu(editTabs, () => { track('desk', { what:'tab', tab:'out', via:'more' }); openOut(); });
   document.querySelector('.nav .logo').before(mode.node); $('night').after(more.node);
   const st = strip(), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
-  st.node.prepend(tabs, head.node, dline.node);
+  st.node.prepend(tabs, head.node, dline.node, out.mini);
   // Noise has a Desk of its own in the same shell (ndesk.js), built with these helpers
   const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track });
   $('thumbs').before(root, focus.node, noise.root);
   $('thumbs').after(st.node, noise.strip);
   $('bquick').after(full.node);
+  out.onOpen(openOut);
   showTab(shown.includes(store.tab) ? store.tab : shown[0]);
   if(LINK_MIX) Object.assign(store, { muted:[], solo:null, keep:{} });   // a link set the levels: it is the mix, so no mute of ours stays on it
   applyMutes();
@@ -1192,10 +1245,11 @@ export function initDesk(){
     if(store.space === 'desk' && store.tab === 'chords') cpad.frame(w);
     if(store.space === 'desk' && store.tab === 'drum') drum.frame(w);
     if(store.space === 'focus') focus.frame(w, R, pos);
+    if(w) out.frame(w, R);
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, out.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
   let raf = 0;
   function refresh(){ raf = 0; for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };
