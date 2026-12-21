@@ -609,7 +609,17 @@ function beatBlock(hb, specNow){
 function vowelPanel(){
   const box = el('div', 'dpanel dvpanel'); box.dataset.pane = 'vowel';
   const sel = mirrorSel('gvowel', 'Vowel', 'dsel dsrc'), voice = mirrorSel('gvoice', 'Voice', 'dsel dsrc');
-  const hb = hearBtn(), head = el('div', 'dphead'); head.append(sel.node, voice.node, hb);
+  // Compare stage (2026-12-21, v144, David chose it of three mockups: "The star of this is the compare and contrast! We have
+  // a lot of drop downs"): the two menus sit behind one button that names the vowel and the voice, beside Hear, under the chart.
+  const hb = hearBtn(), head = el('div', 'dphead dvhead'), vbtn = el('button', 'dvvbtn'), vrow = el('div', 'dvvrow');
+  vbtn.type = 'button'; vbtn.setAttribute('aria-expanded', 'false'); vrow.hidden = true; vrow.append(sel.node, voice.node);
+  vbtn.addEventListener('click', () => { vrow.hidden = !vrow.hidden; vbtn.setAttribute('aria-expanded', !vrow.hidden);
+    track('desk', { what:'vmenu', tab: vrow.hidden ? 'close' : 'open' }); });
+  head.append(vbtn, hb);
+  const vlabel = () => { const v = vowelOf(S.vowel), o = $('gvowel').selectedOptions[0];
+    const what = v ? `${v[2]} · ${v[3]}` : S.vowel === 'x' ? 'From the pad' : S.vowel === 'sol' ? 'Solfège' : S.vowel === 'pat' ? 'Your syllables' : o ? o.textContent.split(' · ')[0] : 'Off';
+    const t = `${what} · ${voiceOf(S.voice)[1]} voice`; if(vbtn.dataset.t === t) return; vbtn.dataset.t = t;
+    vbtn.replaceChildren(el('span', 'dvvt', t), el('span', 'dvcaret', '▾')); vbtn.setAttribute('aria-label', `Vowel and voice: ${t}. Change`); };
   const setV = (id, f) => {   // through Setup: the menu for a named vowel, the hidden field for a place on the pad
     if(id){ if($('gvowel').value !== id || S.vowel !== id){ $('gvowel').value = id; fire($('gvowel'), 'change'); } }
     else { const v = `${Math.round(f[0] / 5) * 5}.${Math.round(f[1] / 5) * 5}`; if(S.vowel !== 'x' || S.vf !== v){ $('vxy').value = v; fire($('vxy'), 'change'); } }
@@ -664,7 +674,23 @@ function vowelPanel(){
   const slotBtn = i => { const b = el('button', 'dvslot'); b.type = 'button'; b.addEventListener('click', () => { open = open === i ? -1 : i; bkey = ''; sync(); }); return b; };
   const slots = [slotBtn(0), slotBtn(1)];
   const more = el('button', 'dvmore'); more.type = 'button'; more.addEventListener('click', () => { const [a, b] = slotIds(); setVlang([a, b], 'trim'); });
-  cmp.append(slots[0], slots[1], more);
+  const swap = el('button', 'dvswap', '⇄'); swap.type = 'button'; swap.setAttribute('aria-label', 'Swap Show and Compare');
+  swap.addEventListener('click', () => { const [a, b] = slotIds(); if(a || b) setVlang([b, a], 'swap'); });
+  cmp.append(slots[0], swap, slots[1], more);
+  // The sets near the one shown, one tap from Compare; All › opens the browser on Near.
+  const near = el('div', 'dvnear'); near.setAttribute('role', 'group');
+  let nkey = '';
+  const nearRow = (a, b) => {
+    const anchor = a || 'en', k = anchor + '|' + b; if(nkey === k) return; nkey = k;
+    near.setAttribute('aria-label', `Near ${setOf(anchor).name}: put one in Compare`);
+    const all = el('button', 'dvnall', 'All ›'); all.type = 'button';
+    all.addEventListener('click', () => { open = 1; btab = store.vbtab = 'near'; keepStore(); track('desk', { what:'vbrowse', tab:'near' }); bkey = ''; sync(); });
+    near.replaceChildren(el('span', 'dk', `Near ${short(anchor)}`));
+    for(const [id] of nearSets(anchor, 5).filter(n => n[0] !== 'en' && n[0] !== a).slice(0, 3)){
+      const c = el('button', 'dchip dvnchip'), on = id === b; c.type = 'button'; c.setAttribute('aria-pressed', on ? 'true' : 'false'); c.dataset.lang = id;
+      c.append(el('i', 'dvndot'), el('span', 'dvnt', short(id))); c.setAttribute('aria-label', `${setOf(id).name}${on ? ', in Compare' : ''}`);
+      c.addEventListener('click', () => { const [x, y] = slotIds(); setVlang([x, y === id ? '' : id], 'chip'); }); near.append(c); }
+    near.append(all); };
   const brw = el('div', 'dvbrowse'); brw.hidden = true; brw.setAttribute('role', 'region'); brw.setAttribute('aria-label', 'Choose vowels to overlay');
   const btabs = el('div', 'dchips dvbtabs'); btabs.setAttribute('role', 'group'); btabs.setAttribute('aria-label', 'Browse by');
   const tabBtn = {}; for(const [k, t] of [['place', 'Place'], ['sound', 'Sound'], ['near', 'Near']]){ const b = el('button', 'dchip', t); b.type = 'button';
@@ -681,11 +707,13 @@ function vowelPanel(){
   const browse = () => {   // rebuilt only when what it shows changes
     const [a, b, rest] = slotIds(), v = vowelOf(S.vowel), anchor = a || (v && v.lang) || 'en';
     for(const i of [0, 1]){ const id = [a, b][i], s = slots[i], k = `${i}|${id}|${open}`; if(s.dataset.k === k) continue; s.dataset.k = k;
-      s.replaceChildren(id ? shape(id, 40, 26) : el('span', 'dvempty'), Object.assign(el('span', 'dvsl'), { textContent: '' }));
-      const t = s.lastChild; t.append(el('small', null, i ? 'Compare' : 'Show'), el('b', null, id ? short(id) : 'None'));
+      s.replaceChildren(id ? shape(id, 34, 22) : el('span', 'dvempty'), Object.assign(el('span', 'dvsl'), { textContent: '' }));
+      const t = s.lastChild; t.append(el('small', null, i ? 'Compare' : 'Show'), el('b', null, id ? short(id) : 'None'),
+        el('span', 'dvsub', id ? `${WHERE[id] ? WHERE[id].split(' · ').pop() + ' · ' : ''}${setOf(id).vowels.length} vowels` : 'Tap to choose'));
       s.setAttribute('aria-expanded', open === i ? 'true' : 'false'); s.classList.toggle('open', open === i);
       s.setAttribute('aria-label', `${i ? 'Compare' : 'Show'}: ${id ? setOf(id).name : 'none'}. Choose`); }
     more.hidden = !rest.length; if(rest.length) more.textContent = `+${rest.length} more · keep two`;
+    swap.disabled = !(a || b); nearRow(a, b);
     brw.hidden = open < 0; if(open < 0){ bkey = ''; return; }
     const k = [btab, bsort, a, b, anchor, open].join('|'); if(bkey === k) return; bkey = k;
     for(const [t, x] of Object.entries(tabBtn)) x.setAttribute('aria-pressed', t === btab ? 'true' : 'false');
@@ -826,7 +854,18 @@ function vowelPanel(){
   const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'));
   const sw = sweepBlock(hb, () => vowelSpec({ ...S, mode:'groove' }), () => { draw(); sync(); });
   const bt = beatBlock(hb, () => vowelSpec({ ...S, mode:'groove' }));
-  box.append(head, wordLine, syls, pickNote, cmp, brw, axes, xy.node, spec, read, sw.node, bt.node, spFold, note);
+  // The tools as pills (v144): one fold open at a time, under the pills.
+  const tools = el('div', 'dvtools'); tools.setAttribute('role', 'group'); tools.setAttribute('aria-label', 'Tools');
+  const folds = [[sw.node, 'Sweep A', 'Sweep'], [bt.node, 'Hear a beat', 'Beat'], [spFold, 'Spondee words', 'Words']].map(([n, t, sh]) => {
+    const tg = n.querySelector('.dvswtog'), p = el('button', 'dvpill'); p.type = 'button'; p.setAttribute('aria-label', t);
+    p.append(el('span', 'dvpl', t), el('span', 'dvps', sh));
+    p.addEventListener('click', () => { const was = tg.getAttribute('aria-expanded') === 'true';
+      for(const f of folds) if(f.tg !== tg && f.tg.getAttribute('aria-expanded') === 'true') f.tg.click();
+      if(!was || tg.getAttribute('aria-expanded') === 'true') tg.click(); pills(); });
+    tools.append(p); return { tg, p }; });
+  const pills = () => { for(const f of folds) f.p.setAttribute('aria-pressed', f.tg.getAttribute('aria-expanded') === 'true' ? 'true' : 'false'); };
+  { let seen = false; for(const f of folds) if(f.tg.getAttribute('aria-expanded') === 'true'){ if(seen) f.tg.click(); seen = true; } pills(); }
+  box.append(cmp, near, brw, axes, xy.node, head, vrow, wordLine, syls, pickNote, spec, read, tools, sw.node, bt.node, spFold, note);
   let sig = '', sig2 = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
@@ -872,7 +911,7 @@ function vowelPanel(){
         g.fillStyle = txt; g.font = `600 ${10 * d}px system-ui, sans-serif`; sp.f.forEach((f, i) => g.fillText('F' + (i + 1), X(f) - 6 * d, top - 5 * d)); }
       spec.setAttribute('aria-label', sp ? `The mouth's curve over the drone: peaks at ${sp.f.join(', ')} hertz` : 'The drone with no vowel'); }
   };
-  const sync = () => { sel.sync(); voice.sync(); place(); browse(); chips(); spSync();
+  const sync = () => { sel.sync(); voice.sync(); vlabel(); place(); browse(); chips(); spSync();
     if(!(document.body.dataset.running === 'true' && clock.tl)) clearLive();
     xy.sync();
     const vo = voiceOf(S.voice), nt = (vo[3] === 1 ? `${vo[1]}: the ${vo[2]}’s averages` : `${vo[1]}: the ${vo[2]}’s averages ×${vo[3]} (a guess)`)
