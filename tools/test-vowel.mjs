@@ -1,0 +1,32 @@
+// Vowel tables: node --test tools/test-vowel.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.localStorage = { getItem: () => null, setItem(){} };
+globalThis.location = { search:'', hash:'' };
+const { LANGS, ACCENTS, VOICES, F1W, F2W, formants, vowelOf, vowelSpec } = await import('../js/vowel.js');
+const { S, applyPreset, presetString } = await import('../js/state.js');
+
+test('every vowel of every language and accent stays on the chart in every voice', () => {
+  for(const L of LANGS) for(const v of L.vowels) for(const [voice] of VOICES){
+    const [f1, f2, f3] = formants(v, voice);
+    assert.ok(f1 >= F1W[0] && f1 <= F1W[1] && f2 >= F2W[0] && f2 <= F2W[1] && f3 > f2, `${v[0]} ${voice}: ${f1} ${f2} ${f3}`);
+  }
+});
+
+test('British Isles accents: eleven hVd vowels each, ids unique, the paper’s men’s values as printed', () => {
+  assert.equal(ACCENTS.length, 7);
+  for(const A of ACCENTS) assert.equal(A.vowels.length, 11);
+  const ids = LANGS.flatMap(L => L.vowels.map(v => v[0]));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(formants(vowelOf('gla-hood'), 'bari').slice(0, 2), [327, 1723]);
+  assert.deepEqual(formants(vowelOf('sse-whod'), 'bari').slice(0, 2), [291, 1672]);
+  const w = formants(vowelOf('sse-whod'), 'alto'); assert.ok(w[0] > 291 * .96 && w[1] > 1672 * .96);   // women's scaled up from the men's
+});
+
+test('an accent vowel travels in a link', () => {
+  S.mode = 'groove'; S.vowel = 'lvp-hudd';
+  const p = presetString('groove'); assert.match(p, /\/vlvp-hudd(\/|$)/);
+  S.vowel = '0'; assert.ok(applyPreset(p)); assert.equal(S.vowel, 'lvp-hudd');
+  assert.deepEqual(vowelSpec(S).f.slice(0, 2), formants(vowelOf('lvp-hudd'), S.voice).slice(0, 2));
+});

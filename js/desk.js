@@ -370,15 +370,24 @@ function vowelPanel(){
   const cv = el('canvas', 'dvgrid'); cv.setAttribute('aria-hidden', 'true'); xy.node.prepend(cv);
   const trail = el('canvas', 'dvtrail'); trail.setAttribute('aria-hidden', 'true'); cv.after(trail);
   for(const v of [...VOWELS, ...LANGS.flatMap(L => L.vowels)]){ const l = el('span', 'dvlab'); l.dataset.v = v[0];
-    if(v.lang){ l.dataset.lang = v.lang; l.hidden = true; } l.append(el('b', null, v[2]), el('small', null, v[3])); xy.node.append(l); }
+    if(v.lang){ l.dataset.lang = v.lang; l.hidden = true; if(langOf(v.lang).accent) l.dataset.accent = ''; } l.append(el('b', null, v[2]), el('small', null, v[3])); xy.node.append(l); }
   // Another language over the English vowels (2026-12-19, David: "an overlay of different vowel shapes for different
   // languages. Swedish and Spanish"): its vowels in its own colour, played like any named vowel (a tap near one snaps to it).
   // Kept on the phone with the Desk's tab; a language whose vowel is playing shows too.
   const over = el('select'); over.setAttribute('aria-label', 'Overlay another language’s vowels');
   // Eight languages since v117: one at a time, Swedish and Spanish together (as v116 offered), or all of them.
-  for(const [v, t] of [['', 'No overlay: English only'], ...LANGS.map(L => [L.id, `Overlay: ${L.name} (${L.src})`]),
-    ['sv,es', 'Overlay: Swedish and Spanish'], [LANGS.map(L => L.id).join(','), 'Overlay: all ' + LANGS.length + ' languages']]){
-    const o = el('option', null, t); o.value = v; over.append(o); }
+  // Seven accents of the British Isles since v134 (2026-12-21, David: "the most common British isles dialects"), in their
+  // own group: one at a time, Southern English beside any other, or all seven.
+  const tongues = LANGS.filter(L => !L.accent), accents = LANGS.filter(L => L.accent);
+  const opt = (g, v, t) => { const o = el('option', null, t); o.value = v; g.append(o); };
+  opt(over, '', 'No overlay: American English only');
+  const og1 = el('optgroup'); og1.label = 'Languages'; over.append(og1);
+  for(const L of tongues) opt(og1, L.id, `Overlay: ${L.name} (${L.src})`);
+  opt(og1, 'sv,es', 'Overlay: Swedish and Spanish'); opt(og1, tongues.map(L => L.id).join(','), 'Overlay: all ' + tongues.length + ' languages');
+  const og2 = el('optgroup'); og2.label = 'British Isles accents (English)'; over.append(og2);
+  for(const L of accents) opt(og2, L.id, `Overlay: ${L.name} English (${L.src})`);
+  for(const L of accents.slice(1)) opt(og2, 'sse,' + L.id, `Overlay: Southern English and ${L.name}`);
+  opt(og2, accents.map(L => L.id).join(','), 'Overlay: all ' + accents.length + ' British Isles accents');
   const overShow = el('span', 'accshow'); overShow.setAttribute('aria-hidden', 'true');
   const overBox = el('span', 'accsel dvover'); overBox.append(overShow, over);
   over.addEventListener('change', () => { store.vlang = over.value; keepStore(); track('desk', { what:'vlang', tab: over.value || 'none' }); sync(); });
@@ -438,7 +447,8 @@ function vowelPanel(){
     for(const l of xy.node.querySelectorAll('.dvlab[data-lang]')) l.hidden = !shown.includes(l.dataset.lang);
     const ov = String(store.vlang || ''); if(over.value !== ov) over.value = ov;
     const ids = ov ? ov.split(',').filter(langOf) : [];
-    const w = !ids.length ? 'overlay' : ids.length === LANGS.length ? 'all languages' : ids.map(id => langOf(id).name).join(' + '); if(overShow.textContent !== w) overShow.textContent = w;
+    const all = k => LANGS.filter(L => !!L.accent === k).every(L => ids.includes(L.id)) && ids.every(id => !!langOf(id).accent === k);
+    const w = !ids.length ? 'overlay' : all(false) ? 'all languages' : all(true) ? 'British Isles' : ids.map(id => langOf(id).name).join(' + '); if(overShow.textContent !== w) overShow.textContent = w;
     for(const l of xy.node.querySelectorAll('.dvlab')){ const F = formants(vowelOf(l.dataset.v), S.voice), [x, y] = padOf(F[0], F[1]);
       l.style.left = (x * 100) + '%'; l.style.top = ((1 - y) * 100) + '%'; l.classList.remove('nl', 'nr'); }
     // Two of a language's vowels on almost the same spot (Swedish /iː/ and /yː/ differ mostly in F3) sit side by side,
