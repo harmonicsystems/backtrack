@@ -1,7 +1,7 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, chordPcs, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, washWanted, describe, layersLine, noiseName, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
-         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, noiseBreathLine, breathOk, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf, mixNow, mixRead } from './state.js';
-import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush } from './audio.js';
+         walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, noiseBreathLine, breathOk, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, a4Of, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf, mixNow, mixRead } from './state.js';
+import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush, sweepOff } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { where } from './breath.js';
@@ -130,6 +130,7 @@ function sleep(){ if(lock){ lock.release().catch(() => {}); lock = null; } }
 // keepWash: settings changed mid-session restart the groove but let the drone keep flowing.
 async function start(keepWash){
   if(hearing && !keepWash){ hearing = false; washStop(.8); vowelHush(); }   // Hear hands its drone to the groove's own
+  if(!keepWash) sweepOff(.3);                          // a tuning sweep ends with what it swept (the Desk's Vowel tab)
   unlock();
   settle(bus.session.gain, 1, .03);                    // back from a session length's fade-out
   if(!keepWash) settle(bus.wash.gain, droneVol(), .03);   // the drone's level: its own under the noise, the Drone level elsewhere
@@ -162,6 +163,7 @@ function stop(keepWash){
     doneBefore += Math.max(0, clock.tl.at(ctx.currentTime - clock.t0).bar - clock.firstBar);
   clearInterval(endTimer); endT = endFade = 0; clock.endBar = Infinity; endDeal = shufAsk = false; shufNext = null;
   running = false; held = false; pendingRestart = false; session++; cancelAnimationFrame(raf); sleep(); chordBar = null; chordNow(-1);
+  if(!keepWash) sweepOff(.3);
   if(wasRunning) emit('transport', `stop ${runMode}${keepWash ? ' (settings restart)' : ''}`);
   if(runMode === 'noise') noiseStop(keepWash ? .3 : 2); else grooveStop();
   if(!keepWash){ washStop(2); idle(2600); quietOff(); if(wasRunning){ logIt(); trackStop(); }
@@ -215,12 +217,12 @@ function hearStart(from){
   unlock();
   settle(bus.session.gain, 1, .03); settle(bus.wash.gain, droneVol(), .03); flatSwell();
   hearing = true; hearFrom = from || ''; hearSig = hearKey(); hearNotes = S.snotes; hearTone = S.stone;
-  fxApply(); vowelApply(); hearVowel(); washStart(.6); prefetchDrones();
+  fxApply(); vowelApply(); hearVowel(); sweepOff(0); washStart(.6); prefetchDrones();
   hearShow(); track('hear', { on:true, from:hearFrom, drone:S.dsrc });
 }
 function hearStop(fade = .6){
   if(!hearing) return;
-  hearing = false; washStop(fade); vowelHush();
+  hearing = false; washStop(fade); vowelHush(); sweepOff(.3);
   if(!running) idle((fade + .5) * 1000);                  // the context closes again once the drone has faded
   hearShow(); track('hear', { on:false });
 }
@@ -992,6 +994,8 @@ function setTuning(v){
   if(runMode === 'noise' && S.nbr) wavesRestart();      // the breath's cues and hum are scheduled ahead
 }
 $('ga4').addEventListener('change', () => setTuning($('ga4').value));
+// Keep the A a tuning sweep stands at (the Desk's Vowel tab): it joins the menus as a matched A does.
+document.addEventListener('keepa4', e => { const v = a4Of(+e.detail); if(!TUNINGS.includes(v)) S.a4mine = v; setTuning(v); });
 // Note names (the phone's own, every mode; a small menu beside each Key): only what's shown changes. The cue and the staff
 // are worked out per bar, so they follow from the next bar.
 for(const id of ['gacc', 'nacc']) $(id).addEventListener('change', () => { S.acc = $(id).value; update(); });
