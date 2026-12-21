@@ -36,7 +36,7 @@ export const BEAT_LINE = { rock:'eighths', funk:'funk', boombap:'kick', njs:'fun
 // The line a setup plays (S or a copy): null with the bass off.
 export function lineFor(g){
   if(!g.bass || g.bass === 'off') return null;
-  return g.bass === 'beat' ? lineOf(BEAT_LINE[g.beat] || 'plain') : lineOf(g.bass) || lineOf('plain');
+  return g.bass === 'beat' ? lineOf(BEAT_LINE[String(g.beat || '').split('-')[0]] || 'plain') : lineOf(g.bass) || lineOf('plain');
 }
 
 // A key's pitch class (state.js's key ids)

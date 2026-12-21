@@ -958,7 +958,7 @@ export function applyPreset(str){
   for(const t of tokens){
     const v = t.slice(1);
     if(synthToken(t) || fxToken(t)) continue;
-    if(t[0]==='g' && click){ const g = /^([a-z]+)(?:\.([a-z0-9]+))?$/.exec(v); if(g && beatOf(g[1])){ S.beat = g[1]; S.kit = g[2] && KITS.some(k => k.id === g[2]) ? g[2] : '808'; } }
+    if(t[0]==='g' && click){ const g = /^([a-z]+(?:-(?:\d[0-9a-f]{8})*)?)(?:\.([a-z0-9]+))?$/.exec(v); if(g && beatOf(g[1])){ S.beat = g[1]; S.kit = g[2] && KITS.some(k => k.id === g[2]) ? g[2] : '808'; } }
     else if(t[0]==='b' && ['4','8','16'].includes(v)) S.bars = v;
     else if(t[0]==='c' && ['0','1'].includes(v)) S.countin = v;
     else if(t[0]==='d' && DROPS.includes(v.replace('.', '-'))) S.drop = v.replace('.', '-');

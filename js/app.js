@@ -764,6 +764,8 @@ const prefetchKit = async () => {
   if(!k.count && S.mode === 'groove' && S.beat && S.kit === id) toast(`Couldn’t load the ${kitOf(id).name} sounds. They come from archive.org the first time.`);
 };
 $('mbeat').addEventListener('change', () => { S.beat = prevBeat = $('mbeat').value; conform(); update(); resched(); });
+// an edited beat from the Desk's Drum tab (machine.js beatId: the beat it started from and its steps), through the hidden #mpat
+$('mpat').addEventListener('change', () => { const v = $('mpat').value; if(!isMachine() || !beatOf(v) || v === S.beat) return; S.beat = prevBeat = v; conform(); update(); resched(); });
 $('mkit').addEventListener('change', () => {
   S.kit = $('mkit').value; conform(); update();
   if(!running || runMode !== 'groove'){ prefetchKit(); return; }

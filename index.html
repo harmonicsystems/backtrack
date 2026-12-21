@@ -931,7 +931,12 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .ddpick{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px}
 .ddgrid{display:grid; grid-template-columns:auto repeat(16, minmax(0, 1fr)); gap:3px; align-items:center}
 .ddname{font-size:11px; color:var(--text-muted); padding-right:5px; white-space:nowrap}
-.ddstep{height:16px; border-radius:4px; background:var(--bg-raised)}
+.ddstep{height:26px; min-width:0; width:100%; padding:0; border:0; border-radius:4px; background:var(--bg-raised); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+.ddstep:focus-visible{outline:2px solid var(--accent, var(--text)); outline-offset:1px}
+.ddtools{display:flex; gap:8px; align-items:center}
+.ddtools[hidden], .ddadd[hidden], .ddorig[hidden]{display:none}
+.ddadd{flex:1; min-width:0; height:34px; font:inherit; font-size:14px; color:var(--text); background:var(--bg-raised); border:1px solid var(--border, transparent); border-radius:8px; padding:0 8px}
+@media (max-width:360px){ .ddstep{height:24px} .ddgrid{gap:2px} .ddstep.beat{margin-left:2px} }
 .ddstep.beat{margin-left:3px}
 .ddstep.soft{background:color-mix(in srgb, var(--ch-beat) 35%, var(--surface))}
 .ddstep.hit{background:color-mix(in srgb, var(--ch-beat) 70%, var(--surface))}
@@ -1486,7 +1491,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="tempo-tools click-only"><button class="btn" id="bpmdown" aria-label="One bpm slower">−</button><button class="btn" id="tap">Tap tempo</button><button class="btn" id="bpmup" aria-label="One bpm faster">+</button></div>
       </div>
       <div class="fields two machine-only">
-        <div class="field"><div class="flab"><label for="mbeat">Beat</label><button class="linkbtn" data-opens="shuf">Shuffle ›</button></div><select id="mbeat"></select></div>
+        <div class="field"><div class="flab"><label for="mbeat">Beat</label><button class="linkbtn" data-opens="shuf">Shuffle ›</button></div><select id="mbeat"></select><input type="hidden" id="mpat"></div>
         <div class="field"><label for="mkit">Machine</label><select id="mkit"></select></div>
       </div>
       <div class="field click-only no-machine">
