@@ -9,7 +9,7 @@ import { cleanName } from './state.js';
 import { store as tstore, keepStore, toneNow, resultOf, baseHex, nameOf, hueOf, wordsOf, mineOf, MINE_MAX, drawOrb } from './tones.js';
 import { BANDS, eqOf, eqLive, noiseAnalyser } from './noise.js';
 import { METERS, meterOf, maxSub, setupOf } from './timeline.js';
-import { BEATS, KITS, beatOf, kitOf } from './machine.js';
+import { BEATS, KITS, beatOf, baseBeat, kitOf } from './machine.js';
 import { GENRES, EVERY, genreOf, dealInfo } from './shuffle.js';
 import { LINES as BASSLINES, BEAT_LINE, lineOf, lineFor } from './bass.js';
 import { ARPS, ARATES, AOCTS, arpOf } from './arp.js';
@@ -124,7 +124,7 @@ const BASS_WORD = { R:'R', r:'r', O:'8', o:'8', 5:'5', 3:'3', 7:'7', 6:'6', N:'�
 function renderBass(){
   const L = lineFor(S), byBeat = S.bass === 'beat';
   if($('bline').value !== S.bass) $('bline').value = S.bass;
-  $('bline').querySelector('[value="beat"]').textContent = 'By beat' + (S.beat ? ` · ${lineOf(BEAT_LINE[S.beat] || 'plain').name}` : ' · Plain');
+  $('bline').querySelector('[value="beat"]').textContent = 'By beat' + (S.beat ? ` · ${lineOf(BEAT_LINE[baseBeat(S.beat)] || 'plain').name}` : ' · Plain');
   if($('bvol').value !== S.bvol) $('bvol').value = S.bvol; $('bvolout').textContent = Math.round(S.bvol * 100);
   $('bvol').disabled = !L;
   const bars = L ? (L.steps.length > 16 ? [L.steps.slice(0, 16), L.steps.slice(16)] : [L.steps]) : [];
@@ -283,7 +283,7 @@ export function render(){
   $('ga4').value = S.a4;                                            // the tuning: one setting, for every mode
   // sound, meter and grouping
   document.querySelectorAll('#soundsw [data-sound]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sound === snd));
-  if(S.beat){ $('mbeat').value = beatOf(S.beat).id; $('mkit').value = kitOf(S.kit).id; }   // (the beat's note shows on the Click panel, as a feel's does)
+  if(S.beat){ $('mbeat').value = beatOf(S.beat).base; $('mkit').value = kitOf(S.kit).id; }   // (the beat's note shows on the Click panel, as a feel's does)
   document.querySelectorAll('#meters [data-meter]').forEach(b => b.setAttribute('aria-pressed', b.dataset.meter === String(M.top)));
   const gs = $('groups'), gkey = M.top + '/' + M.group; gs.hidden = !click || M.choices.length < 2;
   if(gs.dataset.key !== gkey){ gs.dataset.key = gkey; gs.innerHTML = M.choices.map(c => `<button class="btn" data-group="${c}" aria-pressed="${c === M.group}">${[...c].join('+')}</button>`).join(''); }

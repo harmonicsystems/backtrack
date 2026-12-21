@@ -7,6 +7,7 @@
     {"id": "click", "name": "Click pattern and meter", "v": "v14", "shipped": "2026-09-25", "use": [{"change": ["click", "meter", "group", "cells", "count", "cvol"]}, {"panel": ["click"]}]},
     {"id": "progs", "name": "Built-in progressions", "v": "v24", "shipped": "2026-10-01", "use": [{"change": ["prog", "pbars"]}], "on": {"mode": "groove", "p": "^p(4|5|6|iv|mn|mi|bl|ch|ub|c4)(\\.|$)"}},
     {"id": "chords", "name": "Your own chords", "v": "v38", "shipped": "2026-11-17", "use": [{"change": ["pcust", "pname"]}, {"panel": ["chords"]}, {"e": "desk", "where": {"what": "^chords$"}}], "on": {"mode": "groove", "p": "^px"}},
+    {"id": "beatedit", "name": "Edited drum machine beats", "v": "v140", "shipped": "2026-12-21", "use": [{"change": ["beat"], "match": "[a-z]-"}], "on": {"mode": "groove", "p": "^g[a-z]+-"}},
     {"id": "quals", "name": "7ths, 9ths and other chord qualities", "v": "v84", "shipped": "2026-12-11", "use": [{"change": ["pcust"], "match": "[0-9ab][owsdjnhvxklp]"}], "on": {"mode": "groove", "p": "^px[0-9abm]*[owsdjnhvxklp]"}},
     {"id": "ladder", "name": "The ladder", "v": "v34", "shipped": "2026-11-17", "use": [{"change": ["lscale", "lspan", "tlad", "tlbars"]}, {"panel": ["tladder"]}], "on": {"p": "^(pld|u[a-z])"}},
     {"id": "synth", "name": "Synth sound (notes, tone, octave)", "v": "v31", "shipped": "2026-10-01", "use": [{"change": ["snotes", "stone", "soct", "stemp", "dsrc"]}, {"panel": ["synth"]}], "on": {"p": "^ys$"}},

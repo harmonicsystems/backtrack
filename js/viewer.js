@@ -133,7 +133,7 @@ function stickNote(){
   if(!isStick(V.style) || breathing()) return;
   const id = setupOf(S).beat, k = id || '-'; if(k === noteKey) return; noteKey = k;
   const s = id && stickingOf(id);
-  $('vsticknote').textContent = s ? `${beatOf(id).name}: ${howText(s.how)}.${s.note ? ' ' + s.note : ''}` : 'Sticking shows with a Machine beat: Setup ▸ Groove ▸ Sound ▸ Machine.';
+  $('vsticknote').textContent = s ? `${beatOf(id).name}: ${howText(s.how)}.${s.note ? ' ' + s.note : ''}` : id && beatOf(id) && beatOf(id).edited ? 'Sticking shows the beats as they come. This one is edited: Original on the Drum tab puts it back.' : 'Sticking shows with a Machine beat: Setup ▸ Groove ▸ Sound ▸ Machine.';
 }
 const step = d => breathing() ? setView({ bstyle: BKEYS[(BKEYS.indexOf(V.bstyle) + d + BKEYS.length) % BKEYS.length] })
   : setView({ style: VKEYS[(VKEYS.indexOf(V.style) + d + VKEYS.length) % VKEYS.length] });

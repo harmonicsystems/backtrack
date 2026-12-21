@@ -118,3 +118,20 @@ test('an old Tune link opens Groove in its key, from the last Groove setup', () 
   applyPreset('t-E');
   assert.equal(presetString(), '96-E');
 });
+
+test('An edited machine beat travels in the link and reads back step for step', async () => {
+  const { beatId, beatOf, BEATS } = await import('../js/machine.js');
+  const funk = beatOf('funk'), lanes = { ...funk.lanes, kick:'X.x.X.....x..x..', perc2:'g...x...X.......' };
+  const id = beatId('funk', lanes);
+  assert.match(id, /^funk-/);
+  const B = beatOf(id);
+  assert.equal(B.base, 'funk'); assert.equal(B.swing, funk.swing); assert.ok(B.edited);
+  for(const l of Object.keys(lanes)) assert.equal(B.lanes[l], lanes[l]);
+  assert.equal(beatId('funk', funk.lanes), 'funk');                    // back to the original: the plain id
+  for(const b of BEATS) assert.equal(beatId(b.id, b.lanes), b.id);
+  assert.equal(beatOf('funk-').hits.length, 0);                        // every step cleared
+  assert.equal(beatOf('nope-0'), undefined);
+  applyPreset(`c120-C/g${id}.909`);
+  assert.equal(S.beat, id); assert.equal(S.kit, '909');
+  assert.equal(presetString(), `c120-C/g${id}.909`);
+});

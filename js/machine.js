@@ -42,7 +42,40 @@ export const BEATS = [
   ['folk', 'Folk rock', 'Folk', 100, 50, { kick:'X.....x.X.......', snare:'....X.......X...', perc1:'x.x.x.x.x.x.x.x.' }, 'A tambourine keeping eighths like a strummed guitar, kick and snare kept simple under it.'],
   ['stomp', 'Stomp and clap', 'Stomp', 88, 50, { kick:'X.......X.......', clap:'....X.......X...' }, 'Feet on 1 and 3, hands on 2 and 4: the groove a room full of people can play.'],
 ].map(([id, name, short, bpm, swing, lanes, note]) => ({ id, name, short, bpm, swing, lanes, note, hits: hitsOf(lanes) }));
-export const beatOf = id => BEATS.find(b => b.id === id);
+for(const b of BEATS) b.base = b.id;
+// ---- Edited beats (2026-12-21, David: "Could we make the Drum machine patterns editable?"). An edited beat is its
+//      own id, so it travels everywhere a beat does (S.beat, the timeline's setup, links, Recents, favorites, Save as
+//      audio and MIDI) with nothing else to carry: `<base>-<lanes>`, the beat it started from (its swing, name and
+//      usual bpm) and then, for each lane with a hit, the lane's index in LANES and 8 hex digits (16 steps × 2 bits:
+//      0 rest · 1 ghost · 2 hit · 3 accent, step 1 first). `funk-0c08...`; a beat with every step cleared is `funk-`.
+const CODE = ['.', 'g', 'x', 'X'];
+export function beatId(base, lanes){
+  const B = BEATS.find(b => b.id === base); if(!B) return '';
+  const norm = l => (l || '').padEnd(16, '.').slice(0, 16).replace(/[^gxX]/g, '.');
+  if(LANES.every(l => norm(lanes[l]) === norm(B.lanes[l]))) return B.id;      // back where it started: the beat itself
+  let out = '';
+  LANES.forEach((l, i) => { const st = norm(lanes[l]); if(!/[gxX]/.test(st)) return;
+    let n = 0; for(let k = 0; k < 16; k++) n = n * 4 + CODE.indexOf(st[k]);
+    out += i + n.toString(16).padStart(8, '0'); });
+  return B.id + '-' + out;
+}
+const edits = {};
+export function beatOf(id){
+  if(!id) return undefined;
+  const B = BEATS.find(b => b.id === id); if(B) return B;
+  if(id in edits) return edits[id];
+  const m = /^([a-z]+)-((?:\d[0-9a-f]{8})*)$/.exec(id), from = m && BEATS.find(b => b.id === m[1]);
+  if(!from) return edits[id] = undefined;
+  const lanes = {};
+  for(const [, i, hx] of m[2].matchAll(/(\d)([0-9a-f]{8})/g)){
+    if(!LANES[+i]) continue; let n = parseInt(hx, 16), st = '';
+    for(let k = 0; k < 16; k++){ st = CODE[n & 3] + st; n >>>= 2; }
+    lanes[LANES[+i]] = st;
+  }
+  return edits[id] = { ...from, id, base: from.id, edited: true, name: from.name + ', edited', short: from.short + '*', lanes, hits: hitsOf(lanes),
+                       note: `Your edit of ${from.name}. Original on the Drum tab puts it back.` };
+}
+export const baseBeat = id => { const B = beatOf(id); return B ? B.base : ''; };
 
 // The machines, oldest first: each lane's file inside the archive.org zip (Drum Keys' app/machines.js picks, checked there
 // against the collection; the cymbal lane uses the ride, gentler than a crash for practice). A lane a machine lacks is

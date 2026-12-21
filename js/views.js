@@ -330,10 +330,10 @@ function wrap(g, text, w){
   if(line) out.push(line);
   if(wraps.size > 32) wraps.clear(); wraps.set(key, out); return out;
 }
-function noBeat(g, W, H){
+function noBeat(g, W, H, F){
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 1; g.fillStyle = P.muted;
   const fs = H < 150 ? 12 : Math.max(13, Math.min(18, W/28)); g.font = font(400, fs);
-  wrap(g, 'Sticking shows with a Machine beat: Setup ▸ Groove ▸ Sound ▸ Machine.', W*.86).forEach((l, k, a) => g.fillText(l, W/2, H/2 + (k - (a.length - 1)/2)*fs*1.4));
+  wrap(g, F.tl && beatOf(F.tl.setup.beat) && beatOf(F.tl.setup.beat).edited ? 'Sticking shows the beats as they come. This one is edited: Original on the Drum tab puts it back.' : 'Sticking shows with a Machine beat: Setup ▸ Groove ▸ Sound ▸ Machine.', W*.86).forEach((l, k, a) => g.fillText(l, W/2, H/2 + (k - (a.length - 1)/2)*fs*1.4));
 }
 // the beat's sticking and the moment in the bar: tau in sixteenths (0..16; -1 when nothing runs) and cur, the step
 // sounding (a swung step lights at its own late onset, so the even step before it holds until then), amp the onset's
@@ -381,7 +381,7 @@ function stickFoot(g, cx, top, w, fs, S, key){
   for(let k = 0; k < lines.length; k++) g.fillText(lines[k], cx, y + k*lh);
 }
 DRAW.sticks = function(g, W, H, F){
-  const N = stickNow(F); if(!N) return noBeat(g, W, H);
+  const N = stickNow(F); if(!N) return noBeat(g, W, H, F);
   const S = N.S, small = H < 150, fs = Math.max(11, Math.min(15, W/40)), head = small ? 0 : fs*2.2, foot = small ? 0 : S.note ? fs*4.6 : fs*1.8;
   if(!small){ g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = P.muted; g.font = font(500, fs); g.fillText(`${N.name} · ${HOW[S.how]}`, W/2, head*.55); }
   stickCells(g, 0, head, W, H - head - foot, F, S, N.cur, 150);
@@ -532,7 +532,7 @@ DRAW.holes = (g, W, H, F) => drawWind(g, W, H, F.wind, P);
 DRAW.hchord = DRAW.holes;
 
 DRAW.kit = function(g, W, H, F){
-  const N = stickNow(F); if(!N) return noBeat(g, W, H);
+  const N = stickNow(F); if(!N) return noBeat(g, W, H, F);
   const S = N.S, small = H < 150, fs = Math.max(11, Math.min(15, W/40)), head = small ? 0 : fs*2.2, pad = small ? 3 : Math.max(8, Math.min(14, W*.03));
   const foot = small ? 0 : S.note ? fs*4.6 : fs*1.8, key = 'R L hands · K kick · F hi-hat foot', title = `${N.name} · ${HOW[S.how]}`;
   const top = (cx, y, mw) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 1; g.fillStyle = P.muted; g.font = font(500, fs); g.fillText(title, cx, y + head*.55, mw); };
@@ -632,7 +632,7 @@ function drawBody(g, x0, y0, u, uy, F, N, small){
   g.globalAlpha = 1; g.lineCap = 'butt'; g.lineJoin = 'miter';
 }
 DRAW.body = function(g, W, H, F){
-  const N = stickNow(F); if(!N) return noBeat(g, W, H);
+  const N = stickNow(F); if(!N) return noBeat(g, W, H, F);
   const S = N.S, small = H < 150, fs = Math.max(11, Math.min(15, W/40)), head = small ? 0 : fs*2.2, pad = small ? 3 : Math.max(8, Math.min(14, W*.03));
   const key = 'Trunk: the bar · head: the beat · limbs: the strokes, higher is louder', title = `${N.name} · ${HOW[S.how]}`;
   const top = (cx, y, mw) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 1; g.fillStyle = P.muted; g.font = font(500, fs); g.fillText(title, cx, y + head*.55, mw); };
@@ -661,7 +661,7 @@ const QUADS = [['L', 0, 0, 'L hand'], ['R', 1, 0, 'R hand'], ['F', 0, 1, 'L foot
 // how loud the limb plays step i: 0 rests, else the level (ghost < .5, accent ≥ 1)
 const limbLv = (st, h) => h === 'R' ? (st.R ? st.rl : 0) : h === 'L' ? (st.L ? st.ll : 0) : h === 'K' ? st.K : st.F ? .8 : 0;
 DRAW.quad = function(g, W, H, F){
-  const N = stickNow(F); if(!N) return noBeat(g, W, H);
+  const N = stickNow(F); if(!N) return noBeat(g, W, H, F);
   const S = N.S, small = H < 150, fs = Math.max(11, Math.min(15, W/40)), head = small ? 0 : fs*2.2, foot = small ? 0 : S.note ? fs*4.6 : fs*1.8;
   const pad = small ? 2 : Math.max(6, Math.min(12, W*.025)), gap = small ? 4 : Math.max(10, Math.min(22, W*.04));
   if(!small){ g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 1; g.fillStyle = P.muted; g.font = font(500, fs); g.fillText(`${N.name} · ${HOW[S.how]}`, W/2, head*.55, W - 2*pad); }
