@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>About BackTrack</title>
+<meta name="description" content="A listening tour for anyone curious about sound: short examples to tap and hear, and a plain-language glossary.">
+<meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* The app's tokens (as sound.html), so the page reads as part of BackTrack in day and night. */
+:root{
+  color-scheme:light dark; --font:'Inter',system-ui,-apple-system,sans-serif;
+  --primary:#326AB2; --primary-soft:#EAF0F6; --on-primary:#FFFFFF; --hit:#C74739;
+  --bg:#FBFBFC; --bg-raised:#F3F4F6; --surface:#FFFFFF; --text:#212426; --text-muted:#62676E; --line:#DADCDF;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="night"]){
+  --primary:#6F9BD6; --primary-soft:#1B2638; --on-primary:#0B1220; --hit:#E5806F;
+  --bg:#121417; --bg-raised:#181B1F; --surface:#1A1C20; --text:#E4E6EA; --text-muted:#9DA2AA; --line:#343940;
+}}
+:root[data-theme="night"]{
+  color-scheme:dark; --primary:#C0473A; --primary-soft:#2A0F0C; --on-primary:#0B0505; --hit:#F0705E;
+  --bg:#070404; --bg-raised:#0E0707; --surface:#100808; --text:#CC5144; --text-muted:#A04A3E; --line:#3A1914;
+}
+*{ box-sizing:border-box; min-width:0; }
+html{ background:var(--bg); color:var(--text); font:17px/1.5 var(--font); -webkit-text-size-adjust:100%; scroll-padding-top:calc(64px + env(safe-area-inset-top)); }
+body{ margin:0; padding:max(16px, env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom)); }
+main{ max-width:680px; margin:0 auto; }
+a{ color:var(--primary); }
+button{ font:inherit; color:inherit; cursor:pointer; }
+:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+.back{ display:inline-block; padding:8px 0; text-decoration:none; font-weight:500; font-size:16px; }
+h1{ font-size:34px; line-height:1.1; letter-spacing:-.03em; margin:8px 0 14px; }
+h2{ font-size:26px; line-height:1.2; letter-spacing:-.025em; margin:0; }
+h3{ font-size:20px; line-height:1.25; letter-spacing:-.015em; margin:0 0 6px; }
+p{ margin:0 0 12px; text-wrap:pretty; }
+.muted{ color:var(--text-muted); }
+/* where you are: four kinds of example, then the words */
+.jump{ position:sticky; top:0; z-index:2; margin:20px -16px 0; padding:calc(8px + env(safe-area-inset-top)) 16px 8px; background:var(--bg); border-bottom:1px solid var(--line); }
+.jump div{ max-width:680px; margin:0 auto; display:grid; grid-template-columns:repeat(5, auto); justify-content:space-between; }
+.jump a{ min-height:40px; display:grid; place-items:center; padding:0 8px; font-weight:600; font-size:15px; text-decoration:none; color:var(--text-muted); border-radius:8px; }
+.jump a[aria-current]{ color:var(--primary); background:var(--primary-soft); }
+/* five to start with */
+.tour{ list-style:none; margin:14px 0 0; padding:0; border-top:1px solid var(--line); }
+.tour a{ display:grid; grid-template-columns:1fr auto; gap:0 12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); text-decoration:none; color:var(--text); }
+.tour b{ font-weight:600; } .tour span{ grid-column:1; color:var(--text-muted); font-size:15px; }
+.tour i{ grid-row:1 / span 2; grid-column:2; font-style:normal; color:var(--primary); }
+.sec{ padding-top:36px; }
+.sec > p{ color:var(--text-muted); margin:2px 0 0; }
+.ex{ padding:22px 0 20px; border-bottom:1px solid var(--line); }
+.pic{ background:var(--bg-raised); border-radius:12px; padding:10px; margin:0 0 10px; }
+.pic svg{ display:block; width:100%; height:auto; }
+.opts{ display:flex; flex-wrap:wrap; gap:8px; }
+.opts button{ min-height:44px; padding:0 14px 0 11px; border-radius:22px; border:1px solid var(--line); background:var(--surface); font-weight:600; font-size:15px; display:inline-flex; align-items:center; gap:7px; }
+.opts svg{ width:11px; height:12px; fill:var(--primary); flex:none; }
+.opts [aria-current]{ border-color:var(--primary); background:var(--primary-soft); }
+.opts .on{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); } .opts .on svg{ fill:currentColor; }
+.cap{ margin:12px 0 8px; }
+.foot{ display:flex; flex-wrap:wrap; gap:0 14px; font-size:15px; color:var(--text-muted); }
+.foot a{ padding:5px 0; } .foot .word{ color:var(--text-muted); text-underline-offset:3px; text-decoration-color:var(--line); }
+.foot .more{ margin-left:auto; font-weight:500; text-decoration:none; }
+/* the pictures */
+.pic text{ font:600 13px var(--font); fill:var(--text); } .pic .sm{ font-weight:500; font-size:11px; fill:var(--text-muted); } .pic .big{ font-size:22px; font-weight:700; }
+.pic .ln{ fill:none; stroke:var(--primary); stroke-width:2.5; stroke-linejoin:round; } .pic .dash{ stroke-width:1.5; stroke-dasharray:4 4; }
+.pic .ax{ fill:none; stroke:var(--line); } .pic .ax2{ fill:none; stroke:var(--text-muted); opacity:.6; }
+.pic .bar, .pic .solid, .pic .dot{ fill:var(--primary); } .pic .no{ fill:var(--line); }
+.pic .fill{ fill:var(--primary); opacity:.55; } .pic .fuzz{ fill:var(--primary); opacity:.4; } .pic .stem{ stroke:var(--primary); stroke-width:3; stroke-linecap:round; }
+.pic .soft{ opacity:.55; } .pic .dot.on{ fill:var(--hit); opacity:1; }
+.pic .key rect{ fill:var(--surface); stroke:var(--text-muted); stroke-width:.75; } .pic .blk rect{ fill:var(--text-muted); }
+.pic .key.hit rect{ fill:var(--primary-soft); stroke:var(--primary); stroke-width:2; } .pic .key.on rect{ fill:var(--hit); stroke:var(--hit); } .pic .key.on text{ fill:var(--bg); }
+.pic .box rect, .pic .step rect{ fill:var(--primary-soft); stroke:var(--primary); stroke-width:1.5; }
+.pic .box.on rect, .pic .step.on rect{ fill:var(--hit); stroke:var(--hit); } .pic .box.on text{ fill:var(--bg); }
+.pic .lip{ fill:var(--hit); opacity:.75; } .pic .gap{ fill:var(--bg); stroke:var(--hit); }
+/* the words */
+#q{ width:100%; height:46px; margin:14px 0 4px; padding:0 14px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--text); font:16px var(--font); }
+dl{ margin:0; }
+.w{ display:grid; grid-template-columns:1fr auto; gap:0 12px; padding:12px 0; border-bottom:1px solid var(--line); align-items:start; }
+.w:target{ background:var(--primary-soft); box-shadow:-8px 0 0 var(--primary-soft), 8px 0 0 var(--primary-soft); }
+dt{ font-weight:600; } dt small{ font-weight:500; font-size:13px; color:var(--primary); margin-left:6px; } dd{ margin:0; grid-column:1; color:var(--text-muted); font-size:16px; }
+.w .hear{ grid-column:2; grid-row:1 / span 2; min-height:44px; padding:0 12px; border-radius:22px; border:1px solid var(--line); background:var(--surface); font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+.w .hear svg{ width:10px; height:11px; fill:var(--primary); } .w .hear.on{ background:var(--primary); color:var(--on-primary); border-color:var(--primary); } .w .hear.on svg{ fill:currentColor; }
+.end{ padding-top:32px; }
+.end ul{ padding-left:20px; margin:0 0 12px; } .end li{ margin-bottom:6px; }
+@media (max-width:360px){ body{ padding-left:12px; padding-right:12px; } .jump{ margin-left:-12px; margin-right:-12px; padding-left:8px; padding-right:8px; } .jump a{ padding:0 6px; font-size:14px; } h1{ font-size:30px; } }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">‹ BackTrack</a>
+<h1>About BackTrack</h1>
+<!-- David's opening goes here: these two sentences are a plain stand-in for his own words. -->
+<p>BackTrack plays a beat and holds a note, so there is always something to practice with, and it draws what you’re hearing. This page is about the hearing part. You don’t need to read music or play anything.</p>
+<p class="muted">Tap a button to hear it. Nothing plays until you do, and only one sound plays at a time. Good headphones help, and any phone will do.</p>
+<p class="muted">A few parts of BackTrack, like Sing, ask to use your microphone so they can show you your own note. BackTrack listens in the moment. It never records your voice or sends it anywhere, and this page doesn’t use the microphone at all.</p>
+
+<section aria-labelledby="t5">
+<h3 id="t5" style="margin-top:26px">Five to start with</h3>
+<p class="muted" style="margin:0">Better with someone beside you. Each one has a question to ask them.</p>
+<ol class="tour" id="tour"></ol>
+</section>
+
+<nav class="jump" aria-label="On this page"><div id="jump"></div></nav>
+<div id="secs"></div>
+
+<section class="sec" id="words" aria-labelledby="hw">
+<h2 id="hw">Words</h2>
+<p>What musicians and sound people mean when they say these things.</p>
+<input id="q" type="search" placeholder="Find a word" aria-label="Find a word" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+<p class="muted" id="none" hidden>No word like that here yet.</p>
+<dl id="gloss"></dl>
+</section>
+
+<section class="end">
+<h3>Keep going</h3>
+<ul>
+<li><a href="./">Open BackTrack</a> and press the circle.</li>
+<li><a href="sound.html">How sound moves</a>: draw your own harmonics and see two notes beat.</li>
+<li><a href="timbre-lab.html">Timbre lab</a>: the color of a sound, as an orb.</li>
+<li><a href="formant-lab.html">Formant lab</a>: your own vowels, live. It uses the microphone and records nothing.</li>
+</ul>
+<p class="muted">Every sound here is made by your device as you tap. The voices are synthesized too: their vowels come from published averages of real speakers, among them Hillenbrand and colleagues (1995) for American English.</p>
+</section>
+</main>
+
+<script type="module">
+import { EXAMPLES, SECTIONS, TOUR, exampleOf } from './js/ear.js';
+import { wordOf, sorted, find } from './js/glossary.js';
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if(cls) e.className = cls; if(html != null) e.innerHTML = html; return e; };   // (only this page's own text)
+const PLAY = '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 0.5L10.5 6L1 11.5Z"/></svg>', STOP = '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1.5H10V10.5H1Z"/></svg>';
+
+/* ---------- one sound at a time, on one context that closes when nothing has played for a while (as the app's does) ---------- */
+let ctx = null, now = null, closer = 0;
+function engine(){
+  clearTimeout(closer);
+  if(ctx && ctx.state !== 'closed' && ctx.state !== 'interrupted') return ctx;
+  try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}   // iOS: play with the ringer switch off
+  return ctx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function stop(){
+  if(!now) return;
+  const n = now, t = ctx.currentTime; now = null;
+  cancelAnimationFrame(n.raf); clearTimeout(n.timer);
+  n.g.gain.setValueAtTime(1, t); n.g.gain.linearRampToValueAtTime(0, t + .04); setTimeout(() => n.g.disconnect(), 120);
+  n.lit.forEach(e => e.classList.remove('on')); n.off();
+  closer = setTimeout(() => { if(!now && ctx){ ctx.close().catch(() => {}); ctx = null; } }, 5000);
+}
+// opt: what to play · host: the picture whose parts light (or null) · on/off: the button that started it
+async function play(opt, host, on, off){
+  stop();
+  const c = engine(), me = now = { g:c.createGain(), lit:[], off, raf:0, timer:0 };
+  on();
+  try{ await c.resume(); }catch(e){}
+  if(now !== me) return;                                                   // stopped, or another sound, while it woke up
+  me.g.connect(c.destination);
+  const t0 = c.currentTime + .06, { dur, marks } = opt.play(c, me.g, t0);
+  let i = 0;
+  const late = Math.min(.4, c.outputLatency || c.baseLatency || 0);
+  const tick = () => {
+    if(now !== me) return;
+    const t = c.currentTime - t0 - late; let hit = null;
+    while(i < marks.length && marks[i][0] <= t) hit = marks[i++];
+    if(hit && host){ me.lit.forEach(e => e.classList.remove('on')); me.lit = hit[1].map(k => host.querySelector(`[data-i="${k}"]`)).filter(Boolean); me.lit.forEach(e => e.classList.add('on')); }
+    if(t > dur) stop(); else me.raf = requestAnimationFrame(tick);
+  };
+  if(marks.length && host) tick();
+  me.timer = setTimeout(() => { if(now === me) stop(); }, (dur + .06 + late) * 1000 + 150);
+}
+const quiet = () => { stop(); clearTimeout(closer); if(ctx){ const c = ctx; ctx = null; setTimeout(() => c.close().catch(() => {}), 60); } };
+addEventListener('pagehide', quiet);
+document.addEventListener('visibilitychange', () => { if(document.hidden) quiet(); });
+
+/* ---------- the examples ---------- */
+for(const [id, name, line] of SECTIONS){
+  const s = el('section', 'sec'); s.id = id; s.append(el('h2', '', name), el('p', '', line));
+  for(const e of EXAMPLES.filter(x => x.sec === id)) s.append(card(e));
+  $('secs').append(s);
+}
+function card(e){
+  const a = el('article', 'ex'); a.id = 'x-' + e.id;
+  const pic = el('div', 'pic'), opts = el('div', 'opts'), cap = el('p', 'cap'); cap.setAttribute('aria-live', 'polite');
+  opts.setAttribute('role', 'group'); opts.setAttribute('aria-label', e.title);
+  let cur = -1;
+  const show = i => { if(cur === i) return; cur = i; pic.innerHTML = e.opts[i].pic(); cap.textContent = e.opts[i].cap; bs.forEach((b, k) => k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
+  const face = (b, i, on) => { b.innerHTML = (on ? STOP : PLAY) + e.opts[i].l; b.classList.toggle('on', on); b.setAttribute('aria-label', `${on ? 'Stop' : 'Play'} ${e.opts[i].l}`); };
+  const bs = e.opts.map((o, i) => { const b = el('button'); b.type = 'button'; face(b, i, false);
+    b.addEventListener('click', () => { if(b.classList.contains('on')){ stop(); return; } show(i); play(o, pic, () => face(b, i, true), () => face(b, i, false)); });
+    opts.append(b); return b; });
+  show(0);
+  const foot = el('div', 'foot');
+  for(const w of e.words){ const l = el('a', 'word', wordOf(w)[1].replace(/ \(.*/, '')); l.href = '#w-' + w; foot.append(l); }
+  if(e.more){ const l = el('a', 'more', e.more[0] + ' ›'); l.href = e.more[1]; foot.append(l); }
+  a.append(el('h3', '', e.title), el('p', '', e.text), pic, opts, cap, foot);
+  return a;
+}
+for(const [id, line, ask] of TOUR){ const li = el('li'), l = el('a', '', `<b>${line}</b><span>${ask}</span><i aria-hidden="true">›</i>`); l.href = '#x-' + id; li.append(l); $('tour').append(li); }
+
+/* ---------- the words ---------- */
+const rows = new Map(sorted().map(w => {
+  const [id, name, def, hear, own] = w, r = el('div', 'w'); r.id = 'w-' + id;
+  r.append(el('dt', '', name + (own ? '<small>in BackTrack</small>' : '')), el('dd', '', def));
+  if(hear){
+    const [x, i] = hear.split('.'), o = exampleOf(x).opts[+i], b = el('button', 'hear', PLAY + 'Hear'); b.type = 'button'; b.setAttribute('aria-label', 'Hear ' + name);
+    const face = on => { b.innerHTML = on ? STOP + 'Stop' : PLAY + 'Hear'; b.classList.toggle('on', on); b.setAttribute('aria-label', (on ? 'Stop ' : 'Hear ') + name); };
+    b.addEventListener('click', () => { if(b.classList.contains('on')) stop(); else play(o, null, () => face(true), () => face(false)); });
+    const dd = el('dd'); dd.append(b); dd.style.display = 'contents'; r.append(dd);
+  }
+  return [id, r];
+}));
+function list(){ const hits = find($('q').value); $('gloss').replaceChildren(...hits.map(w => rows.get(w[0]))); $('none').hidden = !!hits.length; }
+$('q').addEventListener('input', list); $('q').addEventListener('keydown', e => { if(e.key === 'Enter') $('q').blur(); });
+list();
+document.addEventListener('click', e => { const l = e.target.closest('a[href^="#w-"]'); if(l && $('q').value){ $('q').value = ''; list(); } });   // a word that a search was hiding
+
+/* ---------- where you are ---------- */
+const links = [...SECTIONS.map(s => [s[0], s[1]]), ['words', 'Words']].map(([id, name]) => { const l = el('a', '', name); l.href = '#' + id; $('jump').append(l); return [$(id), l]; });
+function here(){ let c = null; for(const [s, l] of links){ l.removeAttribute('aria-current'); if(s.getBoundingClientRect().top < innerHeight * .4) c = l; } if(c) c.setAttribute('aria-current', 'true'); }
+let queued = false; addEventListener('scroll', () => { if(!queued){ queued = true; requestAnimationFrame(() => { queued = false; here(); }); } }, { passive:true });
+here();
+if(location.hash.length > 1){ const t = document.getElementById(location.hash.slice(1)); if(t) t.scrollIntoView(); }   // the page is built after the browser looked for it
+</script>
+</body>
+</html>
