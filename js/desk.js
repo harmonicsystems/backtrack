@@ -18,7 +18,7 @@ import { NOTES, TONES, levelsOf, partialScale } from './synth.js';
 import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf, LANGS, langOf, showLangs, SETS, setOf, traits, nearSets, SORTS, shapeOf } from './vowel.js';
 
 import { track } from './usage.js';
-import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes, synthVoicing, synthSpec, pcName } from './state.js';
+import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes, synthVoicing, synthSpec, pcName, noiseName } from './state.js';
 import { sweepRun, sweepHold, sweepOff, sweepNow, sweepKeep, droneSounding, beatSet, beatOff, ctx as actx } from './audio.js';
 import { chordNow } from './staff.js';
 import { clock } from './groove.js';
@@ -29,7 +29,7 @@ import { initNoiseDesk } from './ndesk.js';
 import { SPONDEES, WIDEST, kindOf, walk, patternOf, wordsIn, spondeeOf } from './spondee.js';
 import { chordsPanel } from './cpad.js';
 import { drumPanel } from './drumtab.js';
-import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab } from './dtabs.js';
+import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab, withNoise } from './dtabs.js';
 import { createScope, drawScope, PAGE_BARS, PAGE_COLS } from './scope.js';
 import { createMeters, createKeys, drawMeters, drawLoud, drawKeys, noteName } from './meters.js';
 
@@ -91,7 +91,7 @@ function proxy(target, cls, html, label){
 // transport reads the same whichever picture shows (David, 2026-12-15: "make the transport bar consistent across any
 // visual display settings"). The full screen's Setup opens the sheet over the picture and its play/stop is a tap on the
 // picture, as the view's own controls are, so a stop there keeps the picture (still) and a start comes `via: 'full'`.
-function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
+function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go', view = null){
   const s = el('section', 'dstrip'); s.id = id; s.setAttribute('aria-label', 'Transport');
   const r1 = el('div', 'drow'), r2 = el('div', 'drow');
   const kv = el('span', 'dval'), bv = el('span', 'dval');
@@ -109,7 +109,7 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
   g1.append(kdn, kpick, kup); g2.append(tdn, bv, tup);
   const setup = proxy(setupId, 'dbtn dsetup', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>Setup', 'Open Setup');
   const sing = proxy('qsing', 'dbtn dsing', '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>', 'Sing: your voice as an orb');
-  r1.append(g1, sing, setup, g2);
+  r1.append(g1, sing, setup, ...(view ? [view.node] : []), g2); if(view) s.append(view.menu);
   const a4 = mirrorSel('ga4', '', 'dsel dtune');
   const shuf = proxy('shufbtn', 'dbtn dshuf', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg>', 'Shuffle: deal');
   const genre = mirrorSel('shufsel', '', 'dsel dgenre');
@@ -122,7 +122,7 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go'){
     bv.innerHTML = ''; bv.append($('qbpm').firstChild ? $('qbpm').firstChild.textContent : '', el('small', null, 'bpm'));
     kdn.setAttribute('aria-label', $('qkeydn').getAttribute('aria-label')); kup.setAttribute('aria-label', $('qkeyup').getAttribute('aria-label'));
     tdn.disabled = $('qbpmdn').disabled; tup.disabled = $('qbpmup').disabled;
-    a4.sync(); genre.sync();
+    a4.sync(); genre.sync(); if(view) view.sync();
     ref.lastChild.textContent = $('qrefv').textContent; ref.classList.toggle('on', $('qref').classList.contains('on')); ref.disabled = $('qref').disabled;
     const run = document.body.dataset.running === 'true';
     go.setAttribute('aria-label', run ? 'Stop' : 'Start'); go.dataset.run = run;
@@ -137,8 +137,9 @@ const CHANNELS = [
   { id:'bass', name:'Bass', level:'bvol', sel:'bline', color:'var(--ch-bass)' },
   { id:'drone', name:'Drone', level:'wvol', sel:'wash', color:'var(--ch-drone)' },
   { id:'arp', name:'Arp', level:'avol', sel:'apat', color:'var(--ch-arp)' },
+  { id:'noise', name:'Noise', level:'nvol', color:'var(--ch-noise)', note: () => S.nlay === '1' ? noiseName() : 'Off' },
 ];
-// (solo is Groove's: the Noise Desk's two channels, added by ndesk.js through channel(), only mute)
+// (solo is the Desk's: Rest's two channels, added by ndesk.js through channel(), only mute)
 const EXTRA = [];
 const silenced = id => store.solo && CHANNELS.some(c => c.id === id) ? store.solo !== id : store.muted.includes(id);
 
@@ -969,7 +970,9 @@ function chordLine(id){
 function headLine(){
   const h = el('p', 'dhead');
   const sync = () => { const d = describe(S); const t = d.long + (d.kit ? ' · ' + d.kit : '');
-    const a = $('partist').textContent; if(h.dataset.t !== t + a){ h.dataset.t = t + a; h.replaceChildren(el('b', null, t), document.createTextNode(' · ' + a)); } };
+    const a = $('partist').textContent; if(h.dataset.t === t + a) return; h.dataset.t = t + a;
+    const n = S.nlay === '1' && a.endsWith(noiseName()) ? noiseName() : '';                                 // the noise under it, in its own colour
+    h.replaceChildren(el('b', null, t), document.createTextNode(' · ' + a.slice(0, a.length - n.length)), ...(n ? [el('b', 'dhn', n)] : [])); };
   return { node:h, sync };
 }
 
@@ -1077,52 +1080,50 @@ function focusView(){
 }
 const beatsStopped = () => S.sound === 'click' ? meterOf(S.meter, S.group).beats.length : 4;
 
-// ---- the workspace: Desk (building the accompaniment) or Focus (playing along). The same app underneath: switching
-//      keeps playback, the bar you're in and every setting. ----
-function spaceSwitch(set){
-  const w = el('div', 'seg dws'); w.id = 'dws'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Workspace');
-  for(const [k, n] of [['desk', 'Desk'], ['focus', 'Focus']]){ const b = el('button', null, n); b.type = 'button'; b.dataset.space = k;
-    b.addEventListener('click', () => { if(store.space !== k){ track('desk', { what:'space', tab:k }); set(k); } }); w.append(b); }
-  const sync = () => { for(const b of w.children) b.setAttribute('aria-pressed', b.dataset.space === store.space); };
-  return { node:w, sync };
-}
-
-// ---- the header (2026-12-19, v113, David chose "B, chords low": the top is one line, the source sits at the bottom).
-//      A mode menu where the name and the mode tabs were, and ⋯ for Night and Turn (6 and 0 taps in his first four
-//      days of the Desk). The menu clicks the mode tabs, so a mode change is the same as ever. ----
-function modeMenu(){
-  const f = el('label', 'dmode'), t = el('span', 'dmodev'), s = el('select'); s.id = 'dmode'; s.setAttribute('aria-label', 'Mode');
-  for(const b of $('modes').querySelectorAll('[data-mode]')){ const o = el('option', null, b.textContent.trim()); o.value = b.dataset.mode; s.append(o); }
-  f.append(t, s);
-  s.addEventListener('change', () => { const b = $('modes').querySelector(`[data-mode="${s.value}"]`); if(b) b.click(); sync(); });
-  const sync = () => { const on = $('modes').querySelector('[aria-pressed="true"]'), run = document.body.dataset.running === 'true';
-    if(on && s.value !== on.dataset.mode) s.value = on.dataset.mode;
-    const txt = on ? on.textContent.trim() : ''; if(t.textContent !== txt) t.textContent = txt;
-    s.disabled = run; f.classList.toggle('off', run); };
-  sync();
-  return { node:f, sync };
-}
-function moreMenu(editTabs, openOut){
-  const w = el('div', 'dmore'), b = el('button', 'btn icon dmorebtn', '⋯'), m = el('div', 'dmenu');
-  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night, Turn, What you hear, Edit tabs and Labs'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
-  m.hidden = true; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'More');
-  const open = on => { m.hidden = !on; b.setAttribute('aria-expanded', on); };
-  const item = (target, id, text) => { const x = el('button', 'dmitem', text); x.type = 'button'; x.id = id;
-    x.addEventListener('click', () => { $(target).click(); sync(); open(false); }); return x; };
-  const night = item('night', 'dmore-night', 'Night'), turn = item('turn', 'dmore-turn', 'Turn sideways');
-  const edit = el('button', 'dmitem', 'Edit tabs'); edit.type = 'button'; edit.id = 'dmore-tabs';
-  edit.addEventListener('click', () => { open(false); editTabs(); });
-  const outb = el('button', 'dmitem', 'What you hear'); outb.type = 'button'; outb.id = 'dmore-out';
-  outb.addEventListener('click', () => { open(false); openOut(); });
-  const labs = el('button', 'dmitem', 'Labs'); labs.type = 'button'; labs.id = 'dmore-labs';
-  labs.addEventListener('click', () => { open(false); openSheet('setup'); openSub('labs'); });
-  m.append(night, turn, outb, edit, labs); w.append(b, m);
+// ---- one button by the thumb (2026-12-21, David: "Can we do A with some other way to free up space at the top?", then
+//      "One button by your thumb"). The top row (mode, Desk | Focus, ⋯) is gone; this button in the strip opens a list
+//      upward: where you are (Desk, building the accompaniment · Focus, playing along · Rest, noise alone) and what ⋯
+//      had. Desk ↔ Focus keeps the playback, the bar and every setting; Rest is Noise mode, so what plays stops.
+//      `nav` is filled in by initDesk. ----
+const nav = { go(){}, editTabs(){}, openOut(){} };
+const placeNow = () => S.mode === 'noise' ? 'rest' : store.space === 'focus' ? 'focus' : 'desk';
+const VICONS = {
+  desk:'<path d="M5 3v14M10 3v14M15 3v14"/><circle cx="5" cy="12" r="1.9"/><circle cx="10" cy="7" r="1.9"/><circle cx="15" cy="13" r="1.9"/>',
+  focus:'<circle cx="10" cy="10" r="7"/><path d="M10 10V5.5"/>',
+  rest:'<path d="M16.5 12A7 7 0 0 1 8 3.5a7 7 0 1 0 8.5 8.5z"/>',
+  night:'<circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7 6 6M14 14l1.3 1.3M4.7 15.3 6 14M14 6l1.3-1.3"/>',
+  turn:'<rect x="3" y="6" width="14" height="8" rx="1.6"/>',
+  out:'<path d="M3 10h1.5M6.5 6.5v7M9.5 4v12M12.5 7v6M15.5 9v2"/>',
+  tabs:'<rect x="3" y="4" width="14" height="12" rx="1.6"/><path d="M3 8h14M8 4v4M13 4v4"/>',
+  labs:'<path d="M8 3h4M8.7 3v5L4.5 15.5A1.2 1.2 0 0 0 5.6 17h8.8a1.2 1.2 0 0 0 1.1-1.5L11.3 8V3"/>',
+};
+const vicon = k => `<svg viewBox="0 0 20 20" aria-hidden="true">${VICONS[k]}</svg>`;
+function viewMenu(id){
+  const b = el('button', 'dbtn dview'), m = el('div', 'dmenu dvmenu');
+  b.type = 'button'; b.id = id; b.setAttribute('aria-label', 'Desk, Focus, Rest, Night and more'); b.setAttribute('aria-expanded', 'false');
+  m.hidden = true; m.id = id + '-menu'; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'Where to, and more'); b.setAttribute('aria-controls', m.id);
+  const open = on => { if(on) sync(); m.hidden = !on; b.setAttribute('aria-expanded', on); if(on) fit(); };
+  // it sits over its bar; on a screen too short for that it comes down over the bar rather than run off the top
+  const fit = () => { const vh = document.documentElement.hasAttribute('data-turn') && innerHeight > innerWidth ? innerWidth : innerHeight, bar = m.offsetParent.offsetHeight;
+    m.style.maxHeight = vh - 16 + 'px'; m.style.bottom = Math.min(bar + 6, vh - 8 - m.offsetHeight) + 'px'; };
+  const item = (k, name, note, act) => { const x = el('button', 'dmitem'), n = el('small', null, note); x.type = 'button'; x.id = `${id}-${k}`; x.innerHTML = vicon(k); x.append(el('span', null, name), n);
+    x.addEventListener('click', () => { open(false); act(); }); m.append(x); return { x, n, note }; };
+  const places = [['desk', 'Desk', 'build it'], ['focus', 'Focus', 'chords, beat'], ['rest', 'Rest', 'noise only']].map(([k, n, w]) => [k, item(k, n, w, () => nav.go(k))]);
+  m.append(el('hr'));
+  const sw = ['night', 'turn'].map(k => [k, item(k, k === 'night' ? 'Night' : 'Turn sideways', '', () => $(k).click())]);
+  const desk = [item('out', 'What you hear', '', () => { track('desk', { what:'tab', tab:'out', via:'more' }); nav.openOut(); }), item('tabs', 'Edit tabs', '', () => nav.editTabs())];
+  item('labs', 'Labs', '', () => { openSheet('setup'); openSub('labs'); });
   b.addEventListener('click', () => open(m.hidden));
-  document.addEventListener('pointerdown', e => { if(!m.hidden && !w.contains(e.target)) open(false); }, true);
-  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.hidden){ open(false); b.focus(); } });
-  const sync = () => { night.setAttribute('aria-pressed', $('night').getAttribute('aria-pressed')); turn.setAttribute('aria-pressed', $('turn').getAttribute('aria-pressed')); edit.hidden = outb.hidden = document.body.dataset.mode !== 'groove'; };   // (the Noise Desk has its own tabs)
+  document.addEventListener('pointerdown', e => { if(!m.hidden && !m.contains(e.target) && !b.contains(e.target)) open(false); }, true);
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.hidden){ e.stopPropagation(); open(false); b.focus(); } }, true);
+  let shown = '';
+  const sync = () => { const at = placeNow();
+    if(shown !== at){ shown = at; b.innerHTML = vicon(at) + '<i aria-hidden="true"></i>'; }
+    for(const [k, i] of places){ i.x.setAttribute('aria-pressed', k === at); const t = k === at ? 'you are here' : i.note; if(i.n.textContent !== t) i.n.textContent = t; }
+    for(const [k, i] of sw){ const on = $(k).getAttribute('aria-pressed') === 'true'; i.x.setAttribute('aria-pressed', on); const t = on ? 'on' : 'off'; if(i.n.textContent !== t) i.n.textContent = t; }
+    for(const i of desk) i.x.hidden = at === 'rest'; };   // (they are the Desk's)
   sync();
-  return { node:w, sync };
+  return { node:b, menu:m, sync };
 }
 
 // ---- Output (2026-12-21, David chose the Waveform, then asked for the other two: "I want to be able to switch between
@@ -1260,7 +1261,7 @@ function tabEditor(list, change, done){
       if(shown) row.append(btn('up', 'dbtn', '↑', `${name}: earlier`, i === 0, () => moveTab(list(), id, -1)), btn('dn', 'dbtn', '↓', `${name}: later`, i === on.length - 1, () => moveTab(list(), id, 1)));
       row.append(t); return row;
     }));
-    note.textContent = full ? 'Five tabs fit. Turn one off to show another.' : 'Hiding a tab changes nothing you hear.';
+    note.textContent = full ? 'Six tabs fit. Turn one off to show another.' : 'Hiding a tab changes nothing you hear.';
     if(focus){ const b = rows.querySelector(`[data-k="${focus}"]`); (b && !b.disabled ? b : title).focus({ preventScroll:true }); }
   };
   return { node:box, open: () => { draw(); title.focus({ preventScroll:true }); } };
@@ -1277,6 +1278,7 @@ export function initDesk(){
   const drum = drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode });
   const out = outputPanel(createScope(), createMeters(), createKeys());
   panels.append(cpad.node, drum.node, mix, tape.node, drone.node, vowel.node, out.node);
+  if(!store.nseen){ store.tabs = withNoise(store.tabs); store.nseen = 1; }   // tabs chosen before there was a Noise tab get it once
   let shown = shownTabs(store.tabs), editing = false;
   const paint = () => { const t = editing ? 'edit' : store.tab; document.body.dataset.dtab = t;   // (the strip's chord line hides under Chords: the tab has them)
     for(const b of tabs.children) b.setAttribute('aria-pressed', b.dataset.t === t);
@@ -1286,25 +1288,26 @@ export function initDesk(){
     b.addEventListener('click', () => { if(store.tab !== t) track('desk', { what:'tab', tab:t }); showTab(t); soon(); }); return b; }));
   const setTabs = next => { if(next.join() === shown.join()) return; shown = next; store.tabs = next; if(!next.includes(store.tab)) store.tab = next[0]; keepStore(); drawTabs(); paint();
     track('desk', { what:'tabs', tab:next.join(' ') }); };
-  const editor = tabEditor(() => shown, setTabs, () => { showTab(store.tab); $('dmore').focus({ preventScroll:true }); soon(); });
+  const editor = tabEditor(() => shown, setTabs, () => { showTab(store.tab); $('dview').focus({ preventScroll:true }); soon(); });
   panels.append(editor.node); drawTabs();
-  const editTabs = () => { if(store.space !== 'desk') setSpace('desk'); editing = true; paint(); editor.open(); };
-  // Output opens from ⋯ and from the strip's row too, as a tab or not (a sixth tab waits for Edit tabs)
-  const openOut = () => { if(store.space !== 'desk') setSpace('desk'); showTab('out'); };
+  nav.editTabs = () => { if(store.space !== 'desk') setSpace('desk'); editing = true; paint(); editor.open(); };
+  // Output opens from the view button and from the strip's row too, as a tab or not (a seventh tab waits for Edit tabs)
+  const openOut = nav.openOut = () => { if(store.space !== 'desk') setSpace('desk'); showTab('out'); };
   const head = headLine(), dline = chordLine('desk-chords'), focus = focusView(), fhead = headLine();
   focus.node.prepend(fhead.node);
   root.append(panels);   // the tabs, what plays and its chords go in the strip: the tabs by the thumb, the source together
-  const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; ws.sync(); root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; refresh(); loop(); };
-  const ws = spaceSwitch(setSpace);
-  $('code').before(ws.node);
-  const mode = modeMenu(), more = moreMenu(editTabs, () => { track('desk', { what:'tab', tab:'out', via:'more' }); openOut(); });
-  document.querySelector('.nav .logo').before(mode.node); $('night').after(more.node);
-  const st = strip(), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
+  const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; refresh(); loop(); };
+  nav.go = k => { if(k === placeNow()) return; track('desk', { what:'space', tab:k });
+    const mode = k === 'rest' ? 'noise' : 'groove';
+    if(S.mode !== mode) document.dispatchEvent(new CustomEvent('deskmode', { detail:mode }));   // (app.js: stops what plays, then switches)
+    if(k !== 'rest') setSpace(k); window.scrollTo(0, 0); refresh(); };
+  const view = viewMenu('dview'), st = strip('dstrip', 'setupbtn', 'go', view), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
   st.node.prepend(tabs, head.node, dline.node, out.mini);
-  // Noise has a Desk of its own in the same shell (ndesk.js), built with these helpers
-  const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track });
+  // the noise editor (ndesk.js), built with these helpers: the Desk's Noise tab, and Rest (Noise alone) with its bar
+  const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track, fill, viewMenu });
+  panels.insertBefore(noise.tab, mix);
   $('thumbs').before(root, focus.node, noise.root);
-  $('thumbs').after(st.node, noise.strip);
+  $('thumbs').after(st.node, noise.bar);
   $('bquick').after(full.node);
   out.onOpen(openOut);
   showTab(shown.includes(store.tab) ? store.tab : shown[0]);
@@ -1321,9 +1324,13 @@ export function initDesk(){
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, out.sync, head.sync, fhead.sync, ws.sync, mode.sync, more.sync, chords, loop, noise.sync];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, out.sync, head.sync, fhead.sync, chords, loop, noise.sync];
   let raf = 0;
-  function refresh(){ raf = 0; for(const f of syncs) f(); }
+  // Rest has no solo and the noise is all there is: arriving there, nothing of the Mixer's keeps it silent
+  let was = '';
+  const arrive = () => { if(was === S.mode) return; was = S.mode; if(was !== 'noise' || !store.solo && !store.muted.includes('noise')) return;
+    store.solo = null; store.muted = store.muted.filter(x => x !== 'noise'); applyMutes(); };
+  function refresh(){ raf = 0; arrive(); for(const f of syncs) f(); }
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };
   for(const ev of ['input', 'change', 'click']) document.addEventListener(ev, soon, true);
   setInterval(() => { if(!document.hidden) soon(); }, 1000);

@@ -48,7 +48,8 @@ const SCENARIOS = [
   ['full screen frets',          '?p=c96-C/ys/pmi&d=vs-fret',      70, { play:true, vp:SIDE }],
   ['full screen spectro',        '?p=c96-C/ys&d=vs-spectro',      150, { play:true, vp:SIDE }],
   ['playing noise',              '?p=n-brown/w10/ds.C',            45, { play:true }],
-  ['playing noise desk',         '?p=n-brown/w10/ds.C',            35, { play:true, ls:DESK }],
+  ['playing noise under groove', '?p=c96-C/ys/pmi/zbrown,w10,s60', 80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"noise","ntab":"eq","nseen":1}' } }],
+  ['playing rest',               '?p=n-brown/w10/ds.C',            45, { play:true, ls:DESK }],
 ];
 
 let pw;

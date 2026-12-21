@@ -16,7 +16,7 @@ import { logSession, listSessions } from './history.js';
 import { initLibrary } from './glib.js';
 import { outEq } from './outeq.js';
 import { initViewer, viewFrame, viewBreath, viewStop, viewChanged, kick } from './viewer.js';
-import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseProgress, noiseBreath } from './noise.js';
+import { noiseStart, noiseStop, noiseEq, noiseColor, wavesRestart, waveHeight, noiseRoutine, noiseRoutineOn, noiseProgress, noiseBreath, noiseLive } from './noise.js';
 import { LOOPS } from './timeline.js';
 import { initSing, singOpen, pcOf, initMicPicker, refreshMics } from './sing.js';
 import { initUsage, track, noteChange } from './usage.js';
@@ -70,7 +70,7 @@ function mediaMeta(){
     artwork:[{ src:new URL(n ? `icons/n/${S.ncolor}.png` : isClick() ? `icons/c/${S.bpm}.png` : `icons/p/${S.bpm}-${S.key}.png`, document.baseURI).href, sizes:'180x180', type:'image/png' }] });
 }
 function update(){
-  render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); if(vowelApply()){ sylRefresh(); if(hearing) hearVowel(); } noteChange();
+  layerSync(); render(); save(); mediaMeta(); viewChanged(); quickShow(); fxApply(); if(vowelApply()){ sylRefresh(); if(hearing) hearVowel(); } noteChange();
   hearSync(); hearShow();
   if(running && !held) logSetup = sessionSetup();   // live changes (key, click, chords…) don't all restart playback
 }
@@ -147,7 +147,9 @@ async function start(keepWash){
   if(!keepWash){ track('start', { mode:runMode, p:logSetup.preset, name:logSetup.name, s:usageSnap(), via:via || 'other', part: pgPart != null ? partName(pgPart) : undefined }); via = ''; }
   clearInterval(endTimer); endTimer = setInterval(checkEnd, 250);   // the session length's deadline, checked even with the screen off
   if(runMode === 'noise'){ noiseStart(2); noiseRoutine(noiseRt()); tick(); return; }
-  flatSwell();
+  // Noise under the groove comes in with the count-in; a settings restart leaves it playing (its waves keep their place)
+  if(S.nlay === '1'){ if(!noiseLive()) flatSwell(); noiseStart(2); if(!(keepWash && noiseRoutineOn())) noiseRoutine(noiseRt()); }
+  else { noiseStop(.6); flatSwell(); }
   // Sync: a steady tempo on the wall clock's shared grid (a ramp or a glide would need both devices to start together)
   const sy = S.sync === '1', rt = sy ? { ramp:'0' } : grooveRt(keepWash); if(!sy) prefetchLoops(rt);
   if(sy && !keepWash && (S.ramp !== '0' || S.tobpm || S.tokey)) toast('Sync plays a steady tempo: the ramp and Arrive wait until Sync is off.', { ms:5000 });
@@ -165,7 +167,7 @@ function stop(keepWash){
   running = false; held = false; pendingRestart = false; session++; cancelAnimationFrame(raf); sleep(); chordBar = null; chordNow(-1);
   if(!keepWash) sweepOff(.3);
   if(wasRunning) emit('transport', `stop ${runMode}${keepWash ? ' (settings restart)' : ''}`);
-  if(runMode === 'noise') noiseStop(keepWash ? .3 : 2); else grooveStop();
+  if(runMode === 'noise') noiseStop(keepWash ? .3 : 2); else { grooveStop(); if(!keepWash) noiseStop(2); }
   if(!keepWash){ washStop(2); idle(2600); quietOff(); if(wasRunning){ logIt(); trackStop(); }
     // Programming's Noise (after Before sleep) gives the screen back to Groove, so the next play picks the morning's part
     if(pgPart != null && runMode === 'noise' && S.mode === 'noise'){ pgPart = null; switchMode('groove'); adoptChords(); update(); flatSwell(); prefetchDrones(); }
@@ -188,7 +190,7 @@ function unhold(){
   // settings changed while paused: restart with them. A routine ending at a time of day restarts too, so the glide
   // fits the time left (the pause moved its arrival, not the clock on the wall).
   if(pendingRestart || (runMode === 'groove' && clock.sync) || (S.len[0] === '@' && (runMode === 'groove' ? !!(S.tobpm || S.tokey) : runMode === 'noise' && !!noiseTo()))){ pendingRestart = false; stop(true); start(true); return; }
-  logSetup = sessionSetup();
+  layerSync(); logSetup = sessionSetup();
   if(ms) ms.playbackState = 'playing'; wake(); quietOn(); lastBeat = -1; tick();
 }
 function resumeHeld(){ unlock(); if(ctx.state === 'running') unhold(); }   // otherwise the context's statechange unholds once it runs
@@ -295,10 +297,18 @@ function grooveRt(keepWash){
   return x;
 }
 function noiseRt(){
-  const spec = lenSpec(), to = noiseTo(); if(!spec || !to) return null;
+  const spec = lenSpec(), to = noiseTo(); if(!spec || spec.loops || !to) return null;   // (minutes or a time of day)
   const left = secLeft(spec); return left > 0 ? { to, left } : null;
 }
-const noiseSync = () => { if(running && runMode === 'noise') noiseRoutine(noiseRt()); };
+// Is the noise sounding: Noise by itself, or the layer under a groove?
+const noiseOn = () => running && (runMode === 'noise' || noiseLive());
+const noiseSync = () => { if(noiseOn()) noiseRoutine(noiseRt()); };
+// Noise under a groove (S.nlay, the Desk's Noise tab) switched on or off while the groove plays; from update().
+function layerSync(){
+  if(!running || held || runMode !== 'groove' || S.mode !== 'groove') return;
+  if(S.nlay === '1'){ if(!noiseLive()){ noiseStart(1); noiseRoutine(noiseRt()); } }
+  else if(noiseLive()){ noiseStop(.6); flatSwell(); }
+}
 
 setMicHooks({
   input: () => { refreshMics(); },                    // the browser names the inputs once the mic is on
@@ -321,12 +331,12 @@ function armEnd(f){
 function disarmEnd(){ endDeal = false; endT = endFade = 0; clock.endBar = Infinity; if(ctx) settle(bus.session.gain, 1, .02); }
 function checkEnd(){
   if(!running || held) return;
+  noiseProgress();                                     // where the noise is on its way to (its EQ and color follow the clock here, with the screen off too)
   const spec = lenSpec(), sh = runMode === 'groove' && shufDue();
   if((!spec && !sh) || (endDeal && !sh)){ if(endT) disarmEnd(); if(!spec && !sh) return; }   // (Shuffle turned off while a deal waited)
   const now = ctx.currentTime;
   if(!endT){
     if(runMode === 'noise'){                           // no bars to land on: when the minutes are up, a 30 s fade
-      noiseProgress();                                 // (a routine's EQ and color follow the clock here, screen off too)
       if(!(spec.min || spec.until) || secLeft(spec) > 0) return;
       endT = now + 30; armEnd(30);
     } else {
@@ -382,6 +392,7 @@ addEventListener('pagehide', () => { if(running) logIt(); });
 let via = '', stopWhy = '';
 const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key };
   if(g){ o.bpm = S.bpm; o.snd = isMachine() ? 'machine' : S.sound; if(isMachine()) o.beat = `${S.beat}.${S.kit}`; o.drone = washWanted() ? S.dsrc : 'off'; o.prog = progCode(); if(S.shuf) o.shuf = S.shuf; if(S.bass !== 'off') o.bass = S.bass; if(S.arp !== 'off') o.arp = S.arp + '.' + S.arate + '.' + S.aoct; if(S.vowel !== '0') o.vowel = S.vowel === 'x' ? S.vf : S.vowel; }
+  if(g && S.nlay === '1') o.noise = noiseName();
   if(S.mode === 'noise'){ o.noise = noiseName(); o.drone = S.ndrone; if(S.nbr) o.breath = S.nbr + (S.ncue !== 'phase' ? '.' + S.ncue : '') + (S.nhum === '1' ? '.hum' : ''); }
   // what else is on that isn't in the preset (the weekly summary's features table reads these beside `p`): the output EQ's
   // speaker, the View's own tokens, the Voice, the tuning, and which home screen (Desk, Focus, Layers)
@@ -389,7 +400,7 @@ const usageSnap = () => { const g = S.mode === 'groove', o = { m:S.mode, k:S.key
   const vt = viewTokensNow(); if(vt.length) o.view = vt.join('/');
   if(g && S.voice !== 'bass') o.voice = S.voice;
   if(S.a4 !== '440') o.a4 = S.a4;
-  if(DESK){ let sp = 'desk'; try{ sp = JSON.parse(localStorage.getItem('backtrack-desk') || '{}').space || 'desk'; }catch(e){} o.ui = sp; } else if(LAYERS) o.ui = 'layers';
+  if(DESK){ let sp = 'desk'; try{ sp = JSON.parse(localStorage.getItem('backtrack-desk') || '{}').space || 'desk'; }catch(e){} o.ui = g ? sp : 'rest'; } else if(LAYERS) o.ui = 'layers';
   return o; };
 function trackStop(){
   const sec = Math.round((performance.now() - logStart - pausedMs) / 1000);
@@ -680,7 +691,7 @@ $('gvpat').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDe
 $('vxy').addEventListener('change', () => { const v = $('vxy').value; if(/^\d{3,4}\.\d{3,4}$/.test(v)){ S.vowel = 'x'; S.vf = v; } else S.vowel = v || '0'; conform(); update(); });
 for(const id of ['apat', 'arate', 'aoct']) $(id).addEventListener('change', () => { S[id === 'apat' ? 'arp' : id] = $(id).value; conform(); update(); if(running && runMode === 'groove') arpRefresh(); });
 bind('avol', 'input', () => { if(ctx) fadeTo(bus.arp.gain, +S.avol, .05); });
-bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); bassRefresh(); } } });   // (a key walk starts over from the new key)
+bind('key', 'change', () => { conform(); ladderCheck(); update(); prefetchDrones(); if(running){ if(S.tokey || walking()) restart(); else { washStop(2.5); washStart(2.5); droneRefresh(); bassRefresh(); if(S.nbr && noiseLive()) wavesRestart(); } } });   // (a key walk starts over from the new key)
 // The Drone menu (Wash · Synth · Off): a new source crossfades in over 1.5 s, the moves already scheduled follow it.
 $('wash').addEventListener('change', () => {
   const v = $('wash').value, was = S.wash; S.wash = v === 'off' ? 'off' : 'on'; if(v !== 'off') toSrc(v); update(); prefetchDrones();
@@ -822,6 +833,8 @@ $('ntex').addEventListener('click', e => {
   Object.assign(S, { ncolor: t[2], nmix:'0', neq: t[3], nwave: t[4], nswell: t[5] }); update();
   if(running){ noiseColor(); wavesRestart(); noiseSync(); }
 });
+// Noise under the groove (the Desk's Noise tab): a hidden switch, as every Desk control mirrors one
+$('nlay').addEventListener('change', () => { S.nlay = $('nlay').value === '1' ? '1' : '0'; conform(); update(); });
 bind('nvol', 'input', () => { if(ctx && bus.noise) fadeTo(bus.noise.gain, +S.nvol, .05); });
 for(let i = 0; i < 5; i++) $('neq' + i).addEventListener('input', () => {
   S.neq = [0, 1, 2, 3, 4].map(j => String(+$('neq' + j).value || 0)).join('.'); update(); noiseEq(); noiseSync();
@@ -858,6 +871,7 @@ $('nhum').addEventListener('change', () => { S.nhum = $('nhum').value; update();
 $('ndrone').addEventListener('click', e => {
   const b = e.target.closest('[data-nd]'); if(!b || b.dataset.nd === S.ndrone) return;
   const was = S.ndrone; S.ndrone = b.dataset.nd; update(); prefetchDrones();
+  if(running && runMode === 'groove' && noiseLive()) wavesRestart();   // under a groove: only whether its drone follows
   if(!running || runMode !== 'noise') return;
   if(S.ndrone === 'off') washStop(2);
   else if(was === 'off'){ settle(bus.wash.gain, droneVol(), .03); wavesRestart(); washStart(2); return; }
@@ -880,7 +894,7 @@ function nxy(end){
   if(depth){ S.nswell = String(depth); if(!waved) S.nwave = lastWave; }
   else if(waved){ lastWave = S.nwave; S.nwave = '0'; }
   conform(); update();
-  if(!running || runMode !== 'noise') return;
+  if(!noiseOn()) return;
   if(ncolorKey() !== was) noiseColor();
   if(end || waved !== (S.nwave !== '0')) wavesRestart();
   if(end) noiseSync();
@@ -892,7 +906,14 @@ $('nxy').addEventListener('change', () => nxy(true));
 $('nfavp').addEventListener('change', () => {
   if(!$('nfavp').value){ update(); return; }             // the list itself changed (kept, named, removed): the name on screen follows
   const [p, nv, nd] = $('nfavp').value.split('|');
-  if(S.mode !== 'noise' || !parseNoise(p)) return;
+  const f = parseNoise(p); if(!f) return;
+  if(S.mode !== 'noise'){                                // under a groove: its sound and its level (the drone, the key and the length are the groove's)
+    for(const k of ['ncolor', 'nmix', 'neq', 'nwave', 'nswell', 'nbr', 'ncue', 'nhum']) S[k] = f[k];
+    S.tosound = S.towave = S.toswell = ''; if(nv) S.nvol = nv;
+    conform(); update(); if(ctx && bus.noise) fadeTo(bus.noise.gain, +S.nvol, .3);
+    if(noiseOn()){ noiseColor(); noiseEq(); wavesRestart(); noiseSync(); }
+    return;
+  }
   const was = { drone:S.ndrone, key:S.key, len:S.len };
   applyPreset(p);
   if(nv) S.nvol = nv; if(nd) S.ndvol = nd;
@@ -922,7 +943,8 @@ const lenChanged = () => {
   conform(); untilCache = null; update();
   if(!running) return;
   disarmEnd();
-  if(runMode === 'groove' && (S.tobpm || S.tokey)) restart(); else if(runMode === 'noise') noiseSync(); else if(runMode === 'groove') rescheduleFromNextBar();
+  if(runMode === 'groove'){ if(S.tobpm || S.tokey) restart(); else rescheduleFromNextBar(); }
+  noiseSync();
   face.left(sessionLeft());
 };
 // "At a time…": the next half hour from now, then the time field beside the menu sets it
@@ -977,14 +999,16 @@ $('pgparts').addEventListener('click', e => {
 setInterval(() => { if(sheetOpen()) renderProg(); }, 30000);   // the "now" mark follows the clock while Setup is open
 
 // ---- Groove | Noise ----
-$('modes').addEventListener('click', e => {
-  const b = e.target.closest('[data-mode]'); if(!b || running) return;
-  if(!switchMode(b.dataset.mode)) return;
+$('modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if(b && !running) toMode(b.dataset.mode); });
+// The Desk's view button (Desk, Focus, Rest) switches whatever plays: it stops first, so nothing starts by itself.
+document.addEventListener('deskmode', e => { if(e.detail === S.mode) return; if(running) stop(); toMode(e.detail); });
+function toMode(mode){
+  if(!switchMode(mode)) return;
   adoptChords();                                                     // (Groove's last preset may name a progression)
   update(); flatSwell();
   if(S.mode === 'groove' && !isClick()) fetchFile('drums-' + S.bpm).catch(() => {});
   prefetchDrones();
-});
+}
 
 // The tuning (the phone's own, every mode; a menu in Drone): the drone retunes in place; a breath's cues and hum are
 // scheduled ahead, so the breath is laid again with them.
@@ -993,7 +1017,7 @@ function setTuning(v){
   if(!running) return;
   if(washWanted()){ washStop(1.5); washStart(1.5); droneRefresh(); }
   if(runMode === 'groove') bassRefresh();
-  if(runMode === 'noise' && S.nbr) wavesRestart();      // the breath's cues and hum are scheduled ahead
+  if(S.nbr && noiseLive()) wavesRestart();              // the breath's cues and hum are scheduled ahead
 }
 $('ga4').addEventListener('change', () => setTuning($('ga4').value));
 // Keep the A a tuning sweep stands at (the Desk's Vowel tab): it joins the menus as a matched A does.

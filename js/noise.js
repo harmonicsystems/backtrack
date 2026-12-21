@@ -132,16 +132,30 @@ export function scheduleWaves(T, spec, a, b, from = { i: 0, start: spec.t0 }){
 // then no longer loops seamlessly (the Wash has its own length).
 export async function renderNoise(g, min, sr, tick, to = null, drone = null){
   const pre = Math.round(sr / 2), n = Math.max(1, Math.round(min * 60 * sr / LEN)) * LEN, P = pre / sr, L = n / sr;
-  const oc = new OfflineAudioContext(2, pre + n, sr), src = oc.createBufferSource(), db = eqLive(g);
+  const oc = new OfflineAudioContext(2, pre + n, sr), D = drone ? swellNodes(oc, oc.destination) : null;
+  if(D) await drone(oc, P + L, D.lp);
+  layNoise(oc, g, { out: oc.destination, P, L, to, D });
+  if(tick) tick(oc, P + L);
+  return { buf: await oc.startRendering(), from: pre };
+}
+// the drone's swell on an offline context, as the live one has it (audio.js swellLP → swellAmp)
+export function swellNodes(oc, out){
+  const D = { lp: oc.createBiquadFilter(), amp: oc.createGain() };
+  D.lp.type = 'lowpass'; D.lp.Q.value = .5; D.lp.frequency.value = 20000; D.lp.connect(D.amp).connect(out);
+  return D;
+}
+// The noise itself on an offline context, from P for L seconds into `out` (render.js puts it under a groove's file the
+// same way): source → EQ → waves or the breath, moving to `to` across L; D is the drone's swell, when a drone rides along.
+export function layNoise(oc, g, { out: dest, P, L, to = null, D = null }){
+  const src = oc.createBufferSource(), db = eqLive(g), sr = oc.sampleRate;
   src.buffer = noiseBuffer(ncolorKey(g), sr); src.loop = true;
   const eq = BANDS.map(([type, f], i) => { const b = oc.createBiquadFilter(); b.type = type; b.frequency.value = f; if(type === 'peaking') b.Q.value = 1; b.gain.value = db[i]; return b; });
   const lp = oc.createBiquadFilter(), amp = oc.createGain();
   lp.type = 'lowpass'; lp.Q.value = .5; lp.frequency.value = 20000;
   const sg = oc.createGain(); src.connect(sg).connect(eq[0]); for(let i = 0; i < 4; i++) eq[i].connect(eq[i + 1]);
-  eq[4].connect(lp).connect(amp).connect(oc.destination);
+  eq[4].connect(lp).connect(amp).connect(dest);
   const pAt = t => Math.max(0, Math.min(1, (t - P) / L)), lerp = (a, b, p) => a + (b - a) * p;
-  const follow = droneFollows(g), D = drone ? { lp: oc.createBiquadFilter(), amp: oc.createGain() } : null;
-  if(D){ D.lp.type = 'lowpass'; D.lp.Q.value = .5; D.lp.frequency.value = 20000; D.lp.connect(D.amp).connect(oc.destination); await drone(oc, P + L, D.lp); }
+  const follow = droneFollows(g);
   const Tw = { lp: lp.frequency, amp: amp.gain, ...(D && follow ? { dlp: D.lp.frequency, damp: D.amp.gain } : {}) };
   const rest = depth => { if(Tw.damp){ const r = droneRest(follow, depth); D.amp.gain.setValueAtTime(r.gain, 0); D.lp.frequency.setValueAtTime(r.freq, 0); } };
   if(to){
@@ -157,7 +171,7 @@ export async function renderNoise(g, min, sr, tick, to = null, drone = null){
   const p0 = g.nbr ? 0 : +g.nwave, p1 = g.nbr ? 0 : to ? +to.nwave : p0, d0 = +g.nswell / 100, d1 = to ? +to.nswell / 100 : d0;
   if(g.nbr){                                             // breathing: whole cycles of the pattern, cues and hum into the file
     const lanes = breathLanes({ amp: amp.gain, lp: lp.frequency }, D && follow ? { amp: D.amp.gain, lp: D.lp.frequency } : null, follow, d0);
-    const cues = oc.createGain(), hum = oc.createGain(); cues.connect(oc.destination); hum.connect(oc.destination);
+    const cues = oc.createGain(), hum = oc.createGain(); cues.connect(dest); hum.connect(dest);
     scheduleBreath({ ctx: oc, lanes, cues, hum }, breathSpec(g, P), 0, P + L);
   } else if(to && (p0 || p1)){
     const period = t => p0 && p1 ? lerp(p0, p1, pAt(t)) : p0 || p1, depth = t => lerp(p0 ? d0 : 0, p1 ? d1 : 0, pAt(t)), low = waveLow(depth(P));
@@ -170,8 +184,6 @@ export async function renderNoise(g, min, sr, tick, to = null, drone = null){
     scheduleWaves(Tw, { t0: P, period: L / sum, depth: d0, follow }, P, P + L);
   }
   src.start(0);
-  if(tick) tick(oc, P + L);
-  return { buf: await oc.startRendering(), from: pre };
 }
 
 // ---- the live voice: source(s) → five biquads → waves (lowpass, gain) → fade → bus.noise (→ session → master); an
@@ -193,8 +205,10 @@ function source(color, fadeIn){
   if(fadeIn) g.gain.setValueCurveAtTime(XIN, now + 1 / ctx.sampleRate, fadeIn);
   return { s, g, color };
 }
+// Already playing (under a groove: a settings restart, or the groove handing over to Rest), it carries on, and only what
+// the new settings changed is laid again.
 export function noiseStart(fade = 2){
-  if(V) return;
+  if(V){ noiseColor(); if(laid !== laySig()) wavesRestart(); return; }
   const eq = BANDS.map(([type, f]) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if(type === 'peaking') b.Q.value = 1; return b; });
   const lp = ctx.createBiquadFilter(), amp = ctx.createGain(), out = ctx.createGain(), an = ctx.createAnalyser();
   lp.type = 'lowpass'; lp.Q.value = .5; lp.frequency.value = 20000;
@@ -258,12 +272,15 @@ export function noiseProgress(){
   if(V.dst){ set(V.src.g.gain, Math.cos(p * Math.PI / 2)); set(V.dst.g.gain, Math.sin(p * Math.PI / 2)); }
 }
 export const noiseRoutineOn = () => !!R;
+const laySig = () => [S.mode, S.nwave, S.nswell, S.ndrone, S.nbr, S.ncue, S.nhum, S.nbr && S.key].join();
+let laid = '';                                                   // the settings the waves or the breath were laid with
 // Waves on or off, or a new period or depth: glide from wherever they are to the new resting level, then schedule anew.
 // In a routine the period and depth are read at each wave's start: from one side's waves to the other's, a side with
 // none lends its period and its depth starts (or ends) at 0.
 export function wavesRestart(){
   clearInterval(waveTimer); waves = []; wnext = null; breathOff();
   if(!V) return;
+  laid = laySig();
   const now = ctx.currentTime;
   if(S.nbr){ breathOn(R ? R.from.nswell : +S.nswell / 100); return; }
   const w0 = R ? R.from.nwave : +S.nwave, w1 = R ? R.to.nwave : w0, s0 = R ? R.from.nswell : +S.nswell / 100, s1 = R ? R.to.nswell : s0;
@@ -300,7 +317,7 @@ function breathOn(depth){
       p.linearRampToValueAtTime(v, t0 - .002);
     } }
   const d = durs(S.nbr), C = d.reduce((a, b) => a + b, 0), cues = ctx.createGain(), hum = ctx.createGain();
-  cues.connect(bus.session); hum.connect(bus.session);
+  const to = S.mode === 'noise' ? bus.session : bus.noise; cues.connect(to); hum.connect(to);   // under a groove the Noise fader is theirs too
   B = { t0, d, C, cues, hum };
   const b = B, spec = breathSpec(S, t0), T = { ctx, lanes, cues, hum };
   let through = t0;

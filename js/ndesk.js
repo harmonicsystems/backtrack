@@ -1,18 +1,23 @@
-// The Noise Desk: with the Desk on, Noise gets the same shell as Groove (David, 2026-12-20, picked mockup "A with
-// Favorites" of three: https://claude.ai/artifact/UycZDqwyfiSwMbypzSKuCd). A strip pinned to the bottom (the tabs, what
-// plays, ‹ sound ›, a heart, Setup, the timer, the drone and its key, play) under one of three panels:
+// The noise editor (2026-12-20 as the Noise Desk, David's pick "A with Favorites" of
+// https://claude.ai/artifact/UycZDqwyfiSwMbypzSKuCd; 2026-12-21 it moved into the Desk, his pick "Rest beside Desk and
+// Focus" with "One button by your thumb" of https://claude.ai/artifact/Fihyq5ZwA8ndRMwbKBAqJ1). One card, in two places:
+//   the Desk's Noise tab   the noise under the groove (S.nlay, the switch beside its name)
+//   Rest                   Noise by itself: the circle, a bar with Sound, the timer and the view button; Sound opens the card
+// Its top row is ‹ the sound's name › (the library opens from it) and a heart; under it one of these panels:
 //   Sound  an XY pad: the color across (brown … violet, a quarter of the way between neighbours at a time) and the
 //          waves' depth up (the bottom is still), with the waves' period under it
 //   EQ     the color chips (the source) and the five bands as dots on the spectrum (the filter)
-//   Mixer  Noise and Drone faders with mute, and how the drone sits under the noise
-// and the library (opened from the sound's name): favorites and the built-in textures as covers drawn from the sound
-// itself (the hill is the spectrum: color plus EQ; the line over it is the waves; the disc is the drone's key), each
-// favorite with when it was saved, and one favorite's page (name, date, recipe, Play this, Share, Remove).
-// Like desk.js, nothing here writes S: every control sets a Setup control (or the hidden #nxy / #nfavp fields that
-// app.js reads) and fires its event. The favorites themselves are state.js's list (localStorage `backtrack-noise-favs`).
+//   Pace   still, waves or a breath (its pattern, cues and hum), the depth, and whether the groove's drone follows
+//   Mixer  (Rest only: the Desk has its own) Noise and Drone faders with mute, and how the drone sits under the noise
+//   Timer  the length (the groove's session under a groove) and where the sound moves to over it
+// and the library: favorites and the built-in textures as covers drawn from the sound itself (the hill is the spectrum:
+// color plus EQ; the line over it is the waves; the disc is the drone's key), each favorite with when it was saved, and
+// one favorite's page (name, date, recipe, Play this, Share, Remove).
+// Like desk.js, nothing here writes S: every control sets a Setup control (or the hidden #nlay / #nxy / #nfavp fields
+// that app.js reads) and fires its event. The favorites are state.js's list (localStorage `backtrack-noise-favs`).
 import { $, toast, paintNoiseSpectrum } from './ui.js';
 import { S, TEXTURES, noisePos, colorWords, noiseName, textureOf, presetString, parseNoise, favList, favNow, favAdd, favRename, favRemove, favRestore,
-         soundKey, noiseSlope, noiseTo, keyLabel, lenLabel, mixNext, NMAX, patternLabel, breathHome } from './state.js';
+         soundKey, noiseSlope, noiseTo, keyLabel, lenLabel, mixNext, NMAX, patternLabel, breathHome, npace, durs, fmtN } from './state.js';
 import { BANDS, eqOf, eqLive, noiseLive } from './noise.js';
 
 const SV = 'http://www.w3.org/2000/svg';
@@ -58,15 +63,26 @@ export function cover(g, seed = ''){
   return s;
 }
 
-// ---- the Noise Desk ----
+// ---- the editor and Rest's bar ----
 // H: desk.js's own helpers (el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track)
 export function initNoiseDesk(H){
-  const { el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track } = H;
-  const root = el('section', 'desk ndesk'); root.id = 'ndesk'; root.setAttribute('aria-label', 'Noise Desk');
-  const panels = el('div', 'dpanels'); root.append(panels);
-  const tabs = el('div', 'seg dtabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Noise Desk');
+  const { el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track, fill, viewMenu } = H;
+  const root = el('section', 'desk ndesk'); root.id = 'ndesk'; root.setAttribute('aria-label', 'Noise');
+  const tab = el('div', 'nhost'); tab.dataset.pane = 'noise';                // the Desk's Noise tab
+  const card = el('div', 'dpanel ndesk ncard'), panels = el('div', 'npanels');
+  const rest = () => S.mode === 'noise', showing = () => rest() ? editing : store.space !== 'focus' && store.tab === 'noise';
+  let editing = false;                                                       // Rest: the card is open in place of the circle
+  const tabs = el('div', 'seg dtabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Noise');
   const send = (id, v, ev = 'change') => { const f = $(id); f.value = v; fire(f, ev); };
+  // shaping or choosing a sound under a groove with the noise off turns it on, as the Tape pad does
+  const rouse = () => { if(!rest() && S.nlay !== '1') send('nlay', '1'); };
   const lab = (name, note) => { const h = el('div', 'dphead nhead'); h.append(el('b', 'nlab', name)); if(note) h.append(el('span', 'dk', note)); return h; };
+
+  const seg = (label, items, on, tap, cls = '') => { const w = el('div', 'seg ' + cls); w.setAttribute('role', 'group'); w.setAttribute('aria-label', label);
+    for(const [v, n, say] of items){ const b = el('button', null, n); b.type = 'button'; b.dataset.v = v; if(say) b.setAttribute('aria-label', say); b.addEventListener('click', () => tap(v)); w.append(b); }
+    return { node:w, sync(){ const now = on(); for(const b of w.children) b.setAttribute('aria-pressed', b.dataset.v === now); } }; };
+  const waveSeg = () => seg('A wave every', ['6', '8', '10', '12', '16'].map((v, i) => [v, i ? v : '6 s', `A wave every ${v} seconds`]), () => S.nbr ? '' : S.nwave,
+    v => send('nwave', S.nwave === v ? '0' : v), 'nwseg');
 
   // ---- Sound: color across, the waves' depth up ----
   const STILL = .06, Y0 = .13, YS = .82, X0 = .125, XS = .75;
@@ -76,6 +92,7 @@ export function initNoiseDesk(H){
     const at = (x, y, phase) => {
       const pos = Math.round(clamp((x - X0) / XS, 0, 1) * 16), depth = y < Y0 - .03 ? 0 : clamp(Math.round((y - Y0) / YS * 19) * 5 + 5, 5, 100);
       const v = `${pos}.${depth}`, f = $('nxy');
+      if(phase === 'start') rouse();
       if(phase === 'end'){ f.value = v; fire(f, 'change'); }
       else if(f.value !== v || phase === 'start'){ f.value = v; fire(f, 'input'); }
     };
@@ -89,14 +106,12 @@ export function initNoiseDesk(H){
     }
     const still = el('i', 'nhl'); still.style.bottom = ((Y0 - .03) * 100) + '%';
     xy.node.append(still, el('span', 'dax dax-y1', 'deeper waves'), el('span', 'dax dax-x1', 'still'));
-    const wrow = el('div', 'nwrow'), wseg = el('div', 'seg nwseg'); wseg.setAttribute('role', 'group'); wseg.setAttribute('aria-label', 'A wave every');
-    for(const v of ['6', '8', '10', '12', '16']){ const b = el('button', null, v === '6' ? '6 s' : v); b.type = 'button'; b.dataset.w = v; b.setAttribute('aria-label', `A wave every ${v} seconds`);
-      b.addEventListener('click', () => send('nwave', S.nwave === v ? '0' : v)); wseg.append(b); }
-    wrow.append(el('span', 'dk', 'A wave every'), wseg);
+    const wrow = el('div', 'nwrow'), wv = waveSeg();
+    wrow.append(el('span', 'dk', 'A wave every'), wv.node);
     box.append(head, xy.node, cols, wrow);
     const sync = () => { xy.sync();
-      for(const b of wseg.children) b.setAttribute('aria-pressed', b.dataset.w === S.nwave);
-      read.textContent = (S.ncolor === 'grey' ? 'Grey (pink, its ends lifted)' : colorWords()) + ' · ' + (+S.nwave ? `waves, depth ${S.nswell}` : 'still'); };
+      wv.sync();
+      read.textContent = (S.ncolor === 'grey' ? 'Grey (pink, its ends lifted)' : colorWords()) + ' · ' + (S.nbr ? `breath, depth ${S.nswell}` : +S.nwave ? `waves, depth ${S.nswell}` : 'still'); };
     return { node:box, sync };
   })();
 
@@ -148,12 +163,51 @@ export function initNoiseDesk(H){
     return { node:box, sync };
   })();
 
+  // ---- Pace: what moves the noise, how deep, and whether the groove's drone goes with it ----
+  const pace = (() => {
+    const box = el('div', 'dpanel npacep'); box.dataset.pane = 'pace';
+    const click = (id, sel) => { const b = $(id).querySelector(sel); if(b) b.click(); };
+    const how = seg('Pace', [['still', 'Still'], ['waves', 'Waves'], ['breath', 'Breath']], () => npace(), v => click('npace', `[data-pace="${v}"]`));
+    const wv = waveSeg(), wl = el('div', 'nrow'); wl.append(lab('A wave every'), wv.node);
+    const br = el('div', 'nrow'), pats = mirrorChips('nbpat', 'Breath patterns'), nums = el('div', 'nnums');
+    const secs = ['In', 'Hold', 'Out', 'Hold'].map((n, i) => { const f = el('label'), x = el('input'); x.type = 'number'; x.inputMode = 'decimal'; x.min = 0; x.max = 30; x.step = .5; x.setAttribute('aria-label', `${n}, seconds`);
+      x.addEventListener('change', () => { $('nbd' + i).value = x.value; fire($('nbd' + i), 'change'); }); f.append(el('span', 'dk', n), x); nums.append(f); return x; });
+    const cue = mirrorSel('ncue', 'Cues'), hum = mirrorSel('nhum', 'Hum'), two = el('div', 'ntwo'); two.append(cue.node, hum.node);
+    br.append(lab('Breath', 'seconds'), pats.node, nums, two);
+    const dep = el('label', 'slider ddlevel ndepth'), tr = el('span', 'track'), di = el('input'), dv = el('output'); di.type = 'range'; di.min = 0; di.max = 100; di.step = 5; di.setAttribute('aria-label', 'Depth');
+    tr.append(di); dep.append(el('span', null, 'Depth'), tr, dv);
+    di.addEventListener('input', () => { $('nswell').value = di.value; fire($('nswell'), 'input'); }); di.addEventListener('change', () => { $('nswell').value = di.value; fire($('nswell'), 'change'); });
+    const dr = el('div', 'nrow'), note = el('p', 'dvnote');
+    const goes = seg('The groove’s drone', [['off', 'Steady'], ['with', 'With'], ['gap', 'Between']], () => S.ndrone === 'on' ? 'off' : S.ndrone, v => click('ndrone', `[data-nd="${v}"]`), 'ndrseg');
+    dr.append(lab('The groove’s drone'), goes.node, note);
+    box.append(how.node, wl, br, dep, dr);
+    const sync = () => { const p = npace(); how.sync(); wv.sync(); wl.hidden = p !== 'waves'; br.hidden = p !== 'breath'; dep.hidden = p === 'still'; dr.hidden = rest();
+      if(p === 'breath'){ pats.sync(); cue.sync(); hum.sync(); durs(S.nbr).forEach((v, i) => { if(document.activeElement !== secs[i]) secs[i].value = fmtN(v); }); }
+      if(di.value !== S.nswell) di.value = S.nswell; fill(di); dv.textContent = S.nswell;
+      if(!dr.hidden){ goes.sync(); const w = p === 'breath' ? 'the breath' : 'the waves';
+        note.textContent = S.ndrone === 'with' || S.ndrone === 'gap' ? (p === 'still' ? 'The noise is still, so for now the drone stays steady.' : S.ndrone === 'with' ? `The drone swells with ${w}.` : `The drone comes up between: as ${w} sink${p === 'breath' ? 's' : ''}.`) : 'The drone keeps one level.'; } };
+    return { node:box, sync };
+  })();
+
+  // ---- Timer: how long, and where the sound moves to over it ----
+  const timer = (() => {
+    const box = el('div', 'dpanel ntimep'); box.dataset.pane = 'time';
+    const mine = mirrorSel('nlen', 'Timer'), grooves = mirrorSel('len', 'The groove’s session'), note = el('p', 'dvnote');
+    const to = [['tosound', 'Sound'], ['towave', 'Waves'], ['toswell', 'Depth']].map(([id, n]) => mirrorSel(id, n)), row = el('div', 'nthree'); row.append(...to.map(t => t.node));
+    box.append(mine.node, grooves.node, lab('Over that time, move to'), row, note);
+    const sync = () => { mine.sync(); grooves.sync(); for(const t of to) t.sync(); mine.node.hidden = !rest(); grooves.node.hidden = rest();
+      const go = noiseTo(), named = lenLabel();
+      note.textContent = S.len === '0' ? (rest() ? 'No timer: it plays until you stop it.' : 'No length: the noise plays as long as the groove.')
+        : (rest() ? `The noise fades out over the last 30 seconds (${named}).` : `The noise ends with the groove (${named}).`) + (!go ? '' : S.len[0] === 'l' ? ' Moving needs minutes or a time of day, not loops.' : ` On the way it moves to ${go.line}.`); };
+    return { node:box, sync };
+  })();
+
   // ---- every sound there is to step through and browse: your favorites (newest first), then the built-in textures ----
   const texPreset = t => `n-${t[2]}` + (t[3] !== '0.0.0.0.0' ? '/e' + t[3] : '') + (t[4] !== '0' ? `/w${t[4]}` + (t[5] !== '50' ? '/s' + t[5] : '') : '');
   const sorted = () => { const f = [...favList()]; const how = store.nsort || 'new';
     return how === 'name' ? f.sort((a, b) => a.n.localeCompare(b.n)) : how === 'old' ? f.sort((a, b) => a.t - b.t) : f.sort((a, b) => b.t - a.t); };
-  const loadFav = f => { send('nfavp', `${f.p}|${f.nv}|${f.nd}`); track('desk', { what:'fav', tab:'load' }); };
-  const loadTex = t => { const b = $('ntex').querySelector(`[data-tex="${t[0]}"]`); if(b) b.click(); };
+  const loadFav = f => { rouse(); send('nfavp', `${f.p}|${f.nv}|${f.nd}`); track('desk', { what:'fav', tab:'load' }); };
+  const loadTex = t => { rouse(); const b = $('ntex').querySelector(`[data-tex="${t[0]}"]`); if(b) b.click(); };
   const everything = () => [...sorted().map(f => ({ fav:f, name:f.n })), ...TEXTURES.map(t => ({ tex:t, name:t[1] }))];
   const nowAt = list => { const f = favNow(); if(f) return list.findIndex(x => x.fav === f); const t = textureOf(); return t ? list.findIndex(x => x.tex === t) : -1; };
   // ‹ ›: the next one that is a different sound. A texture keeps the drone and the timer you have, so it can come out
@@ -257,15 +311,15 @@ export function initNoiseDesk(H){
     return { node:box, sync:draw, open(x, focus){ f = x; sig = ''; show('fav'); if(focus) setTimeout(() => { name.focus(); name.select(); }, 60); } };
   })();
 
-  panels.append(sound.node, eq.node, mix.node, lib.node, detail.node);
+  panels.append(sound.node, eq.node, pace.node, mix.node, timer.node, lib.node, detail.node);
 
-  // ---- the strip ----
-  const strip = el('section', 'dstrip nstrip'); strip.id = 'nstrip'; strip.setAttribute('aria-label', 'Noise transport');
-  const TABS = [['sound', 'Sound'], ['eq', 'EQ'], ['mix', 'Mixer']];
+  // any other control of the sound does too (a menu once it's changed, not when it opens)
+  for(const p of [sound, eq, pace]){ p.node.addEventListener('click', e => { if(e.target.closest('button, .neqbox')) rouse(); }); p.node.addEventListener('change', rouse); }
+
+  // ---- the card's top: ‹ name ›, the heart, and under a groove the switch ----
+  const TABS = [['sound', 'Sound'], ['eq', 'EQ'], ['pace', 'Pace'], ['mix', 'Mixer'], ['time', 'Timer']];
   for(const [t, n] of TABS){ const b = el('button', null, n); b.type = 'button'; b.dataset.t = t;
     b.addEventListener('click', () => { if(store.ntab !== t) track('desk', { what:'tab', tab:'n-' + t }); show(t); }); tabs.append(b); }
-  const head = el('p', 'dhead');
-  const r1 = el('div', 'drow'), r2 = el('div', 'drow');
   const prev = el('button', 'dbtn', '‹'), next = el('button', 'dbtn', '›'), nameb = el('button', 'nnameb'), nv = el('span', 'nnamev');
   prev.type = next.type = nameb.type = 'button'; prev.setAttribute('aria-label', 'Previous sound'); next.setAttribute('aria-label', 'Next sound');
   prev.id = 'nprev'; next.id = 'nnext'; nameb.id = 'nlibbtn'; nameb.append(nv);
@@ -275,23 +329,34 @@ export function initNoiseDesk(H){
   const heart = el('button', 'dbtn nheart'); heart.type = 'button'; heart.id = 'nheart';
   const hs = svg('svg', { viewBox:'0 0 24 24', 'aria-hidden':'true' }); hs.append(svg('path', { d:HEART })); heart.append(hs);
   heart.addEventListener('click', heartTap);
-  const setup = proxy('setupbtn', 'dbtn dsetup', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>', 'Open Setup');
-  // the timer: Setup's own menu, its Off spelled out (a bare "Off" on the strip says nothing)
-  const tl = el('label', 'dsel ntimer'), tsel = el('select'); tsel.id = 'nstrip-len'; tsel.setAttribute('aria-label', 'Timer'); tl.append(tsel);
+  const sw = el('button', 'nsw'); sw.type = 'button'; sw.id = 'nswitch'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-label', 'Noise under the groove'); sw.append(el('i'));
+  sw.addEventListener('click', () => { const on = S.nlay !== '1'; send('nlay', on ? '1' : '0'); track('desk', { what:'nlay', on }); });
+  const top = el('div', 'drow ntop'); top.append(g1, heart, sw);
+  card.append(top, tabs, panels);
+
+  // ---- Rest's bar: Sound (the card, in place of the circle), the timer, the view button ----
+  const bar = el('section', 'restbar'); bar.id = 'restbar'; bar.setAttribute('aria-label', 'Rest');
+  const open = el('button', 'rpill rsound'); open.type = 'button'; open.id = 'rsound'; open.addEventListener('click', () => edit(!editing));
+  // the timer: Setup's own menu, its Off spelled out (a bare "Off" on a pill says nothing)
+  const tl = el('label', 'rpill rtimer'), tv = el('span'), tsel = el('select'); tsel.id = 'rtimer'; tsel.setAttribute('aria-label', 'Timer'); tl.append(tv, tsel);
   let tsig = '';
-  const timer = { node:tl, sync(){ const src = $('nlen'), now = [...src.options].map(o => o.value + o.textContent).join('|');
+  const tsync = () => { const src = $('nlen'), now = [...src.options].map(o => o.value + o.textContent).join('|');
     if(now !== tsig){ tsig = now; tsel.replaceChildren(...[...src.options].map(o => { const x = el('option', null, o.value === '0' ? 'No timer' : o.textContent); x.value = o.value; return x; })); }
-    if(tsel.value !== src.value) tsel.value = src.value; } };
+    if(tsel.value !== src.value) tsel.value = src.value;
+    const o = tsel.selectedOptions[0], txt = S.len === '0' || !o ? 'No timer' : lenLabel(); if(tv.textContent !== txt) tv.textContent = txt; };
   tsel.addEventListener('change', () => send('nlen', tsel.value));
-  r1.append(g1, heart, timer.node);
-  // the drone's feel as a menu (Setup has chips): a pick clicks the chip
-  const dl = el('label', 'dsel ndsel'), dsel = el('select'); dsel.id = 'nstrip-drone'; dsel.setAttribute('aria-label', 'The drone under the noise');
-  for(const [v, n] of [['off', 'No drone'], ['on', 'Steady drone'], ['with', 'With the waves'], ['gap', 'Between waves']]){ const o = el('option', null, n); o.value = v; dsel.append(o); }
-  dl.append(dsel); dsel.addEventListener('change', () => { const b = $('ndrone').querySelector(`[data-nd="${dsel.value}"]`); if(b) b.click(); });
-  const key = mirrorSel('nkey', '', 'dsel nkeysel'); key.node.querySelector('select').id = 'nstrip-key'; key.node.querySelector('select').setAttribute('aria-label', 'The drone’s key');
-  const go = proxy('go', 'dgo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l11-6.5z"/><rect class="st" x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>', 'Start');
-  r2.append(setup, dl, key.node, go);
-  strip.append(tabs, head, r1, r2);
+  const go = proxy('go', 'dgo rgo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l11-6.5z"/><rect class="st" x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>', 'Start');
+  const view = viewMenu('rview'); bar.append(open, tl, go, view.node, view.menu);
+  function edit(on){ editing = on; if(on){ track('desk', { what:'tab', tab:'n-' + store.ntab }); if(store.ntab === 'fav') show('lib'); } place(); window.scrollTo(0, 0); soon(); }
+  // the one card goes where it's needed: the Desk's tab under a groove, Rest's page in Noise
+  function place(){
+    const to = rest() ? root : tab; if(card.parentNode !== to) to.append(card);
+    if(!rest()) editing = false;
+    if(editing) document.body.dataset.redit = '1'; else delete document.body.dataset.redit;
+    root.hidden = !editing; sw.hidden = rest();
+    tabs.querySelector('[data-t="mix"]').hidden = !rest();
+    if(!rest() && store.ntab === 'mix') show('sound');
+  }
 
   function show(t){
     if(t !== 'lib' && t !== 'fav') store.nback = t;
@@ -302,33 +367,35 @@ export function initNoiseDesk(H){
     soon();
   }
 
-  const syncStrip = () => {
-    const f = favNow(), nm = noiseName(), named = !!f || !!textureOf(), short = named ? nm : nm.replace(/ noise$/, '');   // "Blue noise" is "Blue" on the button: the line over it says the rest
+  const syncTop = () => {
+    const f = favNow(), nm = noiseName(), named = !!f || !!textureOf(), short = named ? nm : nm.replace(/ noise$/, '');   // "Blue noise" is "Blue" on the button
     if(nv.textContent !== short) nv.textContent = short;
     nameb.setAttribute('aria-label', `${nm}: browse the sounds`);
     heart.setAttribute('aria-pressed', !!f); heart.setAttribute('aria-label', f ? `In Favorites, saved ${savedShort(f.t)}. Tap to remove` : 'Keep this sound in Favorites');
-    const left = running() ? ($('hint').textContent.split(' · ')[0] || '') : '', bits = [line(S, named)];
-    if(/left|Last/.test(left)) bits.push(left.toLowerCase()); else if(S.len !== '0') bits.push(lenLabel());
-    head.replaceChildren(el('b', null, nm), ' · ' + bits.join(' · '));
-    timer.sync(); key.sync(); key.node.hidden = S.ndrone === 'off';
-    if(dsel.value !== S.ndrone) dsel.value = S.ndrone;
-    const run = running(); go.setAttribute('aria-label', run ? 'Stop' : 'Start'); go.dataset.run = run;
+    const on = rest() || S.nlay === '1'; sw.setAttribute('aria-checked', on); card.classList.toggle('noff', !on);
+  };
+  const syncBar = () => {
+    const run = running(); open.textContent = editing ? 'Done' : 'Sound'; open.setAttribute('aria-expanded', editing); open.classList.toggle('on', editing);
+    tsync(); view.sync(); go.setAttribute('aria-label', run ? 'Stop' : 'Start'); go.dataset.run = run;
   };
 
-  // per frame while it plays and the EQ shows: the live spectrum (at most 30 a second)
-  let fr = 0, last = 0;
-  const loop = () => { if(fr) return; const stepf = t => { fr = 0; if(document.hidden || S.mode !== 'noise' || store.ntab !== 'eq' || !noiseLive()) return;
-    if(t - last >= 33){ last = t; eq.paint(); } fr = requestAnimationFrame(stepf); }; fr = requestAnimationFrame(stepf); };
+  // while it plays and the EQ shows: the live spectrum, 30 times a second in Rest, 15 under a groove (which has the
+  // strip's chords to draw too)
+  let fr = 0;
+  const loop = () => { if(fr) return; const stepf = () => { fr = 0; if(document.hidden || !showing() || store.ntab !== 'eq' || !noiseLive()) return;
+    eq.paint(); fr = setTimeout(() => requestAnimationFrame(stepf), rest() ? 25 : 58); }; fr = requestAnimationFrame(stepf); };
 
   let raf = 0;
   function refresh(){
-    raf = 0; if(S.mode !== 'noise') return;
-    syncStrip();
+    raf = 0; place(); if(rest()) syncBar();
+    if(!showing()) return;
+    syncTop();
     const t = store.ntab;
-    (t === 'eq' ? eq : t === 'mix' ? mix : t === 'lib' ? lib : t === 'fav' ? detail : sound).sync();
+    (t === 'pace' ? pace : t === 'time' ? timer : t === 'eq' ? eq : t === 'mix' ? mix : t === 'lib' ? lib : t === 'fav' ? detail : sound).sync();
     loop();
   }
   function soon(){ if(!raf) raf = requestAnimationFrame(refresh); }
-  show(['sound', 'eq', 'mix', 'lib'].includes(store.ntab) ? store.ntab : 'sound');
-  return { root, strip, sync: refresh };
+  show(['sound', 'eq', 'pace', 'mix', 'time', 'lib'].includes(store.ntab) ? store.ntab : 'sound');
+  place();
+  return { root, tab, bar, sync: refresh };
 }

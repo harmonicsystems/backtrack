@@ -24,6 +24,7 @@ function takeOf(sr){
     dsrc:S.dsrc, snotes:S.snotes, stone:S.stone, soct:S.soct, stemp:S.stemp,
     bass:S.bass, bvol:+S.bvol, arp:S.arp, arate:S.arate, aoct:S.aoct, avol:+S.avol, vowel:S.vowel, vf:S.vf, vpat:S.vpat, vper:S.vper, voice:S.voice,
     ...Object.fromEntries(Object.keys(FXDEFAULTS).map(k => [k, S[k]])),   // the effects, the drone's pan and tape (fx.js fxSpec: Groove only)
+    noise: S.nlay === '1' ? { ...S } : null, nvol:+S.nvol,           // Noise under the groove
     barIndex:0, alignSec:LEAD, sr };
 }
 // Where the file ends and how long its fade is. With a count-in, bar 0's downbeat (alignSec) comes one bar later.

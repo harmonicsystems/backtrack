@@ -374,7 +374,8 @@ export function progNote(g = S){
 // len: a session length ('0', minutes, 'l8' loops, 'c20' cycles). count: what the beats view writes in its cells.
 // beat / kit: a drum machine's beat on the click's timeline (machine.js; '' = none) and the machine that plays it.
 // tobpm / tokey: where a session with a length arrives (Setup ▸ Practice ▸ Tempo ramp ▸ Over the session): '' keeps.
-export const DEFAULTS = {...FXDEFAULTS, beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off', arp:'off', arate:'8', aoct:'1', vowel:'0', vf:'', vpat:'ma me mi mo mu', vper:'b'};
+// nlay: Noise under the groove (the Desk's Noise tab and its Mixer fader): '1' plays the noise fields below with it.
+export const DEFAULTS = {...FXDEFAULTS, nlay:'0', beat:'', kit:'808', prog:'off', pbars:'4', pcust:'', pname:'', lscale:'c', lspan:'5', bars:'16', countin:'1', drop:'0-0', click:'off', wash:'on', fine:'0', sound:'drums', meter:'4', group:'', csub:'2', cells:'', ramp:'0', len:'0', count:'off', tobpm:'', tokey:'', bass:'off', arp:'off', arate:'8', aoct:'1', vowel:'0', vf:'', vpat:'ma me mi mo mu', vper:'b'};
 // Classical terms by tempo, matching the grooves' column (60 Largo · 72 Adagio · 88/96 Andante · 108 Moderato · 120/128 Allegro).
 export const TERMS = [[40,'Largo'],[66,'Adagio'],[76,'Andante'],[108,'Moderato'],[120,'Allegro'],[156,'Vivace'],[176,'Presto'],[200,'Prestissimo']];
 export function termFor(bpm){ let i = 0; while(i + 1 < TERMS.length && bpm >= TERMS[i + 1][0]) i++; return { name:TERMS[i][1], lo:TERMS[i][0], hi: i + 1 < TERMS.length ? TERMS[i + 1][0] - 1 : 240 }; }
@@ -506,10 +507,16 @@ export function favList(){
 }
 const favWrite = () => { try{ localStorage.setItem(FAVS, JSON.stringify(favs)); }catch(e){} };
 export const favFind = p => { const k = soundKey(p); return favList().find(f => soundKey(f.p) === k) || null; };
-export const favNow = () => favList().length ? favFind(presetString('noise')) : null;
+// Under a groove the drone and the timer are the groove's, so only the noise itself is compared.
+const layerKey = p => soundKey(p).split('/').filter((t, i) => !i || !/^[ad]/.test(t)).join('/');
+export function favNow(){
+  if(!favList().length) return null;
+  if(S.mode === 'noise') return favFind(presetString('noise'));
+  const k = layerKey(presetString('noise')); return favList().find(f => layerKey(f.p) === k) || null;
+}
 // Keep what plays now under a name (made different from the names already there). null when it's already kept or the list is full.
 export function favAdd(name, t = Date.now()){
-  const p = presetString('noise'); if(favFind(p) || favList().length >= FMAX) return null;
+  const p = S.mode === 'noise' ? presetString('noise') : layerKey(presetString('noise')); if(favNow() || favList().length >= FMAX) return null;
   const base = cleanName(name) || 'Noise'; let n = base, k = 2;
   while(favs.some(f => sameName(f.n, n))) n = `${base.slice(0, NMAX - 3).trim()} ${k++}`;
   const f = { n, p, t, nv: S.nvol, nd: S.ndvol }; favs.push(f); favWrite(); return f;
@@ -524,7 +531,8 @@ export function favRestore({ entry, i }){ if(favFind(entry.p) || favList().lengt
 const GFAVS = 'backtrack-groove-favs', GMAX = 60;
 let gfavs = null;                                       // [{ n, p, t, m: 'mix/a442/dv70…' }], oldest first
 // the levels and the tuning only, as a link writes them (for a session entry or a favorite)
-export const mixNow = () => deviceTokens().filter(t => t === 'mix' || /^a\d/.test(t) || /^(dv|bv|av|wv|cv)\d/.test(t)).join('/');
+export const mixNow = () => deviceTokens().filter(t => t === 'mix' || /^a\d/.test(t) || /^(dv|bv|av|wv|cv)\d/.test(t))
+  .concat(S.nlay === '1' ? 'nv' + Math.round(+S.nvol * 100) : []).join('/');     // the noise's level only when it plays under the groove
 // what a mix says, every level at its default where it's silent: { levels: { dvol:'0.7', … }, a4 }
 export function mixRead(m){
   if(!m || !String(m).split('/').includes('mix')) return null;
@@ -532,7 +540,7 @@ export function mixRead(m){
   for(const k of ['dvol','bvol','avol','wvol','cvol']) levels[k] = LEVEL0[k];
   for(const t of String(m).split('/')){ let x;
     if((x = /^a(\d{3}(?:\.\d)?)$/.exec(t)) && tuningOk(x[1])) out.a4 = x[1];
-    else if((x = /^(dv|bv|av|wv|cv)(\d{1,3})$/.exec(t))) levels[LEVELS[x[1]]] = String(Math.min(100, +x[2]) / 100); }
+    else if((x = /^(dv|bv|av|wv|cv|nv)(\d{1,3})$/.exec(t))) levels[LEVELS[x[1]]] = String(Math.min(100, +x[2]) / 100); }
   return out;
 }
 const isGroove = p => /^c?\d{2,3}-[A-G]b?(\/|$)/.test(String(p || ''));
@@ -751,6 +759,15 @@ export function grooveHome(g = S, k = keyShort(g.key), fit = true){
 // What plays under the title (the album line on the car and lock screen): the drone, and the click's part over drums
 // or the meter when the title names a style. "Wash in G♭ · off-beat click", "7/8 2+2+3 · Wash in C", "Screen only".
 export function layersLine(g = S, k = keyLabel(g.key)){
+  const line = backingLine(g, k); return g === S ? withLayer(line) : line;
+}
+// A line of what plays, with the noise under the groove named after it: "Drums only" becomes "Drums · Surf"
+export function withLayer(line){
+  if(S.nlay !== '1') return line;
+  const l = line === 'Screen only' ? '' : line.replace(/ only$/, '');
+  return (l ? l + ' · ' : '') + noiseName();
+}
+function backingLine(g, k){
   const d = describe(g), wash = g.wash === 'on';
   if(g.sound !== 'click') return wash ? droneLine(g, k) + tuningTag() + (d.click ? ` · ${d.click} click` : '') : d.click ? `${d.click[0].toUpperCase()}${d.click.slice(1)} click` : 'Drums only';
   if(d.kit) return d.kit + (wash ? ' · ' + droneLine(g, k) + tuningTag() : '') + (d.click ? ` · ${d.click} click` : '');   // "TR-909 · Wash in C"
@@ -873,9 +890,25 @@ export function presetString(mode = S.mode){
   if(S.count !== 'off') t.push('n' + S.count[0]);
   if(S.bass !== 'off') t.push('l' + S.bass);                       // the bass line: lbeat (the beat's own), lplain, lfunk …
   if(S.arp !== 'off') t.push('ar' + S.arp + (S.arate === '8' ? '' : '.' + S.arate) + (S.aoct === '2' ? '.o2' : ''));   // the arpeggio: arup, arud.16, aralb.3.o2
+  if(S.nlay === '1') t.push('z' + layerString());                   // Noise under the groove: zbrown,e0.0.0.-2.-4,w6,s60
   if(S.vowel !== '0') t.push('v' + (S.vowel === 'x' ? 'x' + S.vf : S.vowel === 'pat' ? `pat.${S.vper}.${patOf(S.vpat).join('-')}` : S.vowel));   // vpat.b.ma-me-mi-mo-mu   // the vowel on the drone: vah, vee, vx520.1400 (F1.F2 from the pad)
   t.push(...fxTokens());
   return t.join('/');
+}
+// ---- Noise under the groove: the noise fields as one token, a Noise preset's own tokens with commas between them. No
+//      timer (the session's length is the groove's) and no key (the drone is the groove's; dw / db say that it follows).
+export const layerString = () => presetString('noise').slice(2).split('/').filter((t, i) => !i || !/^(t|ds\.)/.test(t)).map((t, i) => i && /^d[wb]\./.test(t) ? t.slice(0, 2) : t).join(',');
+export function parseLayer(str){
+  const o = parseNoise('n-' + String(str).split(',').map(t => /^d[wb]$/.test(t) ? t + '.C' : t).join('/')); if(!o) return null;
+  delete o.len; delete o.key; return o;
+}
+// The noise fields a Groove preset without the token starts from: the sound last used under a groove on this phone, else
+// the last one in Noise by itself (without its timer, where it arrives and its drone), else pink.
+function lastLayer(){
+  let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
+  const o = parseLayer(saved.layer || ''); if(o) return o;
+  const n = parseNoise((saved.presets || {}).noise || ''); if(!n) return { ...NDEFAULTS };
+  delete n.len; delete n.key; return { ...n, tosound:'', towave:'', toswell:'', ndrone:'off' };
 }
 // The effects: ec1 / ec2 compression · er (Room) / eh (Hall) with .level when not 30 · ed8 / ed8d / ed4 echo, the same.
 // The drone's motion: ep2 / ep1 / epb pan (a side per 2 bars, bar, beat) with .width when not 60. Tape: exd (the
@@ -953,11 +986,12 @@ export function applyPreset(str){
   if(!m || !KEYS.some(k => k[0] === m[3])) return false;
   const click = m[1] === 'c', bpm = +m[2];
   if(click ? (bpm < 40 || bpm > 240) : !TEMPOS.includes(bpm)) return false;
-  Object.assign(S, { mode:'groove', bpm, key:m[3] }, DEFAULTS, SDEFAULTS, { sound: click ? 'click' : 'drums', click: click ? '1' : 'off' });
+  Object.assign(S, { mode:'groove', bpm, key:m[3] }, DEFAULTS, SDEFAULTS, lastLayer(), { sound: click ? 'click' : 'drums', click: click ? '1' : 'off' });
   let kSeen = false;
   for(const t of tokens){
     const v = t.slice(1);
     if(synthToken(t) || fxToken(t)) continue;
+    if(t[0]==='z'){ const l = parseLayer(v); if(l) Object.assign(S, l, { nlay:'1' }); continue; }      // Noise under the groove
     if(t[0]==='g' && click){ const g = /^([a-z]+(?:-(?:\d[0-9a-f]{8})*)?)(?:\.([a-z0-9]+))?$/.exec(v); if(g && beatOf(g[1])){ S.beat = g[1]; S.kit = g[2] && KITS.some(k => k.id === g[2]) ? g[2] : '808'; } }
     else if(t[0]==='b' && ['4','8','16'].includes(v)) S.bars = v;
     else if(t[0]==='c' && ['0','1'].includes(v)) S.countin = v;
@@ -992,8 +1026,8 @@ const STORE = 'backtrack';
 export function save(){
   keepSynth();
   let saved = {}; try{ saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; }catch(e){}
-  const preset = presetString(), presets = { ...(saved.presets || {}), [S.mode]: preset };
-  try{ localStorage.setItem(STORE, JSON.stringify({ preset, presets, key:S.key, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
+  const preset = presetString(), presets = { ...(saved.presets || {}), [S.mode]: preset }, layer = S.mode === 'groove' ? layerString() : saved.layer;
+  try{ localStorage.setItem(STORE, JSON.stringify({ preset, presets, layer, key:S.key, bars:S.bars, countin:S.countin, fine:S.fine, dvol:S.dvol, bvol:S.bvol, avol:S.avol,
                                                     wash:S.wash, wvol:S.wvol, cvol:S.cvol, nvol:S.nvol, ndvol:S.ndvol, drop:S.drop, click:S.click, a4:S.a4, a4mine:S.a4mine, kstep:S.kstep, acc:S.acc, voice:S.voice, sync:S.sync, snudge:S.snudge, shuf:S.shuf, shufmin:S.shufmin })); }catch(e){}
 }
 // The Synth's sound, kept on this phone (2026-12-20, from Astra's review: draw a Synth sound, choose the Wash, reload,

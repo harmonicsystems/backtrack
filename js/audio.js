@@ -67,10 +67,10 @@ export function ensureCtx(){
     // the vowel (vowel.js): formants on the drone, the Wash's or the Synth's, before the swell (a breath's brightness)
     vow = makeVowel(ctx, true); vow.set(vowelSpec(S), true);
     vowTimer = setInterval(() => vow.match(), 250); vowKey = JSON.stringify(vowelSpec(S));
-    // the hush (Sing): the pitched layers (drone, arpeggio, bass) rest while the mic listens, so its orb hears only you
+    // the hush (Sing): the pitched layers (drone, arpeggio, bass) and the noise rest while the mic listens, so its orb hears only you
     bus.hush = ctx.createGain(); bus.hush.connect(fx.drone); bus.hushB = ctx.createGain(); bus.hushB.connect(bus.session);
     bus.hush.gain.value = bus.hushB.gain.value = hushed ? 0 : 1;
-    bus.bass.disconnect(); bus.bass.connect(bus.hushB);
+    for(const b of [bus.bass, bus.noise]){ b.disconnect(); b.connect(bus.hushB); }
     bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(bus.hush);
     bus.arp = ctx.createGain(); bus.arp.connect(bus.hush);          // the arpeggio (arp.js) shares the drone's space: its reverb, pan and tape
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
