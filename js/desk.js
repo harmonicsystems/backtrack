@@ -14,12 +14,12 @@
 // app's own handlers do the work and nothing here writes S. Mute and solo are the one thing of its own: they set a
 // level to 0 and remember what it was (kept on the phone, in `backtrack-desk`).
 import { $, fill, openSheet, openSub, vowelWords } from './ui.js';
-import { NOTES, TONES, levelsOf } from './synth.js';
+import { NOTES, TONES, levelsOf, partialScale } from './synth.js';
 import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf, LANGS, langOf, showLangs } from './vowel.js';
 
 import { track } from './usage.js';
-import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes, synthVoicing, pcName } from './state.js';
-import { sweepRun, sweepHold, sweepOff, sweepNow, sweepKeep, droneSounding } from './audio.js';
+import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes, synthVoicing, synthSpec, pcName } from './state.js';
+import { sweepRun, sweepHold, sweepOff, sweepNow, sweepKeep, droneSounding, beatSet, beatOff, ctx as actx } from './audio.js';
 import { chordNow } from './staff.js';
 import { clock } from './groove.js';
 import { heardPos } from './clock.js';
@@ -492,6 +492,114 @@ function sweepBlock(hb, specNow, onMove){
   return { node:box, sync };
 }
 
+// ---- a beat (the Vowel tab, 2026-12-21, David: "I am not making any claims, but rather trying to find an auditory way
+//      of hearing small frequency values"). Pick a difference in hertz; a sine sits that far above one of the drone's
+//      overtones, at its level, so the pair beats exactly that many times a second: the ear can't hear 0.5 Hz as a
+//      pitch, but it hears two partials 0.5 Hz apart as one pulse every two seconds. The overtone is the one the vowel
+//      brings forward (the loudest after the mouth), or the one nearest F1 or F2. The readout names the pair and the
+//      rate, and the beats the chord already makes (Even tuning has some; Pure has none). Folded and off by default;
+//      Synth only (the Wash's overtones aren't known). audio.js plays the sine; this moves it on the bar lines.
+const RATES = ['0.5', '1', '2', '4', '6', '10'];
+const beatWord = r => r >= 1 ? `${r % 1 ? r.toFixed(1) : r} a second` : `one every ${(1 / r) % 1 ? (1 / r).toFixed(1) : 1 / r} s`;
+function beatBlock(hb, specNow){
+  const st = store.bt = Object.assign({ r:'2', p:'loud', open:false }, store.bt || {});
+  const box = el('div', 'dvsweep dvbeat'), tog = el('button', 'dvswtog', 'Hear a beat');
+  tog.type = 'button'; tog.setAttribute('aria-expanded', !!st.open);
+  const body = el('div', 'dvswbody'); body.hidden = !st.open;
+  const rIn = el('input'); rIn.type = 'number'; rIn.min = '0.1'; rIn.max = '20'; rIn.step = '0.1'; rIn.inputMode = 'decimal'; rIn.value = st.r;
+  rIn.setAttribute('aria-label', 'The beat, in hertz');
+  const pSel = el('select'); for(const [v, t] of [['loud', 'on the loudest overtone'], ['f1', 'on the overtone nearest F1'], ['f2', 'on the overtone nearest F2']]){ const o = el('option', null, t); o.value = v; pSel.append(o); }
+  pSel.value = st.p; pSel.setAttribute('aria-label', 'Which overtone beats');
+  const row = el('div', 'dvswrow'); row.append(el('span', 'dk', 'Beat'), rIn, el('span', 'dk', 'Hz'), pSel);
+  const chips = el('div', 'dvbtchips');
+  for(const v of RATES){ const b = el('button', 'dvbtchip', v); b.type = 'button'; b.dataset.r = v; b.setAttribute('aria-label', `${v} hertz`); chips.append(b); }
+  const go = el('button', 'dvswgo', 'Play the beat'); go.type = 'button';
+  const btns = el('div', 'dvswbtns'); btns.append(go);
+  const read = el('p', 'dvswread'); read.setAttribute('aria-live', 'polite');
+  const there = el('p', 'dvswread dvbtthere');
+  body.append(row, chips, btns, read, there); box.append(tog, body);
+
+  const rate = () => { const v = Math.round(clamp(+rIn.value || 2, .1, 20) * 10) / 10; rIn.value = String(v); return v; };
+  const keepSt = () => { st.r = String(rate()); st.p = pSel.value; keepStore(); };
+  tog.addEventListener('click', () => { st.open = !st.open; keepStore(); tog.setAttribute('aria-expanded', st.open); body.hidden = !st.open;
+    track('desk', { what:'beat', tab: st.open ? 'open' : 'close' }); show(); });
+  rIn.addEventListener('change', () => { keepSt(); last = null; if(on) tick(); else show(); });
+  pSel.addEventListener('change', () => { keepSt(); last = null; if(on) tick(); else show(); });
+  chips.addEventListener('click', e => { const b = e.target.closest('.dvbtchip'); if(!b) return; rIn.value = b.dataset.r; keepSt(); last = null;
+    track('desk', { what:'beat', tab:'rate', r: rate() }); if(on) tick(); else show(); });
+
+  // The overtone to beat against in bar `bar` (−1: the first chord), with its level out of the bank and its lift.
+  const pick = bar => {
+    const R = { bar, R: bar >= 0 && clock.tl ? clock.tl.routine : null }, P = synthPartials(R); if(!P.length) return null;
+    const sp = specNow(), lift = sp ? vowelResponse(sp, P.map(p => p.f)) : P.map(() => 0);
+    let j = 0;
+    if(sp && st.p !== 'loud'){ const F = sp.f[st.p === 'f1' ? 0 : 1]; P.forEach((p, i) => { if(Math.abs(Math.log(p.f / F)) < Math.abs(Math.log(P[j].f / F))) j = i; }); }
+    else P.forEach((p, i) => { if(p.db + lift[i] > P[j].db + lift[j]) j = i; });
+    return { ...P[j], lift: lift[j], all: P, lifts: lift, sp };
+  };
+  // The bar the drone is in on the audio clock (not as heard: the sine moves when the drone does), or −1.
+  const barNow = () => { if(!(document.body.dataset.running === 'true' && clock.tl && clock.live && actx)) return { bar: -1 };
+    const b = clock.tl.at(actx.currentTime - clock.t0).bar; return { bar: Math.max(-1, b), next: b + 1 }; };
+  let on = false, heard = false, began = 0, timer = 0, msg = '', last = null, cur = null, shown = 0;
+  const send = (P, at) => beatSet(P.f + rate(), P.a * partialScale(synthSpec()), at);
+  const tick = () => {
+    if(!on) return;
+    if(S.dsrc !== 'synth'){ stop('The beat needs the Synth (Setup ▸ Drone): the Wash’s overtones aren’t known.'); return; }
+    if(droneSounding()) heard = true; else if(heard || performance.now() - began > 4000){ stop(''); return; }
+    const { bar, next } = barNow(), r = rate(), key = [bar, r, st.p, JSON.stringify(specNow()), S.snotes, S.stone, S.stemp, S.soct, S.key, S.a4, S.prog, S.pcust].join('|');
+    if(key !== last){ last = key; nextSent.clear(); cur = pick(bar); if(cur && !send(cur, 0)){ stop('Play or Hear the drone first.'); return; } show(); }
+    else if(sweepNow() && performance.now() - shown > 250){ shown = performance.now(); show(); }   // (a sweep scales the rate a little)
+    if(next != null && cur){   // the next bar's overtone, on its bar line
+      const at = clock.t0 + clock.tl.barStart(next);
+      if(at - actx.currentTime < .3 && at > actx.currentTime && !nextSent.has(next)){ nextSent.add(next); const P = pick(next); if(P) send(P, at); }
+    }
+  };
+  const nextSent = new Set();
+  const stop = m => { on = false; clearInterval(timer); timer = 0; nextSent.clear(); last = null; beatOff(); msg = m || ''; show(); };
+  const start = () => {
+    if(S.dsrc !== 'synth'){ msg = 'The beat needs the Synth (Setup ▸ Drone): the Wash’s overtones aren’t known.'; show(); return; }
+    if(!droneSounding() && document.body.dataset.running !== 'true'){
+      if(hb.disabled){ msg = 'Turn the drone on (Setup ▸ Drone) to hear a beat.'; show(); return; }
+      hb.click();                                     // nothing sounding: Hear the drone
+    }
+    msg = ''; on = true; heard = false; began = performance.now(); last = null; nextSent.clear();
+    track('desk', { what:'beat', tab:'start', r: rate(), p: st.p });
+    timer = setInterval(tick, 40); tick(); show();
+  };
+  go.addEventListener('click', () => { if(on){ track('desk', { what:'beat', tab:'stop' }); stop(''); } else start(); });
+
+  const name = p => `${p.k}×${p.name}`;
+  const hz = f => f >= 100 ? f.toFixed(1) : f.toFixed(2);
+  const show = () => {
+    const g = on ? 'Stop the beat' : 'Play the beat'; if(go.textContent !== g) go.textContent = g; go.setAttribute('aria-pressed', on);
+    const r = rate(); for(const b of chips.children) b.classList.toggle('on', +b.dataset.r === r);
+    if(body.hidden) return;
+    const P = on && cur ? cur : (S.dsrc === 'synth' ? pick(-1) : null), sw = sweepNow(), k = sw ? sw.hz / sw.a4 : 1;
+    let t;
+    if(msg) t = msg;
+    else if(!P) t = 'With the Synth (Setup ▸ Drone), a sine sits beside one of its overtones, so the two beat at the rate you pick.';
+    else {
+      const where = P.sp ? (st.p === 'loud' ? `, the loudest under the vowel (${P.lift >= 0 ? '+' : '−'}${Math.abs(P.lift).toFixed(1)} dB)` : `, nearest F${st.p === 'f1' ? 1 : 2} ${Math.round(P.sp.f[st.p === 'f1' ? 0 : 1])} Hz`) : '';
+      t = `${on ? '' : 'Will beat: '}${name(P)} at ${hz(P.f * k)} Hz${where}, against a sine at ${hz((P.f + r) * k)} Hz: ${(r * k).toFixed(r * k < 1 ? 2 : 1)} Hz, ${beatWord(r * k)}.`;
+    }
+    if(read.textContent !== t) read.textContent = t;
+    // The beats the chord makes by itself: pairs of its overtones within 20 Hz, the ones the mouth brings forward first.
+    let u = '';
+    if(P && P.all){
+      const A = P.all, L = P.lifts, pairs = [];
+      for(let i = 0; i < A.length; i++) for(let j = i + 1; j < A.length; j++){ const d = Math.abs(A[i].f - A[j].f) * k;
+        if(d > .05 && d <= 20) pairs.push({ a: A[i], b: A[j], d, lv: Math.min(A[i].db + L[i], A[j].db + L[j]) }); }
+      pairs.sort((x, y) => y.lv - x.lv);
+      const top = pairs.filter(q => q.lv > -36).slice(0, 3);
+      u = top.length ? 'Already beating in this chord: ' + top.map(q => `${name(q.a)} and ${name(q.b)}, ${q.d.toFixed(q.d < 1 ? 2 : 1)} Hz`).join(' · ') + '.'
+        : S.stemp === 'even' ? 'No two of this chord’s overtones beat within 20 Hz loudly enough to hear.' : 'Pure tuning: this chord’s overtones meet exactly, so none of them beat.';
+    }
+    if(there.textContent !== u) there.textContent = u;
+  };
+  const sync = () => { if(on) tick(); else show(); };
+  return { node:box, sync };
+}
+
 function vowelPanel(){
   const box = el('div', 'dpanel dvpanel'); box.dataset.pane = 'vowel';
   const sel = mirrorSel('gvowel', 'Vowel', 'dsel dsrc'), voice = mirrorSel('gvoice', 'Voice', 'dsel dsrc');
@@ -614,7 +722,8 @@ function vowelPanel(){
   const note = el('p', 'dvnote', '');
   const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'), overBox);
   const sw = sweepBlock(hb, () => vowelSpec({ ...S, mode:'groove' }), () => { draw(); sync(); });
-  box.append(head, syls, pickNote, axes, xy.node, spec, read, sw.node, note);
+  const bt = beatBlock(hb, () => vowelSpec({ ...S, mode:'groove' }));
+  box.append(head, syls, pickNote, axes, xy.node, spec, read, sw.node, bt.node, note);
   let sig = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
@@ -662,7 +771,7 @@ function vowelPanel(){
     const t = !sp ? 'Off. Touch the chart to give the drone a vowel.' : vowelWords().line
       + (R.synth ? ` · F1 near harmonic ${near(sp.f[0])}, F2 near ${near(sp.f[1])}` : '');
     if(read.textContent !== t) read.textContent = t;
-    sw.sync(); draw(); };
+    sw.sync(); bt.sync(); draw(); };
   return { node:box, sync, frame };
 }
 
