@@ -728,6 +728,13 @@ function vowelPanel(){
     for(const w of SPONDEES){ const kd = kindOf(w.d); if(kd !== k){ k = kd; g = el('optgroup'); g.label = kd[0].toUpperCase() + kd.slice(1); spSel.append(g); }
       o(g, w.word, `${w.word} · ${w.v.map(id => '/' + vowelOf(id)[2] + '/').join(' → ')} · ${w.d.toFixed(1)} Bark`); } }
   const spBox = el('label', 'dsel dvsp'); spBox.append(spSel);
+  // Folded away (2026-12-21, v143, David: "Let's minimize the Spondee dropdown for now. The star of this is the compare
+  // and contrast!"): the menu sits in a fold with the sweep and the beat, closed unless opened; the word line stays by the chart.
+  const spFold = el('div', 'dvsweep dvspf'), spTog = el('button', 'dvswtog', 'Spondee words'), spBody = el('div', 'dvswbody');
+  spTog.type = 'button'; spTog.setAttribute('aria-expanded', !!store.spopen); spBody.hidden = !store.spopen;
+  spBody.append(spBox); spFold.append(spTog, spBody);
+  spTog.addEventListener('click', () => { store.spopen = spBody.hidden; spBody.hidden = !store.spopen; spTog.setAttribute('aria-expanded', !!store.spopen);
+    keepStore(); track('desk', { what:'spondee', tab: store.spopen ? 'open' : 'close' }); });
   spSel.addEventListener('change', () => {
     const v = spSel.value; if(!v) return;
     const ws = v === '~up' ? walk() : v === '~down' ? walk(8, true) : [spondeeOf(v)];
@@ -819,7 +826,7 @@ function vowelPanel(){
   const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'));
   const sw = sweepBlock(hb, () => vowelSpec({ ...S, mode:'groove' }), () => { draw(); sync(); });
   const bt = beatBlock(hb, () => vowelSpec({ ...S, mode:'groove' }));
-  box.append(head, spBox, wordLine, syls, pickNote, cmp, brw, axes, xy.node, spec, read, sw.node, bt.node, note);
+  box.append(head, wordLine, syls, pickNote, cmp, brw, axes, xy.node, spec, read, sw.node, bt.node, spFold, note);
   let sig = '', sig2 = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
