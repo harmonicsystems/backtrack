@@ -1051,6 +1051,10 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .dvswbtns button:disabled{opacity:.45; cursor:default}
 .dvswgo[aria-pressed="true"]{background:var(--ch-drone, var(--primary)); border-color:transparent; color:#fff}
 .dvswread{margin:6px 0 0; font-size:12px; color:var(--text-muted); min-height:2.8em}
+.dvbtchips{display:flex; gap:6px; margin-top:6px}
+.dvbtchip{flex:1; min-width:0; min-height:36px; padding:0 4px; font:inherit; font-size:13px; border:1px solid var(--border-color); border-radius:10px; background:none; color:var(--text); cursor:pointer}
+.dvbtchip.on{background:var(--ch-drone, var(--primary)); border-color:transparent; color:#fff}
+.dvbtthere{min-height:0}
 .dmore{margin-top:4px}
 .dstrip{position:sticky; bottom:0; z-index:5; margin:var(--sp-2) calc(-1 * var(--sp-1)) 0; padding:10px 10px max(10px, calc(env(safe-area-inset-bottom) - 12px)); container:dstrip / inline-size; grid-template-columns:minmax(0, 1fr); background:var(--surface); border-radius:18px 18px 0 0;
   box-shadow:0 -2px 16px rgba(0,0,0,.10); display:grid; gap:8px; user-select:none; -webkit-user-select:none}

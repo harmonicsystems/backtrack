@@ -106,6 +106,9 @@ export function rmsOf(notesHex, toneHex, temp){
   return Math.sqrt(s / 2);
 }
 const normOf = s => { const r = rmsOf(s.notes, s.tone, s.temp); return r > 1e-6 ? TARGET / r : 0; };
+// How loud harmonic m of a note at level w sounds out of the bank (w × the tone's level m × partialScale): the bank's
+// loudness match and the tone's peak scaling, so a sine can be set to meet one partial at its own level (the Desk's beat).
+export const partialScale = spec => normOf(spec) / peakOf(spec.tone);
 const waves = new WeakMap();   // per context: tone hex → PeriodicWave (sine terms, phase 0, peak 1)
 function waveOf(c, hex){
   let m = waves.get(c); if(!m) waves.set(c, m = new Map());

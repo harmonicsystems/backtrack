@@ -123,7 +123,7 @@ export function closeCtx(why){
   const old = ctx;
   clearTimeout(idleTimer); idleTimer = 0; washGen++; for(const c of chains){ c.done = true; clearTimeout(c.timer); } chains = []; bank = null;
   clickBus = null; machBus = null; dying.clear(); fx = null; oeq = null;
-  clearInterval(vowTimer); vowTimer = 0; vow = null; det = null; swp = null; oldDet = [];
+  clearInterval(vowTimer); vowTimer = 0; vow = null; det = null; swp = null; oldDet = []; beat = null;
   old.onstatechange = null; ctx = null;
   if(old.sampleRate >= 44100) lastRate = old.sampleRate;             // (a call-quality 16/24 kHz engine mustn't set what renders decode at)
   for(const k in bus) bus[k] = null;
@@ -337,8 +337,42 @@ export function sweepNow(){
 export function sweepKeep(){
   if(!det || !ctx) return; sweepHold();
   const old = det, now = ctx.currentTime; oldDet.push(old); det = null; swp = null;
+  if(beat && beat.d === old){                       // (the beat's sine takes the kept A into its own frequency, as the drone does)
+    const r = Math.pow(2, old.offset.value / 1200); try{ old.disconnect(beat.o.detune); }catch(e){}
+    beat.f *= r; beat.o.frequency.cancelScheduledValues(now); beat.o.frequency.setValueAtTime(beat.f, now); beat.d = null;
+  }
   setTimeout(() => { try{ old.stop(); }catch(e){} oldDet = oldDet.filter(x => x !== old); }, 6000);   // (the old drone has faded by then)
 }
+// ---- a beat (the Desk's Vowel tab, 2026-12-21, David: "an auditory way of hearing small frequency values"): one sine
+//      set beside one of the drone's overtones, Δ hertz above it and at its level, so the pair beats exactly Δ times a
+//      second (two equal partials Δ apart swell and cancel Δ times a second). It goes into bus.wash, so the vowel lifts
+//      it as it lifts the overtone it sits beside (they're a few hertz apart), and the Drone level, its mute, Sing's hush
+//      and the effects treat it as the drone. Its detune follows the tuning sweep with the drone (so a sweep scales Δ by
+//      the same small ratio). The Desk moves it on the bar lines, as the drone moves.
+let beat = null;                                   // { o, g, d, f }
+export function beatSet(hz, amp, at){
+  if(!ctx || !bus.wash || !(hz > 0)) return false;
+  const now = ctx.currentTime; at = Math.max(at || 0, now);
+  if(!beat){
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = hz; g.gain.value = 0; o.connect(g).connect(bus.wash); o.start(now);
+    g.gain.setTargetAtTime(amp, now, .12); beat = { o, g, d: null, f: hz };
+  } else {
+    const later = at > now + .001;
+    if(!later){ beat.o.frequency.cancelScheduledValues(now); beat.g.gain.cancelScheduledValues(now); beat.g.gain.setValueAtTime(beat.g.gain.value, now); }
+    beat.o.frequency.setValueAtTime(hz, at); beat.g.gain.setTargetAtTime(amp, at, later ? .004 : .05); beat.f = hz;
+  }
+  const d = detNode(); if(d && beat.d !== d){ if(beat.d) try{ beat.d.disconnect(beat.o.detune); }catch(e){} d.connect(beat.o.detune); beat.d = d; }
+  return true;
+}
+export function beatOff(d = .3){
+  if(!beat || !ctx) { beat = null; return; }
+  const b = beat, now = ctx.currentTime; beat = null;
+  b.g.gain.cancelScheduledValues(now); b.g.gain.setValueAtTime(b.g.gain.value, now); b.g.gain.linearRampToValueAtTime(0, now + d);
+  try{ b.o.stop(now + d + .05); }catch(e){}
+  b.o.onended = () => { try{ b.g.disconnect(); if(b.d) b.d.disconnect(b.o.detune); }catch(e){} };
+}
+export const beatOn = () => !!beat;
 // Whether a drone voice is sounding (the sweep ends when it doesn't).
 export const droneSounding = () => !!ctx && (!!bank || chains.some(c => !c.done));
 // The voicing for the bar under way (hooks.voicing: a groove's progression or walk), else home.
