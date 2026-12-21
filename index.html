@@ -793,10 +793,10 @@ body:not([data-mode="groove"]) .lstack{display:none}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-noise:#5DB5AA; --nc-brown:#C29A78; --nc-pink:#D88FA4; --nc-white:#B4BAC1; --nc-grey:#959CA4; --nc-blue:#7FA9DB; --nc-violet:#A795DA} }
 :root[data-theme="dark"]{--ch-noise:#5DB5AA; --nc-brown:#C29A78; --nc-pink:#D88FA4; --nc-white:#B4BAC1; --nc-grey:#959CA4; --nc-blue:#7FA9DB; --nc-violet:#A795DA}
 :root[data-theme="night"]{--ch-noise:#D9452F; --nc-brown:#8E2A1F; --nc-pink:#B8432F; --nc-white:#D9452F; --nc-grey:#A8382A; --nc-blue:#E85A48; --nc-violet:#F08070}
-:root{--ch-click:#626970; --ch-beat:#C74739; --ch-bass:#A27432; --ch-drone:#3475B9; --ch-arp:#6083A5; --lg-nl:#C8641F; --lg-ko:#2A8463; --lg-tr:#AE3D84; --lg-ja:#7354BA; --lg-fi:#1E7F96}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3; --lg-fi:#5DB8CC} }
-:root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3; --lg-fi:#5DB8CC}
-:root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48; --lg-nl:#D4503C; --lg-ko:#A8382A; --lg-tr:#F08070; --lg-ja:#C24A3A; --lg-fi:#E07462}
+:root{--ch-click:#626970; --ch-beat:#C74739; --ch-bass:#A27432; --ch-drone:#3475B9; --ch-arp:#6083A5; --lg-nl:#C8641F; --lg-ko:#2A8463; --lg-tr:#AE3D84; --lg-ja:#7354BA; --lg-fi:#1E7F96; --lg-zh:#9C6B00; --lg-yue:#4E62C9; --lg-wuu:#5F7F16}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3; --lg-fi:#5DB8CC; --lg-zh:#D6A63E; --lg-yue:#8D9CEB; --lg-wuu:#A3C45A} }
+:root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3; --lg-fi:#5DB8CC; --lg-zh:#D6A63E; --lg-yue:#8D9CEB; --lg-wuu:#A3C45A}
+:root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48; --lg-nl:#D4503C; --lg-ko:#A8382A; --lg-tr:#F08070; --lg-ja:#C24A3A; --lg-fi:#E07462; --lg-zh:#B5402F; --lg-yue:#E8806C; --lg-wuu:#9E2F24}
 :root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
 body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(#quick, #thumbs, .stage, .guide, #code){display:none}
 body:not([data-mode="groove"]) :is(#desk, #dstrip, #dfull, .focus, .dws){display:none}
@@ -1092,7 +1092,7 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .dvowel[data-over] .dvlab:not([data-lang]){opacity:.5}
 [data-lang="sv"]{--lang:var(--ch-bass)} [data-lang="es"]{--lang:var(--ch-beat)}
 [data-lang="fr"]{--lang:var(--ch-drone)} [data-lang="de"]{--lang:var(--ch-click)} [data-lang="nl"]{--lang:var(--lg-nl)}
-[data-lang="ko"]{--lang:var(--lg-ko)} [data-lang="tr"]{--lang:var(--lg-tr)} [data-lang="ja"]{--lang:var(--lg-ja)} [data-lang="fi"]{--lang:var(--lg-fi)}
+[data-lang="ko"]{--lang:var(--lg-ko)} [data-lang="tr"]{--lang:var(--lg-tr)} [data-lang="ja"]{--lang:var(--lg-ja)} [data-lang="fi"]{--lang:var(--lg-fi)} [data-lang="zh"]{--lang:var(--lg-zh)} [data-lang="yue"]{--lang:var(--lg-yue)} [data-lang="wuu"]{--lang:var(--lg-wuu)}
 /* British Isles accents (v134): the same colours again, with a dotted border, so they read as accents of English, not languages */
 [data-lang="sse"]{--lang:var(--ch-drone)} [data-lang="brm"]{--lang:var(--ch-bass)} [data-lang="lvp"]{--lang:var(--ch-beat)}
 [data-lang="nwa"]{--lang:var(--lg-tr)} [data-lang="gla"]{--lang:var(--lg-ja)} [data-lang="roi"]{--lang:var(--lg-ko)} [data-lang="uls"]{--lang:var(--lg-nl)} [data-lang="edm"]{--lang:var(--ch-arp)}
