@@ -50,6 +50,7 @@
     {"id": "noisedesk", "name": "Noise Desk and Favorites", "v": "v122", "shipped": "2026-12-20", "use": [{"e": "desk", "where": {"tab": "^(n-|save$|load$|name$|remove$|share$)"}}, {"change": ["nmix"]}], "on": {"mode": "noise", "p": "^x(25|50|75)$"}},
     {"id": "nbreath", "name": "Noise ▸ Pace ▸ Breath (Breathe moved into Noise)", "v": "v130", "shipped": "2026-12-20", "use": [{"change": ["nbr", "ncue", "nhum"]}], "on": {"mode": "noise", "p": "^b\\d"}},
     {"id": "spondee", "name": "Desk ▸ Vowel ▸ Spondees (two-vowel words, closest to farthest)", "v": "v136", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^spondee$"}}]},
+    {"id": "chord-browse", "name": "Desk ▸ Chords ▸ Progressions (a list of yours and the built-in ones)", "v": "v141", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^(cbrowse|cload)$"}}]},
     {"id": "noise", "name": "Noise sound, EQ, waves, timer", "v": "v29", "shipped": "2026-10-01", "use": [{"change": ["ncolor", "neq", "nwave", "nswell", "tosound", "towave", "toswell", "nvol"]}, {"panel": ["nsound", "neq", "nwave", "ntimer"]}]},
     {"id": "sing", "name": "Sing", "v": "v50", "shipped": "2026-12-01", "use": [{"e": "sing"}]},
     {"id": "car", "name": "The car's buttons", "v": "v40", "shipped": "2026-11-22", "use": [{"e": "car"}]},

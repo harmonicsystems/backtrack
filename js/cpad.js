@@ -9,11 +9,14 @@
 //     or Sus;
 //   · Guide: the pads regroup as Home · Away · Pull · Colour, and after the chosen step's chord the usual next one is
 //     filled, a second choice dashed, with one line of why;
-//   · Yours (his named progressions, Moves ▸ Yours), Hold (repeat the chosen chord) and Remove.
+//   · Progressions › (2026-12-21, v141, David: "the chips for my progressions are way too small, we'll need to figure out
+//     a better way to browse"): a list that opens in place of the pads, Yours · Built in, one full-width row per
+//     progression with its chords and numerals, the one playing marked; a tap loads it (Moves) and closes the list.
+//     Then Hold (repeat the chosen chord) and Remove.
 // Like the rest of the Desk it writes nothing itself: edits go through ui.js chordEdit (Setup ▸ Chords' own hook), the
 // Every and Yours through Setup's menus.
 import { $, openSheet, openSub, chordEdit } from './ui.js';
-import { S, PMAX, chordSteps, seedChords, progCode, progOf, progEvery, degName, chordSuffix, numeral, minorThird, keptList } from './state.js';
+import { S, PMAX, PROGS, chordSteps, seedChords, progCode, progOf, progEvery, degName, chordSuffix, numeral, minorThird, keptList } from './state.js';
 
 // [offset, triad, seventh]
 const KEYPADS = [[0,'','j'],[2,'m','n'],[4,'m','n'],[5,'','j'],[7,'','d'],[9,'m','n'],[11,'o','h']];
@@ -83,18 +86,39 @@ export function chordsPanel({ store, keepStore, track }){
     commit(st); draw(true);
   });
 
-  const foot = el('div', 'cpfoot'), yours = el('div', 'cpyours'), hold = el('button', 'cpchip', 'Hold'), del = el('button', 'cpchip', 'Remove');
-  hold.type = del.type = 'button';
+  const foot = el('div', 'cpfoot'), open = el('button', 'cpopen'), hold = el('button', 'cpchip', 'Hold'), del = el('button', 'cpchip', 'Remove');
+  open.type = hold.type = del.type = 'button';
+  const openT = el('b', null, 'Progressions'), openS = el('small'); open.append(openT, openS, el('span', 'cpchev', '›'));
   hold.setAttribute('aria-label', 'Hold: repeat the chosen chord'); del.setAttribute('aria-label', 'Remove the chosen chord');
   hold.addEventListener('click', () => { const st = shown(); if(!st.length || st.length >= PMAX) return;
     const i = sel >= 0 && sel < st.length ? sel : st.length - 1; st.splice(i + 1, 0, st[i].slice()); commit(st); draw(true); });
   del.addEventListener('click', () => { const st = shown(); if(st.length < 2) return;
     st.splice(sel >= 0 && sel < st.length ? sel : st.length - 1, 1); sel = -1; commit(st); draw(true); });
-  yours.addEventListener('click', e => { const b = e.target.closest('[data-name]'); if(!b) return;
-    const p = $('prog'); p.value = '~' + b.dataset.name; fire(p, 'change'); sel = -1; draw(true); });
   const acts = el('div', 'cpacts'); acts.append(hold, del);
-  foot.append(yours, acts);
-  box.append(head, lane, bar, pads, why, foot);
+  foot.append(open, acts);
+
+  // The progressions' list, in place of the pads while it's open
+  let browsing = false;
+  const list = el('div', 'cplist'), ltabs = el('div', 'cpltabs'), lrows = el('div', 'cprows'), done = el('button', 'cpchip', 'Done');
+  list.hidden = true; done.type = 'button'; lrows.setAttribute('role', 'list');
+  const tabYours = el('button', 'cpchip'), tabBuilt = el('button', 'cpchip', 'Built in');
+  tabYours.type = tabBuilt.type = 'button'; tabYours.dataset.t = 'yours'; tabBuilt.dataset.t = 'built';
+  ltabs.setAttribute('role', 'group'); ltabs.setAttribute('aria-label', 'Which progressions');
+  ltabs.append(tabYours, tabBuilt);
+  const lhead = el('div', 'cplhead'); lhead.append(ltabs, done); list.append(lhead, lrows);
+  const setBrowse = on => { browsing = on; track('desk', { what:'cbrowse', tab: on ? 'open' : 'close' }); draw(true);
+    if(on) lrows.querySelector('[aria-current="true"]')?.scrollIntoView({ block:'nearest' }); else open.focus(); };
+  open.addEventListener('click', () => setBrowse(true));
+  done.addEventListener('click', () => setBrowse(false));
+  ltabs.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if(!b) return;
+    store.cbt = b.dataset.t; keepStore(); track('desk', { what:'cbrowse', tab: b.dataset.t }); draw(true); lrows.scrollTop = 0; });
+  lrows.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if(!b) return;
+    const p = $('prog'); track('desk', { what:'cload', tab: b.dataset.v.startsWith('~') ? 'yours' : b.dataset.v });
+    if(p.value !== b.dataset.v){ p.value = b.dataset.v; fire(p, 'change'); }
+    sel = -1; browsing = false; draw(true); open.focus(); });
+  box.addEventListener('keydown', e => { if(browsing && e.key === 'Escape'){ e.stopPropagation(); setBrowse(false); } });
+
+  box.append(head, lane, bar, pads, why, list, foot);
 
   let now = -1, sig = '';
   const padBtn = ([o, t, s], hot) => {
@@ -104,12 +128,34 @@ export function chordsPanel({ store, keepStore, track }){
     if(hot) b.append(el('small', null, hot === 'often' ? 'often next' : 'or'));
     return b;
   };
+  // the built-in progressions that are chords (not Off, the ladder or Custom)
+  const BUILT = PROGS.filter(([c]) => !['off', 'ld', 'x'].includes(c));
+  const MAXSHOW = 6;
+  const row = (val, name, steps, bars, on) => {
+    const b = el('button', 'cprow'); b.type = 'button'; b.dataset.v = val; b.setAttribute('role', 'listitem');
+    if(on) b.setAttribute('aria-current', 'true');
+    const few = steps.slice(0, MAXSHOW), more = steps.length - few.length;
+    const names = few.map(([o, q]) => degName(o) + chordSuffix(q)).join('  ') + (more ? '  …' : '');
+    const nums = few.map(([o, q]) => numeral(o, q)).join(' ') + (more ? ' …' : '');
+    const top = el('div', 'cprowt'); top.append(el('b', null, name), el('small', null, (on ? 'playing · ' : '') + `${steps.length} chord${steps.length === 1 ? '' : 's'} · ${bars} bar${bars === '1' ? '' : 's'} each`));
+    b.append(top, el('span', 'cprowc', names), el('i', null, nums));
+    b.setAttribute('aria-label', `${name}: ${names}${on ? ', playing' : ''}`);
+    return b;
+  };
+  const drawList = kept => {
+    const t = store.cbt === 'built' || !kept.length ? 'built' : 'yours';
+    tabYours.textContent = `Yours · ${kept.length}`; tabYours.disabled = !kept.length;
+    tabYours.setAttribute('aria-pressed', t === 'yours'); tabBuilt.setAttribute('aria-pressed', t === 'built');
+    lrows.replaceChildren(...(t === 'yours'
+      ? kept.map(k => row('~' + k.n, k.n, chordSteps({ ...S, pcust: k.c }), k.b, S.prog === 'x' && S.pname === k.n))
+      : BUILT.map(([c, l]) => row(c, l, chordSteps({ ...S, pcust: seedChords(c) }), String(progEvery({ ...S, prog: c })), S.prog === c))));
+  };
   function draw(force){
     const st = shown(), n = st.length;
     if(sel >= n) sel = -1;
     const prev = sel >= 0 ? st[sel - 1] : st[n - 1], nx = prev ? NEXT[kind(prev[0], prev[1])] : null;
-    const kept = keptList().map(k => k.n);
-    const k = [S.key, S.acc, S.prog, S.pcust, S.pbars, sel, now, store.cq, store.cguide, kept.join('\n')].join('|');
+    const keptAll = keptList(), kept = keptAll.map(k => k.n);
+    const k = [S.key, S.acc, S.prog, S.pname, S.pcust, S.pbars, sel, now, store.cq, store.cguide, store.cbt, browsing, JSON.stringify(keptAll)].join('|');
     if(!force && k === sig) return; sig = k;
     count.textContent = n ? `${n} chord${n === 1 ? '' : 's'}` : 'no chords yet';
     for(const b of every.querySelectorAll('[data-n]')) b.setAttribute('aria-pressed', b.dataset.n === String(progEvery({ ...S, prog:'x' })));
@@ -131,8 +177,11 @@ export function chordsPanel({ store, keepStore, track }){
       pads.replaceChildren(...KEYPADS.map(p => padBtn(p, '')), all(), lab, ...BORROWED.map(p => padBtn(p, ''))); }
     why.hidden = !store.cguide;
     why.textContent = !store.cguide ? '' : !prev ? 'Start anywhere; most songs start at home.' : nx ? `After ${degName(prev[0]) + chordSuffix(prev[1])}: ${nx[2]}` : `After ${degName(prev[0]) + chordSuffix(prev[1])}: no usual next move here, so let your ear choose.`;
-    yours.replaceChildren(...(kept.length ? [el('span', 'cplab', 'yours')] : []), ...kept.map(nm => { const b = el('button', 'cpchip', nm); b.type = 'button'; b.dataset.name = nm;
-      b.setAttribute('aria-pressed', S.prog === 'x' && S.pname === nm); return b; }));
+    bar.hidden = pads.hidden = browsing; if(browsing) why.hidden = true;
+    list.hidden = !browsing; acts.hidden = browsing; open.hidden = browsing;
+    openS.textContent = (S.prog === 'x' && S.pname ? S.pname : progCode(S) === 'x' ? 'unnamed' : PROGS.find(p => p[0] === S.prog)?.[1] || '')
+      + (kept.length ? ` · ${kept.length} yours` : '');
+    if(browsing) drawList(keptAll);
     hold.disabled = !n || n >= PMAX; del.disabled = n < 2;
   }
   // the step sounding (desk.js, per frame while playing; −1 stopped)

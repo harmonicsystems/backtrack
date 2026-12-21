@@ -921,8 +921,23 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .cpcolh b{font-size:14px; font-weight:600} .cpcolh small{font-size:11px; color:var(--text-muted)}
 .cpwhy{margin:0; font-size:13px; line-height:1.4; color:var(--text)}
 .cpwhy[hidden]{display:none}
-.cpyours{display:flex; align-items:center; gap:4px; overflow-x:auto; scrollbar-width:none; min-width:0; flex:1 1 auto}
-.cpyours::-webkit-scrollbar{display:none}
+.cpad [hidden]{display:none !important}
+.cpopen{display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-rows:auto auto; align-items:center; column-gap:8px; flex:1 1 auto; min-width:0; min-height:44px; padding:4px 12px; border-radius:12px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer}
+.cpopen b{font-size:15px; font-weight:600; line-height:1.2}
+.cpopen small{grid-row:2; font-size:12px; line-height:1.25; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.cpopen .cpchev{grid-column:2; grid-row:1 / 3; font-size:20px; color:var(--text-muted)}
+.cplist{display:grid; gap:8px}
+.cplhead{display:flex; align-items:center; justify-content:space-between; gap:6px}
+.cpltabs{display:flex; gap:4px}
+.cprows{display:flex; flex-direction:column; gap:6px; max-height:300px; overflow-y:auto; overscroll-behavior:contain}
+.cprow{flex:none; display:grid; gap:2px; padding:8px 12px; min-height:56px; border-radius:12px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer; min-width:0}
+.cprow:active{background:var(--primary-soft)}
+.cprow[aria-current="true"]{border-color:var(--ch-drone); box-shadow:inset 0 0 0 1px var(--ch-drone); background:var(--primary-soft)}
+.cprowt{display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-width:0}
+.cprowt b{font-size:16px; font-weight:600; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cprowt small{flex:none; font-size:11px; color:var(--text-muted); white-space:nowrap}
+.cprowc{font-size:14px; font-weight:500; white-space:pre; overflow:hidden; text-overflow:ellipsis}
+.cprow i{font-style:normal; font-family:var(--font-mono); font-size:11px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .cpacts{flex:none}
 @media (max-width:360px){ .cpchip{padding:0 8px; min-width:32px} .cpad1 b{font-size:15px} .cpevery .cplab{display:none} }
 /* The Drum tab (drumtab.js) and Edit tabs (desk.js) */
