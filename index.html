@@ -15,12 +15,19 @@
 <!-- night mode and the turned layout before the first paint (modules run after it; a bright flash in a dark room is the
      thing to avoid). They used to be one setting, so a phone that had Night keeps it turned until it says otherwise. -->
 <script>try{ const n = localStorage.getItem('backtrack-night'), t = localStorage.getItem('backtrack-turn');
-  if(navigator.standalone) document.documentElement.classList.add('homeapp'); if(n) document.documentElement.dataset.theme = 'night'; if(t === null ? n : t) document.documentElement.dataset.turn = 'on'; }catch(e){}</script>
+  if(navigator.standalone) document.documentElement.classList.add('homeapp');
+  /* the screen stays blank (the theme's own background) until app.js has drawn the settings and, with the Desk, the Desk:
+     otherwise the page's plain markup (the circle, the old Groove layout) shows for a moment first. 4 s is the fallback. */
+  document.documentElement.classList.add('boot'); setTimeout(() => document.documentElement.classList.remove('boot'), 4000); if(n) document.documentElement.dataset.theme = 'night'; if(t === null ? n : t) document.documentElement.dataset.turn = 'on'; }catch(e){}</script>
 <link rel="modulepreload" href="js/timeline.js"><link rel="modulepreload" href="js/state.js"><link rel="modulepreload" href="js/audio.js"><link rel="modulepreload" href="js/grid.js"><link rel="modulepreload" href="js/groove.js"><link rel="modulepreload" href="js/ui.js"><link rel="modulepreload" href="js/clock.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
+/* first paint: nothing until app.js is ready (the head script sets .boot, app.js's reveal() takes it off); a short fade,
+   none under Reduce Motion */
+html.boot #app{opacity:0}
+@media (prefers-reduced-motion:no-preference){ html.reveal #app{transition:opacity .22s ease-out} }
 /* Tokens from the Harmonic Systems design-system playground (shared with Tide Breath). */
 :root{
   --font-heading:'Inter',system-ui,-apple-system,sans-serif;
@@ -144,7 +151,11 @@ body:not([data-mode="groove"]) .quick{display:none}
 .qbtn.qref svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; vertical-align:middle}
 .qbtn.qref .qrefv:empty{display:none} .qbtn.qref:has(.qrefv:not(:empty)) svg{display:none}
 .qbtn.qref.on{color:var(--primary)}
-@media (max-width: 360px){ .quick{gap:var(--sp-2)} .quick .qbtn{width:34px} }
+.qbtn.qsing{border-left:var(--border-w) solid var(--border-color); border-radius:0 999px 999px 0}
+.qgroup:has(.qsing) .qbtn.qref{border-radius:0}
+.qbtn.qsing svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; vertical-align:middle}
+@media (max-width: 420px){ .quick .qbtn{width:38px} }
+@media (max-width: 360px){ .quick{gap:var(--sp-2)} .quick .qbtn{width:31px} .quick .qval{min-width:3.4ch} }
 /* the thumb row: big, round, one-handed */
 .thumbs{display:flex; justify-content:center; gap:clamp(8px, 2.6vw, var(--sp-3)); margin-top:var(--sp-2); transition:opacity .4s ease}
 body[data-running="true"] .thumbs .thumb{opacity:.55}
@@ -159,8 +170,8 @@ body[data-running="true"] .thumbs .thumb{opacity:.55}
   background:var(--text); color:var(--bg); font-size:14px; box-shadow:var(--shadow-lg); transition:opacity .25s ease, transform .25s ease}
 .toast.on{opacity:1; transform:translate(-50%, 0); pointer-events:auto}
 .toast button{border:0; background:none; color:inherit; font:inherit; font-weight:700; text-decoration:underline; padding:4px 0; cursor:pointer; white-space:nowrap}
-/* Groove | Breathe: a quiet segmented switch at the top; still while a session runs */
-.modes{justify-self:center; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; padding:3px; background:var(--bg-raised); border-radius:12px; width:min(340px, 100%); transition:opacity .4s ease}   /* four modes, one row */
+/* Groove | Noise: a quiet segmented switch at the top; still while a session runs */
+.modes{justify-self:center; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; padding:3px; background:var(--bg-raised); border-radius:12px; width:min(340px, 100%); transition:opacity .4s ease}
 .modes button{min-width:0; border:0; background:transparent; padding:9px 2px; border-radius:9px; font:inherit; font-size:15px; font-weight:600; color:var(--text-muted); cursor:pointer}
 .modes button[aria-pressed="true"]{background:var(--surface); color:var(--text); box-shadow:var(--shadow)}
 body[data-running="true"] .modes{opacity:.35; pointer-events:none}
@@ -186,10 +197,8 @@ body[data-sound="machine"] .drums-only:not(.machine-too),body[data-sound="machin
 .cgrid button[data-v="1"]{background:color-mix(in srgb, var(--primary) 25%, transparent); opacity:.8}
 .cgrid button[data-v="2"]{background:color-mix(in srgb, var(--primary) 55%, transparent); opacity:1}
 .cgrid button[data-v="3"]{background:var(--primary); border-width:3px; opacity:1}
-/* Breathe: the stage's disc is the tide (scaled every frame); the guide gets the breath curve; no beat dots */
-body[data-mode="breathe"] .dots{display:none}
+/* the breath's curve under the guide (Noise breathing: body[data-breath="on"], below) */
 .bwave{display:none; width:100%; max-width:360px; height:44px}
-body[data-mode="breathe"] .bwave{display:block}
 .bwave .base{fill:none; stroke:var(--border-color); stroke-width:2; stroke-linecap:round}
 .bwave .lit{fill:none; stroke:var(--primary); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .bwave .dot{fill:var(--primary); r:4}
@@ -202,31 +211,12 @@ body[data-mode="breathe"] .bwave{display:block}
 .field input[type=time]:focus{outline:2px solid var(--primary); outline-offset:1px; border-color:var(--primary)}
 .field input[type=number]::-webkit-outer-spin-button,.field input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 .field input[type=number]:focus{outline:2px solid var(--primary); outline-offset:1px; border-color:var(--primary)}
-/* Breathe, horizontal: the whole screen is the tide */
+/* Noise, horizontal or full screen: the whole screen is the tide */
 .tidebig{display:none; place-items:center; position:relative; width:min(72vmin, 380px); aspect-ratio:1; justify-self:center; align-self:center}
 :root[data-turn] .tidebig{width:min(72vmin, 380px)}
 .tidebig .tring{position:absolute; inset:0; border-radius:50%; border:2px solid color-mix(in srgb, var(--primary) 35%, transparent)}
 .tidebig .tfill{width:100%; height:100%; border-radius:50%; background:color-mix(in srgb, var(--primary) 22%, transparent); transform:scale(.55)}
-:root body[data-mode="breathe"] .beats .row,:root body[data-mode="breathe"] .beats .vizbox,:root body[data-mode="breathe"] .beats .labbar,:root body[data-mode="breathe"] .beats #labdiag{display:none}
-:root body[data-mode="breathe"] .beats .tidebig{display:grid}
-body[data-mode="breathe"] .pulse{transition:none}
-/* Tune: the circle shows now (the note, how close, a disc that follows your level); the strip under it the last seconds */
-.cents{display:none}
-body[data-mode="tune"] .dots{display:none}
-body[data-mode="tune"] .cents{display:block; min-height:1.4em; margin-top:var(--sp-1); font-family:var(--font-mono); font-size:13px; color:var(--text-muted)}
-body[data-mode="tune"] .pulse{transition:none}
-body[data-mode="tune"] .stage{width:min(56vw, 28dvh, 260px)}
 .stage.faded .word,.stage.faded .bar{opacity:.5}
-.tline{display:none; position:relative; width:100%; height:clamp(112px, 18dvh, 180px); border-radius:12px; background:color-mix(in srgb, var(--bg-raised) 70%, transparent)}
-body[data-mode="tune"] .tline{display:block}
-body[data-mode="tune"] .guide{padding-inline:0}
-.tline canvas,.tunebig canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
-.tidle{position:absolute; inset:0; display:grid; place-items:center; padding:0 48px 0 12px; font-size:var(--fs-sm); color:var(--text-muted); pointer-events:none; transition:opacity .4s ease}
-.tline[data-idle="false"] .tidle{opacity:0}
-.tunebig{display:none; position:relative; min-height:0; margin-block:var(--sp-2)}
-:root body[data-mode="tune"] .beats .row,:root body[data-mode="tune"] .beats .vizbox,:root body[data-mode="tune"] .beats .labbar,:root body[data-mode="tune"] .beats #labdiag,:root body[data-mode="tune"] .beats .tidebig{display:none}
-:root body[data-mode="tune"] .beats .tunebig{display:block}
-:root[data-turn] .tline{height:clamp(56px, 18vmin, 96px)}
 :root[data-turn] body:not([data-running="true"]) .hint{display:none}
 .microw,.filerow{display:grid; grid-template-columns:1fr auto; gap:var(--sp-2)}
 .filerow{grid-template-columns:1fr auto auto}
@@ -253,6 +243,14 @@ body[data-mode="tune"] .guide{padding-inline:0}
 .shufnow p{margin:0 0 var(--sp-1)}
 #shufdeal{width:100%}
 .fxlinks .linkbtn{font-size:var(--fs-sm); margin:0; text-align:left}
+.labs{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px}
+.labh{grid-column:1 / -1; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); padding:6px 0 0}
+.labs .labh:first-child{padding-top:0}
+.labrow{display:block; padding:6px 9px; border:1px solid var(--border-color); border-radius:10px; background:var(--surface); color:var(--text); text-decoration:none}
+.labrow b{display:flex; justify-content:space-between; gap:6px; font-size:14px; font-weight:600; line-height:1.25}
+.labrow small{display:block; font-size:12px; line-height:1.25; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.labrow i{font-style:normal; font-size:12px; font-weight:600; color:var(--primary-strong); white-space:nowrap}
+.labrow i:empty{display:none}
 .alinks{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px 12px}
 .oeqlink .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .tapelink .dot,.tapebtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
@@ -350,12 +348,21 @@ dialog.sheet:not([data-mode="setup"]) .sheetgo{display:none}
    seven-stop scale for the groove, one bar of dots for the click pattern — with the number as a caption under its own
    picture, so no number can be read as another. Tap a row for that section's panel; ‹ Setup comes back. */
 .glance{display:grid}
+body[data-mode="noise"] .glance > [data-tab="view"]{order:1}   /* Noise breathing: its pictures after Pace, before Save */
+body[data-mode="noise"] .glance > :is([data-tab="save"], [data-tab="lab"], .recents, .glinks){order:2}
 /* The section's name sits small under its icon (2026-12-07, David chose it), which leaves the values most of the row */
 .grow{display:grid; grid-template-columns:46px minmax(0,1fr) 20px; grid-template-rows:auto auto; align-items:center; column-gap:10px; row-gap:3px; width:100%; min-height:46px; text-align:left;
   border:0; border-bottom:var(--border-w) solid var(--border-color); background:none; padding:6px 0; color:var(--text); font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent}
 .grow:last-child{border-bottom:0}
-body[data-mode="groove"] #panel-list .grow{min-height:40px}   /* Groove has eight rows (Day, for Programming): the list stays within the sheet's height */
+body[data-mode="groove"] #panel-list .grow{min-height:40px}   /* Groove can show eight rows (Click, Practice and Day when set): the list stays within the sheet's height */
 .grow[hidden]{display:none}
+/* Rows David rarely opens (Click, Practice, Day: 4, 4 and 1 opens in Dec 4–20 against Drone's 282) sit as one line of
+   links under the list while they're at their defaults, and come back as a full row as soon as one is on (2026-12-20). */
+.grow.quiet{display:none}
+.glinks{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; column-gap:4px; padding:4px 0 0}
+.glinks[hidden]{display:none}
+.glinks .linkbtn{margin:0; min-height:40px; padding:0 10px; font-size:var(--fs-sm)}
+.glinks i{color:var(--text-muted); font-style:normal}
 .grow.recents{cursor:default}
 .grow .gk{grid-area:2/1; font-size:11px; font-weight:600; line-height:1; text-align:center; color:var(--primary); align-self:start; white-space:nowrap}
 .grow .gi{grid-area:1/1; justify-self:center; align-self:end; width:22px; height:22px; fill:none; stroke:var(--primary); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
@@ -499,23 +506,73 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .tones{display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-2)}
 .tones[hidden]{display:none}
 /* the Drone panel's last row: the reference tones (or the Synth button) and Sing beside them */
-.dend{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--sp-2)}
+.dend{display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:var(--sp-2)}
+/* Hear: the drone alone while stopped (app.js hearStart); pressed while it sounds, its waves pulse */
+.hearbtn{display:flex; align-items:center; justify-content:center; gap:4px; padding-inline:10px; min-height:42px}
+.hearbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.hearbtn[aria-pressed="true"]{background:var(--primary); color:var(--on-primary, #fff); border-color:var(--primary)}
+.hearbtn[aria-pressed="true"] .hw1, .hearbtn[aria-pressed="true"] .hw2{animation:hearwave 1.6s ease-in-out infinite}
+.hearbtn[aria-pressed="true"] .hw2{animation-delay:.3s}
+@keyframes hearwave{0%,100%{opacity:.35} 50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .hearbtn .hw1, .hearbtn .hw2{animation:none !important} }
+.hearbtn:disabled{opacity:.45}
+@media (max-width: 360px){ .dend .hearbtn .hearword{display:none} .dend .hearbtn{padding-inline:9px} .dend:has(.tones:not([hidden])) .singbtn{font-size:0; gap:0; padding-inline:9px} }
+.hearrow{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.hearrow .seg{flex:0 1 240px; min-width:0}
+/* Setup ▸ Synth's tone picker (2026-12-20, from Astra's drone-sound.html): the sound's orb, name and words beside Hear,
+   then a tile per tone, Brightness and Body, Harmonics ›, My sounds, Original | Edited and Revert. The orbs are still. */
+#panel-synth{gap:var(--sp-3)}
+.stmine .btn.primary{padding:9px 16px}
+.shero{display:grid; grid-template-columns:64px minmax(0, 1fr) auto; gap:var(--sp-3); align-items:center}
+.sorb{width:64px; height:64px; display:block}
+.sid{display:grid; gap:2px; justify-items:start; min-width:0}
+.sname{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0}
+.sname b{font-size:20px; font-weight:650; letter-spacing:-.4px; line-height:1.15; overflow-wrap:anywhere}
+.stag{font-size:11px; font-weight:600; color:var(--primary-strong); background:var(--primary-soft); border-radius:6px; padding:2px 5px}
+.shero .hearbtn{padding-inline:16px; border-radius:999px}
+.stpick,.stfinev,.stmine{display:grid; gap:6px}
+#sv-tone{gap:var(--sp-2)}
+.stpick[hidden],.stfinev[hidden],.stmine[hidden],.scomp[hidden]{display:none}
+.stiles{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px}
+.stile{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-height:48px; padding:2px 0 3px; font:inherit; font-size:12px; font-weight:550; color:var(--text);
+  background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:10px; cursor:pointer; min-width:0}
+.stile canvas,.stile svg{width:30px; height:30px; display:block}
+.stile svg{width:20px; height:20px; margin:5px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.stile[aria-pressed="true"]{border-color:var(--primary); box-shadow:inset 0 0 0 1px var(--primary); background:var(--primary-soft); color:var(--primary-strong); font-weight:650}
+.stile.changed::before{content:""; position:absolute; top:6px; left:6px; width:5px; height:5px; border-radius:50%; background:var(--primary)}   /* this tone has an edit */
+.slab{font-size:var(--fs-sm); font-weight:600}
+.sfaders{display:grid; gap:2px}
+.sfaders{gap:0}
+.sfader{display:grid; grid-template-columns:76px minmax(0, 1fr) 34px; align-items:center; gap:var(--sp-2); height:36px; font-size:var(--fs-sm)}
+.sfader .track{margin-top:-4px}
+.sfader output{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); text-align:right}
+.scomp{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); border-top:var(--border-w) solid var(--border-color); padding-top:6px}
+.scomp .seg{flex:0 1 220px; min-width:0}
+.stmlist{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+.stmlist p{grid-column:1 / -1; margin:0; font-size:var(--fs-sm); color:var(--text-muted)}
+.stmi{display:flex; align-items:center; gap:4px; min-width:0; border:var(--border-w) solid var(--border-color); border-radius:10px; background:var(--surface)}
+.stmi[aria-current="true"]{border-color:var(--primary); background:var(--primary-soft)}
+.stmi > button{display:flex; align-items:center; gap:6px; flex:1; min-width:0; min-height:44px; padding:0 4px; font:inherit; font-size:var(--fs-sm); font-weight:550; color:var(--text); background:none; border:0; cursor:pointer; text-align:left}
+.stmi > button span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.stmi canvas{width:28px; height:28px; flex-shrink:0}
+.stmi .stmx{flex:0 0 36px; justify-content:center; color:var(--text-muted); font-size:16px}
+.stmine .crow .cname{flex:1}
+@media (max-width: 360px){ .shero{grid-template-columns:52px minmax(0, 1fr) auto; gap:var(--sp-2)} .sorb{width:52px; height:52px} .sname b{font-size:18px} .shero .hearbtn{padding-inline:12px} .stile{font-size:11px} .sfader{grid-template-columns:68px minmax(0, 1fr) 30px} }
 .dend > [hidden]{display:none}
 .singbtn{display:flex; align-items:center; gap:4px; padding-inline:10px}
 .singbtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round}
-/* Sing: covers the Drone panel while it listens (no height of its own) */
-#panel-drone{position:relative}
-.sing{position:absolute; inset:0; z-index:2; background:var(--surface); display:grid; grid-template-rows:auto 1fr auto auto auto; gap:var(--sp-3);
-  padding:var(--sp-1) var(--sp-4) var(--sp-4); align-items:center}
-.sing[hidden]{display:none}
+/* Sing (its own panel, opened from Drone and the quick row's mic): the orb, the key from your note, the mic */
+.sing{display:grid; gap:var(--sp-3); align-content:start}
 .singtop{display:grid; gap:2px; text-align:center}
 .singtop b{font-size:var(--fs-base)}
-.singnote{display:grid; justify-items:center; gap:2px}
-#singnote{font-size:56px; line-height:1; font-weight:600; font-variant-numeric:tabular-nums; min-height:56px}
-.sing[data-state="listen"] #singnote{color:var(--text-muted)}
-.singlevel{height:6px; border-radius:3px; background:var(--border-color); overflow:hidden}
-.singlevel i{display:block; height:100%; width:100%; background:var(--primary); transform-origin:left; transform:scaleX(0)}
-.sing[data-state="done"] .singlevel{visibility:hidden}
+.orbbox{position:relative; height:118px; border-radius:var(--radius); background:var(--bg-raised)}
+.orbbox canvas{position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer}
+.orbsay{position:absolute; left:0; right:0; top:8px; text-align:center; font-size:var(--fs-sm); font-weight:600; font-variant-numeric:tabular-nums; opacity:0; transition:opacity .4s; pointer-events:none}
+.orbsay.on{opacity:1}
+.orbcol{position:absolute; right:6px; bottom:6px; min-height:32px; padding:0 10px; border-radius:16px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text-muted); font:inherit; font-size:12px}
+.orbcol[aria-pressed="true"]{color:var(--text); border-color:var(--text); font-weight:600}
+:root[data-theme="night"] .orbcol{display:none}   /* Night is red only: colour by note would do nothing */
+.sing:not([data-state="done"]) .singpick{visibility:hidden}
 .singpick{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
 .singpick[hidden]{display:none}
 .singpick .btn{display:grid; gap:2px; padding:8px 2px; font-weight:500; white-space:normal}
@@ -566,11 +623,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 body:not([data-view="grid"]):not(.lab) .beats .row{display:none}
 body:not([data-view="grid"]):not(.lab)[data-mode="groove"] .beats .vizbox{display:block}
 body:not(.lab)[data-full="always"][data-running="true"][data-mode="groove"] .beats{display:grid}
-body[data-mode="groove"] .beats,body[data-mode="breathe"] .beats{touch-action:none}   /* a drag on the full-screen view is a swipe, not a scroll */
-/* Breathe's pictures: Tide is the DOM circle; any other is the canvas */
-:root body[data-mode="breathe"]:not([data-bview="tide"]) .beats .tidebig{display:none}
-:root body[data-mode="breathe"]:not([data-bview="tide"]) .beats .vizbox{display:block}
-body:not(.lab)[data-full="always"][data-running="true"][data-mode="breathe"] .beats{display:grid}
+body[data-mode="groove"] .beats{touch-action:none}   /* a drag on the full-screen view is a swipe, not a scroll */
 .beats .bottom{gap:var(--sp-2); align-items:center}
 /* key and tempo in the full-screen view (2026-12-15, David: "a way to change key and tempo when in full screen"): the quick row's twin, Groove only */
 .beats{grid-template-rows:auto 1fr auto auto}
@@ -590,13 +643,13 @@ body[data-mode="groove"]:not(.lab) .bquick{display:flex}
 /* Stopped by a tap on the full-screen view, the picture stays (body[data-still], 2026-12-14): a tap starts again, Setup and ✕ sit in the bottom bar */
 :root[data-turn] body[data-still="true"] .beats{display:grid}
 @media (orientation: landscape) and (max-height: 520px){ body[data-still="true"] .beats{display:grid} }
-body:not(.lab)[data-full="always"][data-still="true"][data-mode="groove"] .beats,body:not(.lab)[data-full="always"][data-still="true"][data-mode="breathe"] .beats{display:grid}
+body:not(.lab)[data-full="always"][data-still="true"][data-mode="groove"] .beats{display:grid}
 .bstill{display:none; gap:var(--sp-2); margin-left:auto}
 .bstill .btn{min-height:44px; min-width:44px; padding:0 var(--sp-3)}
 body[data-still="true"]:not([data-running="true"]) .bstill{display:inline-flex}
 body[data-still="true"]:not([data-running="true"]) #bhint{margin-left:auto}
 body:not(.lab) #labdiag{display:none}
-@media (orientation: portrait) and (max-width: 430px){ :root:not([data-turn]) body:not(.lab):not([data-mode="tune"]) .beats .bottom{flex-wrap:wrap} :root:not([data-turn]) body:not(.lab):not([data-mode="tune"]) #bhint{flex-basis:100%; text-align:right} }   /* upright: the hint gets its own line, the ‹ View › the room */
+@media (orientation: portrait) and (max-width: 430px){ :root:not([data-turn]) body:not(.lab) .beats .bottom{flex-wrap:wrap} :root:not([data-turn]) body:not(.lab) #bhint{flex-basis:100%; text-align:right} }   /* upright: the hint gets its own line, the ‹ View › the room */
 .vizprev.vprev{height:88px}
 /* Noise mode: the circle swells with the waves (the tide circle full screen, nothing busier for a dark room) */
 .vizprev.nspec{height:96px}
@@ -617,6 +670,14 @@ body[data-mode="noise"] .dots{display:none}
 :root body[data-mode="noise"] .beats .row,:root body[data-mode="noise"] .beats .vizbox,:root body[data-mode="noise"] .beats .labbar,:root body[data-mode="noise"] .beats #labdiag{display:none}
 :root body[data-mode="noise"] .beats .tidebig{display:grid}
 body[data-mode="noise"] .pulse{transition:none}
+/* Noise breathing (Pace ▸ Breath, v130): the breath's curve under the guide, and its pictures in the full-screen view (Tide is the DOM circle; any other is the canvas) */
+body[data-mode="noise"][data-breath="on"] .bwave{display:block}
+.npbreath{display:grid; gap:var(--sp-3)}
+.npbreath[hidden]{display:none}
+:root body[data-mode="noise"][data-breath="on"]:not([data-bview="tide"]) .beats .tidebig{display:none}
+:root body[data-mode="noise"][data-breath="on"]:not([data-bview="tide"]) .beats .vizbox{display:block}
+body:not(.lab)[data-full="always"][data-running="true"][data-mode="noise"][data-breath="on"] .beats{display:grid}
+body[data-mode="noise"][data-breath="on"] .beats{touch-action:none}
 .vcheck{display:flex; gap:10px; align-items:flex-start; font-size:var(--fs-sm); color:var(--text-muted); line-height:1.35}
 .vcheck input{width:20px; height:20px; margin:0; flex:none; accent-color:var(--primary)}
 /* a drone progression's cue: "on F", or "next: C" in the last bar before a move */
@@ -655,7 +716,7 @@ body[data-border="on"][data-mode="groove"]:not(.lab) .barborder{display:block}
 .vpick{display:inline-flex; align-items:center; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface)}
 .vpick button{height:44px; min-width:44px; border:0; background:none; color:var(--text); font-size:20px; cursor:pointer}
 .vpick span{min-width:5.5em; text-align:center; font-weight:600; font-size:var(--fs-sm); color:var(--text)}
-body.lab .vpick,body[data-mode="tune"] .vpick{display:none}
+body.lab .vpick{display:none}
 body.lab .beats{grid-template-rows:auto 1fr auto auto}
 body.lab .beats .row{display:none}
 body.lab .beats .vizbox{display:block}
@@ -736,18 +797,23 @@ body:not([data-mode="groove"]) .lstack{display:none}
 /* (2026-12-16) Two workspaces: Desk (the mixer, building the accompaniment) and Focus (the chord in the circle, playing
    along), switched in the nav. Neither shows the main circle or its guide line: the strip has the tempo and play, the
    head line names what plays, so nothing is said twice. Colours: one per layer, always with its name; Night keeps its reds. */
-:root{--ch-click:#626970; --ch-beat:#C74739; --ch-bass:#A27432; --ch-drone:#3475B9; --ch-arp:#6083A5}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC} }
-:root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC}
-:root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48}
-:root:not([data-turn]) body.desk[data-mode="groove"] .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
-body.desk[data-mode="groove"] :is(#quick, #thumbs, .stage, .guide, #code){display:none}
-body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
+:root{--ch-noise:#2E7D74; --nc-brown:#8A6A4F; --nc-pink:#B0667D; --nc-white:#8A9097; --nc-grey:#6C737A; --nc-blue:#4C7FB8; --nc-violet:#7A66B0}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-noise:#5DB5AA; --nc-brown:#C29A78; --nc-pink:#D88FA4; --nc-white:#B4BAC1; --nc-grey:#959CA4; --nc-blue:#7FA9DB; --nc-violet:#A795DA} }
+:root[data-theme="dark"]{--ch-noise:#5DB5AA; --nc-brown:#C29A78; --nc-pink:#D88FA4; --nc-white:#B4BAC1; --nc-grey:#959CA4; --nc-blue:#7FA9DB; --nc-violet:#A795DA}
+:root[data-theme="night"]{--ch-noise:#D9452F; --nc-brown:#8E2A1F; --nc-pink:#B8432F; --nc-white:#D9452F; --nc-grey:#A8382A; --nc-blue:#E85A48; --nc-violet:#F08070}
+:root{--ch-click:#626970; --ch-beat:#C74739; --ch-bass:#A27432; --ch-drone:#3475B9; --ch-arp:#6083A5; --lg-nl:#C8641F; --lg-ko:#2A8463; --lg-tr:#AE3D84; --lg-ja:#7354BA; --lg-fi:#1E7F96; --lg-zh:#9C6B00; --lg-yue:#4E62C9; --lg-wuu:#5F7F16}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3; --lg-fi:#5DB8CC; --lg-zh:#D6A63E; --lg-yue:#8D9CEB; --lg-wuu:#A3C45A} }
+:root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3; --lg-fi:#5DB8CC; --lg-zh:#D6A63E; --lg-yue:#8D9CEB; --lg-wuu:#A3C45A}
+:root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48; --lg-nl:#D4503C; --lg-ko:#A8382A; --lg-tr:#F08070; --lg-ja:#C24A3A; --lg-fi:#E07462; --lg-zh:#B5402F; --lg-yue:#E8806C; --lg-wuu:#9E2F24}
+:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(#quick, #thumbs, .stage, .guide, #code){display:none}
+body:not([data-mode="groove"]) :is(#desk, #dstrip, #dfull, .focus, .dws){display:none}
+body:not([data-mode="noise"]) :is(#ndesk, #nstrip){display:none}
 :root[data-turn] :is(.desk, .dstrip, .focus){grid-column:2}
 .dws{flex:none; width:auto} .dws button{padding:6px 12px; font-size:14px}
-@media (max-width:380px){ .dws button{padding:5px 8px; font-size:13px} body.desk[data-mode="groove"] .nav{gap:6px} body.desk[data-mode="groove"] .logo{font-size:17px} body.desk[data-mode="groove"] #night{padding-inline:8px} }
-:root:not([data-turn]) body.desk[data-mode="groove"] .wrap{display:flex; flex-direction:column; min-height:calc(100dvh - 73px)}
-:root:not([data-turn]) body.desk[data-mode="groove"] .dstrip{margin-top:auto}
+@media (max-width:380px){ .dws button{padding:5px 8px; font-size:13px} body.desk:is([data-mode="groove"], [data-mode="noise"]) .nav{gap:6px} body.desk:is([data-mode="groove"], [data-mode="noise"]) .logo{font-size:17px} body.desk:is([data-mode="groove"], [data-mode="noise"]) #night{padding-inline:8px} }
+:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{display:flex; flex-direction:column; min-height:calc(100dvh - 73px)}
+:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .dstrip{margin-top:auto}
 :root:not([data-turn]) body.desk[data-mode="groove"] .focus{flex:1 0 auto; align-content:space-evenly}
 .dhead{margin:0; font-size:14px; color:var(--text-muted); line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
 .dhead b{color:var(--text); font-weight:600}
@@ -802,22 +868,22 @@ body:not([data-mode="groove"]) :is(.desk, .dstrip, .focus, .dws){display:none}
 .desk{display:grid; gap:var(--sp-2); user-select:none; -webkit-user-select:none}
 /* v113, the top in one line and the source at the bottom (David's "B, chords low"): Groove ▾ · Desk | Focus · ⋯ over
    the pad, then the Desk tabs, then the strip with what plays, the chords, key, tempo and play. Groove with the Desk only. */
-body.desk[data-mode="groove"] :is(.nav .logo, .nav .spacer, #modes, #night, #turn){display:none}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(.nav .logo, .nav .spacer, #modes, #night, #turn){display:none}
 .dmode, .dmore{display:none}
-body.desk[data-mode="groove"] .dmode{display:flex; position:relative; flex:1 1 auto; min-width:0; align-items:center; gap:6px; min-height:40px; padding:0 12px; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface); font-weight:600; font-size:16px; transition:opacity .4s ease}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) .dmode{display:flex; position:relative; flex:1 1 auto; min-width:0; align-items:center; gap:6px; min-height:40px; padding:0 12px; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface); font-weight:600; font-size:16px; transition:opacity .4s ease}
 .dmode::after{content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-2px) rotate(45deg); opacity:.7}
 .dmode select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
 .dmode.off{opacity:.45}
-body.desk[data-mode="groove"] .dmore{display:block; position:relative}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) .dmore{display:block; position:relative}
 .dmorebtn{font-size:20px; line-height:1; letter-spacing:.05em}
 .dmenu{position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:grid; gap:4px; min-width:170px; padding:6px; background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:12px; box-shadow:var(--shadow-lg)}
 .dmenu[hidden]{display:none}
 .dmitem{min-height:44px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--text); font:inherit; font-weight:600; text-align:left}
 .dmitem[aria-pressed="true"]{background:var(--primary-soft); color:var(--primary-strong)}
 .dmitem[aria-pressed="true"]::after{content:" · on"; font-weight:400}
-body.desk[data-mode="groove"] .nav{opacity:1}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) .nav{opacity:1}
 .homeapp .nav{padding-top:calc(env(safe-area-inset-top) + 14px)}   /* a home-screen app: iOS blurs a band just under the status bar */
-body[data-space="focus"] .dstrip > .dtabs{display:none}
+body[data-space="focus"] #dstrip > .dtabs{display:none}
 .dstrip > .dhead{font-size:13px; -webkit-line-clamp:1; padding:0 4px}
 .dstrip > .dprog{margin-bottom:2px}
 body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords{display:none}
@@ -825,6 +891,114 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dpanel{background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:var(--radius-lg); padding:12px}
 .dpanel[hidden], .desk [hidden]{display:none}
 .dmix{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; padding:10px 6px}
+/* The Chords tab (cpad.js): steps, bars each, pads (or Guide's four columns), why, yours */
+.cpad{display:grid; gap:8px}
+body[data-dtab="chords"] #desk-chords{display:none}
+.cphead,.cpbar,.cpfoot{display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0}
+.cplab{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.02em; white-space:nowrap}
+.cpevery,.cpquals,.cpacts{display:flex; align-items:center; gap:4px}
+.cpevery .cplab{margin-right:4px}
+.cpchip{height:34px; min-width:36px; padding:0 11px; border-radius:999px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; font-size:13px; font-weight:500; white-space:nowrap; cursor:pointer}
+.cpchip[aria-pressed="true"]{background:var(--ch-drone); border-color:var(--ch-drone); color:var(--on-primary)}
+.cpchip:disabled{opacity:.4; cursor:default}
+.cplane{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); grid-auto-rows:46px; gap:6px; height:98px; overflow-y:auto; align-content:start}
+.cpstep,.cpad1{position:relative; display:grid; align-content:center; justify-items:center; padding:2px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; cursor:pointer; min-width:0}
+.cpstep b{font-size:15px; font-weight:600; line-height:1.2; white-space:nowrap}
+.cpstep i,.cpad1 i{font-style:normal; font-family:var(--font-mono); font-size:11px; line-height:1.3; color:var(--text-muted); white-space:nowrap}
+.cpstep[aria-pressed="true"]{border-color:var(--ch-drone); box-shadow:inset 0 0 0 1px var(--ch-drone); background:var(--primary-soft)}
+.cpstep.now{box-shadow:inset 0 -3px 0 var(--ch-drone)}
+.cpstep.now[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--ch-drone), inset 0 -3px 0 var(--ch-drone)}
+.cpstep.add{border-style:dashed; color:var(--ch-drone)}
+.cpstep.add b{font-size:18px; font-weight:400}
+.cpempty{grid-column:2 / -1; align-self:center; margin:0; font-size:13px; color:var(--text-muted)}
+.cppads{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px}
+.cppads > .cpad1{height:54px}
+.cppads .cpwide{grid-column:1 / -1; height:auto; margin-top:2px}
+.cppads > .cplab{align-self:end}
+.cpad1{border-radius:12px}
+.cpad1 b{font-size:17px; font-weight:600; letter-spacing:-.01em; line-height:1.15; white-space:nowrap}
+.cpad1:active{background:var(--primary-soft)}
+.cpad1.all{border-style:dashed; background:transparent}
+.cpad1.all b{font-size:14px}
+.cpad1 small{font-family:var(--font-mono); font-size:10px; line-height:1.2; color:var(--primary-strong)}
+.cpad1.often{border:2px solid var(--ch-drone); background:var(--primary-soft)}
+.cpad1.also{border:2px dashed var(--ch-drone)}
+.cppads.byuse{align-items:start}
+.cpcol{display:grid; grid-auto-rows:58px; gap:6px; min-width:0}
+.cpcolh{display:grid; justify-items:center; align-content:end; line-height:1.2}
+.cpcolh b{font-size:14px; font-weight:600} .cpcolh small{font-size:11px; color:var(--text-muted)}
+.cpwhy{margin:0; font-size:13px; line-height:1.4; color:var(--text)}
+.cpwhy[hidden]{display:none}
+.cpad [hidden]{display:none !important}
+.cpopen{display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-rows:auto auto; align-items:center; column-gap:8px; flex:1 1 auto; min-width:0; min-height:44px; padding:4px 12px; border-radius:12px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer}
+.cpopen b{font-size:15px; font-weight:600; line-height:1.2}
+.cpopen small{grid-row:2; font-size:12px; line-height:1.25; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.cpopen .cpchev{grid-column:2; grid-row:1 / 3; font-size:20px; color:var(--text-muted)}
+.cplist{display:grid; gap:8px}
+.cplhead{display:flex; align-items:center; justify-content:space-between; gap:6px}
+.cpltabs{display:flex; gap:4px}
+.cprows{display:flex; flex-direction:column; gap:6px; max-height:300px; overflow-y:auto; overscroll-behavior:contain}
+.cprow{flex:none; display:grid; gap:2px; padding:8px 12px; min-height:56px; border-radius:12px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer; min-width:0}
+.cprow:active{background:var(--primary-soft)}
+.cprow[aria-current="true"]{border-color:var(--ch-drone); box-shadow:inset 0 0 0 1px var(--ch-drone); background:var(--primary-soft)}
+.cprowt{display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-width:0}
+.cprowt b{font-size:16px; font-weight:600; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cprowt small{flex:none; font-size:11px; color:var(--text-muted); white-space:nowrap}
+.cprowc{font-size:14px; font-weight:500; white-space:pre; overflow:hidden; text-overflow:ellipsis}
+.cprow i{font-style:normal; font-family:var(--font-mono); font-size:11px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.cpacts{flex:none}
+@media (max-width:360px){ .cpchip{padding:0 8px; min-width:32px} .cpad1 b{font-size:15px} .cpevery .cplab{display:none} }
+/* The Drum tab (drumtab.js) and Edit tabs (desk.js) */
+.ddrum{display:grid; gap:10px}
+.ddrum .dread{margin:0}
+.ddpick{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px}
+.ddgrid{display:grid; grid-template-columns:auto repeat(16, minmax(0, 1fr)); gap:3px; align-items:center}
+.ddname{font-size:11px; color:var(--text-muted); padding-right:5px; white-space:nowrap}
+.ddstep{height:26px; min-width:0; width:100%; padding:0; border:0; border-radius:4px; background:var(--bg-raised); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+.ddstep:focus-visible{outline:2px solid var(--accent, var(--text)); outline-offset:1px}
+.ddtools{display:flex; gap:8px; align-items:center}
+.ddtools[hidden], .ddadd[hidden], .ddorig[hidden]{display:none}
+.ddadd{flex:1; min-width:0; height:34px; font:inherit; font-size:14px; color:var(--text); background:var(--bg-raised); border:1px solid var(--border, transparent); border-radius:8px; padding:0 8px}
+@media (max-width:360px){ .ddstep{height:24px} .ddgrid{gap:2px} .ddstep.beat{margin-left:2px} }
+.ddstep.beat{margin-left:3px}
+.ddstep.soft{background:color-mix(in srgb, var(--ch-beat) 35%, var(--surface))}
+.ddstep.hit{background:color-mix(in srgb, var(--ch-beat) 70%, var(--surface))}
+.ddstep.loud{background:var(--ch-beat)}
+.ddstep.now{outline:1.5px solid var(--text); outline-offset:0}
+.ddlevel.off{opacity:.6}
+.dtedit .dphead{justify-content:space-between}
+/* Output (Desk ▸ Output and the strip's row): the waveform of what the speakers get, read only */
+.dout .dphead{justify-content:space-between}
+.dscope{display:block; width:100%; height:168px; border:var(--border-w) solid var(--border-color); border-radius:10px; background:var(--bg)}
+.dslegend{display:flex; gap:14px; margin-top:8px; font-size:13px; color:var(--text-muted)}
+.dslegend span{display:inline-flex; align-items:center; gap:5px} .dslegend i{width:12px; height:8px; border-radius:2px}
+.sw-low{background:var(--primary-strong)} .sw-mid{background:var(--ch-bass)} .sw-high{background:var(--primary)}
+.dsnums{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:10px}
+.dsnums div{display:grid; gap:2px; padding:7px 9px; border:var(--border-w) solid var(--border-color); border-radius:10px}
+.dsnums small{font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .dsnums b{font:600 17px/1.2 'IBM Plex Mono', ui-monospace, monospace; white-space:nowrap}
+.dsnums b.bad{color:var(--ch-beat)}
+.dsview{width:100%; margin:0 0 10px}
+.dsv[hidden]{display:none}
+.dmeter{height:74px} .dloud{height:72px} .dkeys{height:210px}
+.dsnums.four{grid-template-columns:repeat(2, minmax(0, 1fr))}
+.dscap{display:block; margin:12px 0 4px; font-size:12px; color:var(--text-muted)}
+.dstop{margin:8px 0 0; font-size:14px; min-height:1.3em}
+.dsbal{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:8px}
+.dsbal div{display:grid; grid-template-columns:1fr auto; gap:2px 6px; padding:7px 9px; border:var(--border-w) solid var(--border-color); border-radius:10px}
+.dsbal small{font-size:12px; color:var(--text-muted)} .dsbal b{font:600 15px/1.2 'IBM Plex Mono', ui-monospace, monospace}
+.dsbar{grid-column:1 / -1; height:5px; border-radius:3px; background:var(--bg-raised); overflow:hidden} .dsbar i{display:block; height:100%; width:0}
+.dscopes{display:flex; align-items:center; gap:8px; cursor:pointer}
+.dscopes[hidden]{display:none}
+.dscopem{flex:1 1 0; min-width:0; height:34px; border-radius:8px}
+.dspk{flex:none; min-width:6.5ch; text-align:right; font:500 13px 'IBM Plex Mono', ui-monospace, monospace; color:var(--text-muted)}
+.dtedit .dphead b:focus{outline:none}
+.dtrows{display:grid; gap:6px}
+.dtrow{display:flex; align-items:center; gap:6px; min-height:44px}
+.dtname{flex:1 1 auto; min-width:0; display:grid; line-height:1.25}
+.dtname small{font-size:12px; color:var(--text-muted)}
+.dtrow .dbtn{min-width:44px; min-height:44px}
+.dtrow .dchip{min-height:44px; min-width:76px}
+.dtrow button:disabled{opacity:.4; cursor:default}
 .dch{display:grid; justify-items:center; gap:4px; min-width:0; --lc:var(--primary)}
 .dchhead{position:relative; display:flex; align-items:center; justify-content:center; gap:3px; width:100%; min-height:30px; border-radius:7px; cursor:pointer}
 .dchhead select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
@@ -854,6 +1028,8 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dk{display:block; font-size:12px; color:var(--text-muted); margin-bottom:4px}
 .dphead{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap}
 .dphead .dk{margin:0}
+.dphead .dhear{margin-left:auto; flex:none}
+@media (max-width: 360px){ .dvpanel .dphead .dhear .hearword{display:none} }
 .dsrc{display:flex; align-items:center; gap:8px} .dsrc .dk{margin:0}
 .dvpanel .dphead{flex-wrap:nowrap} .dvpanel .dphead .dsel{flex:1 1 0}
 @media (max-width: 360px){ .dvpanel .dphead .dk{display:none} }
@@ -877,6 +1053,11 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dvsyl{position:absolute; transform:translate(14px, -50%); font:600 14px var(--font-body); color:var(--ch-drone); pointer-events:none; white-space:nowrap; text-shadow:0 0 3px var(--bg), 0 0 3px var(--bg)}
 .dvlab.pick b{outline:2px solid var(--ch-drone); outline-offset:3px; border-radius:4px}
 .dvsyls{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0}
+.dvsp{display:block; margin:8px 0 0}
+.dvword{display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin:6px 0 0; font-size:12px; color:var(--text-muted)}
+.dvword b{font:600 16px var(--font-body); color:var(--text)} .dvword .dvwipa{font-size:14px; color:var(--text)}
+.dvwbar{flex:1 0 100%; height:4px; border-radius:2px; background:var(--border-color); position:relative; overflow:hidden}
+.dvwbar::after{content:''; position:absolute; inset:0 auto 0 0; width:calc(var(--d) * 100%); min-width:4px; background:var(--ch-drone); border-radius:2px}
 .dvchip{display:grid; justify-items:center; gap:1px; min-width:44px; min-height:40px; padding:4px 8px; border:1px solid var(--border-color); border-radius:8px; background:var(--surface, transparent); color:var(--text); font:inherit; line-height:1}
 .dvchip b{font:600 14px var(--font-body)} .dvchip small{font-size:10px; color:var(--text-muted)}
 .dvchip[aria-pressed="true"]{border-color:var(--ch-drone); box-shadow:inset 0 0 0 1px var(--ch-drone)}
@@ -889,10 +1070,91 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dvlab{position:absolute; transform:translate(-50%, -50%); display:grid; justify-items:center; line-height:1; pointer-events:none; color:var(--text)}
 .dvlab b{font:600 17px var(--font-body)} .dvlab small{font-size:9px; color:var(--text-muted); margin-top:1px}
 .dvlab.on b{color:var(--ch-drone)}
-.dvax{margin:-4px 0 6px; font-size:12px; color:var(--text-muted)}
+.dvax{display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:-4px 0 6px; font-size:12px; color:var(--text-muted)}
+.dvax > span:first-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+/* Show and compare (v139): two slots over the chart, a browser under them (Place · Sound · Near) */
+[data-lang="en"]{--lang:var(--text-muted)}
+.dvcmp{display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:stretch; gap:6px; margin:4px 0 6px}
+.dvcmp .dvmore{grid-column:1 / -1; justify-self:start}
+.dvswap{width:34px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; font-size:18px; cursor:pointer; padding:0}
+.dvswap:disabled{opacity:.4; cursor:default}
+.dvsub{font-size:11px; line-height:1.25; color:var(--text-muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.dvcmp .dvslot{padding:4px 8px; gap:6px}
+.dvnear{display:flex; align-items:center; gap:6px; margin:0 0 8px; min-width:0}
+@media (max-width: 400px){ .dvnear .dvnchip:nth-child(4){display:none} }
+.dvps{display:none}
+@media (max-width: 360px){ .dvnear > .dk, .dvcmp .dvshape, .dvcmp .dvempty, .dvpl{display:none} .dvps{display:inline} }
+.dvnear .dk{margin:0; flex:none; font-size:12px}
+.dvnchip{flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; padding:0 10px; display:inline-flex; align-items:center; gap:5px; min-height:34px}
+.dvnt{min-width:0; overflow:hidden; text-overflow:ellipsis}
+.dvndot{width:8px; height:8px; border-radius:50%; background:var(--lang, var(--text-muted)); flex:none}
+.dvnall{flex:none; margin-left:auto; font:inherit; font-size:13px; color:var(--primary); background:none; border:0; padding:6px 2px; cursor:pointer; min-height:34px}
+.dvhead{margin:8px 0 6px}
+.dvvbtn{flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:6px; min-height:40px; padding:0 12px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; font-size:14px; cursor:pointer; text-align:left}
+.dvvbtn[aria-expanded="true"]{border-color:var(--primary)}
+.dvvt{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .dvcaret{margin-left:auto; color:var(--text-muted)}
+.dvvrow{display:flex; gap:8px; margin:0 0 8px} .dvvrow .dsel{flex:1 1 0; min-width:0}
+.dvtools{display:flex; gap:6px; margin-top:10px; border-top:1px solid var(--border-color); padding-top:10px}
+.dvpill{flex:1 1 0; min-width:0; min-height:36px; padding:0 8px; border-radius:999px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dvpill[aria-pressed="true"]{border-color:var(--primary); background:var(--primary-soft); color:var(--text)}
+.dvtools ~ .dvsweep{margin-top:0; border-top:0; padding-top:0}
+.dvtools ~ .dvsweep > .dvswtog{display:none}
+.dvslot{flex:1 1 120px; min-width:0; display:flex; align-items:center; gap:8px; min-height:48px; padding:4px 10px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); text-align:left; cursor:pointer; font:inherit}
+.dvslot.open{border-color:var(--primary); box-shadow:0 0 0 1px var(--primary)}
+.dvsl{display:flex; flex-direction:column; min-width:0; line-height:1.2} .dvsl small{font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--text-muted)} .dvsl b{font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dvempty{width:40px; height:26px; border-radius:5px; border:1.5px dashed var(--border-color); flex:none}
+.dvmore{font:inherit; font-size:12px; color:var(--text-muted); background:none; border:0; padding:4px 2px; text-decoration:underline; cursor:pointer}
+.dvbrowse{margin:0 0 8px; padding:8px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg-raised)}
+.dvbbody{max-height:300px; overflow:auto; overscroll-behavior:contain}
+.dvbtabs{margin-bottom:6px} .dvbtabs .dvnone{margin-left:auto}
+.dvgh{margin:8px 0 4px; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted)}
+.dvtiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:6px}
+.dvtile{display:flex; flex-direction:column; align-items:center; gap:3px; min-height:64px; padding:6px 4px; border-radius:10px; border:var(--border-w) solid var(--border-color); background:var(--surface); color:var(--text); cursor:pointer; font:inherit; font-size:12px}
+.dvtile[aria-pressed="true"], .dvrow[aria-pressed="true"]{border-color:var(--primary); box-shadow:0 0 0 1px var(--primary); background:var(--primary-soft)}
+.dvtn{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+:root[data-theme="night"] .dvflag{display:none}
+.dvshape{flex:none; display:block} .dvshape .base{fill:none; stroke:var(--text-muted); stroke-opacity:.6; stroke-width:1; stroke-dasharray:2 2}
+.dvshape .hull{fill:var(--lang); fill-opacity:.16; stroke:var(--lang); stroke-width:1.4; stroke-linejoin:round} .dvshape circle{fill:var(--lang)}
+.dvsorts{margin:2px 0 4px} .dvsorts .dchip{min-height:34px; padding:0 10px}
+.dvrows{display:flex; flex-direction:column; gap:2px; margin-top:4px}
+.dvrow{display:grid; grid-template-columns:38px minmax(0, 8.6em) 1fr 4.2em; align-items:center; gap:8px; min-height:34px; padding:2px 6px; border-radius:8px; border:var(--border-w) solid transparent; background:none; color:var(--text); font:inherit; font-size:13px; text-align:left; cursor:pointer}
+.dvrow:disabled{cursor:default; opacity:.75}
+.dvbar{height:8px; border-radius:4px; background:var(--border-color); overflow:hidden} .dvbar i{display:block; height:100%; background:var(--lang); border-radius:4px}
+.dvval{text-align:right; font-size:12px; color:var(--text-muted); font-variant-numeric:tabular-nums}
+.dvowel[data-over] .dvlab:not([data-lang]){opacity:.5}
+[data-lang="sv"]{--lang:var(--ch-bass)} [data-lang="es"]{--lang:var(--ch-beat)}
+[data-lang="fr"]{--lang:var(--ch-drone)} [data-lang="de"]{--lang:var(--ch-click)} [data-lang="nl"]{--lang:var(--lg-nl)}
+[data-lang="ko"]{--lang:var(--lg-ko)} [data-lang="tr"]{--lang:var(--lg-tr)} [data-lang="ja"]{--lang:var(--lg-ja)} [data-lang="fi"]{--lang:var(--lg-fi)} [data-lang="zh"]{--lang:var(--lg-zh)} [data-lang="yue"]{--lang:var(--lg-yue)} [data-lang="wuu"]{--lang:var(--lg-wuu)}
+/* British Isles accents (v134): the same colours again, with a dotted border, so they read as accents of English, not languages */
+[data-lang="sse"]{--lang:var(--ch-drone)} [data-lang="brm"]{--lang:var(--ch-bass)} [data-lang="lvp"]{--lang:var(--ch-beat)}
+[data-lang="nwa"]{--lang:var(--lg-tr)} [data-lang="gla"]{--lang:var(--lg-ja)} [data-lang="roi"]{--lang:var(--lg-ko)} [data-lang="uls"]{--lang:var(--lg-nl)} [data-lang="edm"]{--lang:var(--ch-arp)}
+.dvlab[data-lang] b{color:var(--lang); font-size:15px; padding:0 3px; border:1.5px solid var(--lang); border-radius:6px; background:color-mix(in srgb, var(--bg) 70%, transparent)}
+.dvlab[data-lang] small{color:var(--lang); font-style:italic} .dvlab:is([data-lang="es"], [data-lang="de"], [data-lang="ko"]) b{border-style:dashed} .dvlab[data-accent] b{border-style:dotted; border-width:2px}
+.dvlab.nl{transform:translate(calc(-100% - 2px), -50%)} .dvlab.nr{transform:translate(2px, -50%)}
+.dvowel[data-many] .dvlab[data-lang]:not(.on) small{display:none} .dvowel[data-many] .dvlab[data-lang] b{font-size:13px; padding:0 2px}
+.dvlab[data-lang].on b{background:var(--lang); color:var(--bg)}
 .dvspec{display:block; width:100%; height:86px; margin-top:8px}
 .dvnote{margin:4px 0 0; font-size:12px; color:var(--text-muted)}
 .dread{margin:8px 0 0; font-size:13px; color:var(--text-muted); min-height:1.4em}
+/* the tuning sweep (Desk ▸ Vowel): folded by default under the readout */
+.dvsweep{margin-top:8px; border-top:1px solid var(--border-color); padding-top:6px}
+.dvswtog{background:none; border:0; padding:6px 0; font:inherit; font-size:13px; font-weight:600; color:var(--text); cursor:pointer; min-height:36px}
+.dvswtog::after{content:' ›'; color:var(--text-muted)}
+.dvswtog[aria-expanded="true"]::after{content:' ‹'}
+.dvswrow{display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px}
+.dvswrow .dk{color:var(--text-muted)}
+.dvswrow input{width:5.2em; font:inherit; font-size:16px; padding:4px 6px; border:1px solid var(--border-color); border-radius:8px; background:var(--surface, transparent); color:var(--text)}
+.dvswrow select{font:inherit; font-size:14px; padding:4px 6px; border:1px solid var(--border-color); border-radius:8px; background:var(--surface, transparent); color:var(--text)}
+.dvswcv{display:block; width:100%; height:96px; margin-top:8px}
+.dvswbtns{display:flex; gap:6px; margin-top:6px}
+.dvswbtns button{flex:1; min-width:0; min-height:38px; padding:0 6px; white-space:nowrap; font:inherit; font-size:13px; border:1px solid var(--border-color); border-radius:10px; background:none; color:var(--text); cursor:pointer}
+.dvswbtns button:disabled{opacity:.45; cursor:default}
+.dvswgo[aria-pressed="true"]{background:var(--ch-drone, var(--primary)); border-color:transparent; color:#fff}
+.dvswread{margin:6px 0 0; font-size:12px; color:var(--text-muted); min-height:2.8em}
+.dvbtchips{display:flex; gap:6px; margin-top:6px}
+.dvbtchip{flex:1; min-width:0; min-height:36px; padding:0 4px; font:inherit; font-size:13px; border:1px solid var(--border-color); border-radius:10px; background:none; color:var(--text); cursor:pointer}
+.dvbtchip.on{background:var(--ch-drone, var(--primary)); border-color:transparent; color:#fff}
+.dvbtthere{min-height:0}
 .dmore{margin-top:4px}
 .dstrip{position:sticky; bottom:0; z-index:5; margin:var(--sp-2) calc(-1 * var(--sp-1)) 0; padding:10px 10px max(10px, calc(env(safe-area-inset-bottom) - 12px)); container:dstrip / inline-size; grid-template-columns:minmax(0, 1fr); background:var(--surface); border-radius:18px 18px 0 0;
   box-shadow:0 -2px 16px rgba(0,0,0,.10); display:grid; gap:8px; user-select:none; -webkit-user-select:none}
@@ -901,23 +1163,127 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dsep{width:1px; height:30px; background:var(--border-color)}
 .dbtn{width:44px; height:44px; border:0; border-radius:10px; background:var(--bg-raised); color:var(--text); font:600 20px var(--font-body); padding:0; cursor:pointer; touch-action:manipulation; display:grid; place-items:center}
 .dbtn:disabled{opacity:.35; cursor:default}
-.dref, .dstrip .dshuf{flex:none} .dref{font-size:16px} .dref span:empty{display:none} .dref:has(span:not(:empty)) svg{display:none} .dref.on{color:var(--primary)}
+.dref, .dsing, .dstrip .dshuf{flex:none} .dsing svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round} .dref{font-size:16px} .dref span:empty{display:none} .dref:has(span:not(:empty)) svg{display:none} .dref.on{color:var(--primary)}
 .dbtn svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
 .dval{min-width:3.4ch; text-align:center; font-weight:700; font-size:20px; font-variant-numeric:tabular-nums; display:grid; line-height:1.05}
 .dval small{font-size:11px; font-weight:500; color:var(--text-muted)}
 .dkey{position:relative; display:grid; border-radius:8px} .dkey select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
 .dkey:focus-within{outline:2px solid var(--primary)} .dkey .dval{text-decoration:underline dotted var(--text-muted); text-underline-offset:4px}
-.dtune{flex:0 0 108px} .dsetup{width:auto; min-width:44px; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center; overflow:hidden; white-space:nowrap}
+.dtune{flex:0 0 108px} .dsetup{width:auto; min-width:44px; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center; overflow:hidden; white-space:nowrap; justify-content:center}
 .dstrip .dgrp .dbtn{width:40px}
 /* sized by the strip's own width, not the screen's: a home-screen shortcut can draw in the system font (wider than Inter) */
 @container dstrip (max-width:372px){ .drow{gap:4px} .dgrp .dbtn{width:36px} .dval{min-width:3ch} .dsetup{padding:0 8px} }
-@container dstrip (max-width:330px){ .drow > :is(.dref, .dshuf){width:34px; min-width:34px; padding-inline:0} .drow{gap:5px} .dtune{flex-basis:82px} .dtune select{padding-left:6px; padding-right:16px; background-position:calc(100% - 10px) 55%, calc(100% - 5px) 55%} .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dshuf{width:38px} .dgo{width:46px; height:46px} }
+@container dstrip (max-width:330px){ .drow > :is(.dref, .dsing, .dshuf){width:34px; min-width:34px; padding-inline:0} .drow{gap:5px} .dtune{flex-basis:82px} .dtune select{padding-left:6px; padding-right:16px; background-position:calc(100% - 10px) 55%, calc(100% - 5px) 55%} .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dshuf{width:38px} .dgo{width:46px; height:46px}  .drow > .dsing{width:30px; min-width:30px} .dsetup{width:38px} }
 @media (max-width:384px){ .dmix{gap:2px; padding-inline:2px} } .dgenre{flex:1 1 auto; min-width:0}
 .dgo{flex:none; width:52px; height:52px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; cursor:pointer}
 .dgo svg{width:22px; height:22px; fill:currentColor}
 .dgo .st, .dgo[data-run="true"] .pl{display:none}
 .dgo[data-run="true"] .st{display:inline}
 body.desk[data-running="true"] .thumbs{opacity:1}
+/* ---- The Noise Desk (ndesk.js, v119): the Desk's shell for Noise. Sound | EQ | Mixer under the same one-line top, a
+   strip with the sound's name (the library opens from it), a heart, the timer, the drone and play. Teal is Noise's
+   layer colour; a cover's colours are the noise colours (--nc-…), reds in Night. ---- */
+.ndesk{--primary-n:var(--ch-noise)}
+:root:not([data-turn]) body.desk[data-mode="noise"] .ndesk{flex:1 0 auto; align-content:start}
+.nhead{margin-bottom:8px; min-height:24px}
+.nlab{font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ch-noise)}
+.nlab.ndl{color:var(--ch-drone)}
+.nread{margin-left:auto !important; text-align:right}
+.dpad.dnoise{height:clamp(190px, 42dvh, 380px); background-image:linear-gradient(to top, color-mix(in srgb, var(--ch-noise) 3%, transparent), color-mix(in srgb, var(--ch-noise) 14%, transparent)); background-size:100% 100%; background-repeat:no-repeat}
+.dnoise .ddot{z-index:1; background:var(--ch-noise); box-shadow:0 0 0 8px color-mix(in srgb, var(--ch-noise) 20%, transparent)}
+.dnoise .ddot.near{background:transparent; border-color:var(--ch-noise); box-shadow:none}
+.nvl{position:absolute; top:0; bottom:0; width:0; border-left:1px dashed var(--border-color); pointer-events:none}
+.nhl{position:absolute; left:0; right:0; height:0; border-top:1px dashed var(--border-color); pointer-events:none}
+.dnoise .dax-x1{right:8px; bottom:3px}
+.ncols{position:relative; height:20px; margin-top:4px}
+.ncols span{position:absolute; top:0; transform:translateX(-50%); font-size:12px; color:var(--text-muted); white-space:nowrap}
+.nwrow{display:flex; align-items:center; gap:10px; margin-top:8px}
+.nwrow .dk{margin:0; flex:none}
+.nwseg{width:auto; flex:1 1 auto}
+.nwseg button{font-size:14px; padding:8px 2px; min-height:36px}
+.ncolchips{margin-bottom:12px; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:5px}
+.ncolchips .dchip{padding:0; font-size:13px; min-width:0}
+@media (max-width:360px){ .ncolchips{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+.ndesk .dchip[aria-pressed="true"]{background:var(--ch-noise); border-color:var(--ch-noise); color:var(--surface)}
+.nflat{margin-left:auto; min-height:30px}
+.nflat:disabled{opacity:.4}
+.neqbox{position:relative; height:clamp(170px, 30dvh, 280px); border-radius:12px; border:var(--border-w) solid var(--border-color); background:var(--bg); touch-action:none; cursor:ns-resize}
+.neqbox canvas{position:absolute; inset:0; width:100%; height:100%; border-radius:12px}
+.neqh{background:var(--ch-noise); cursor:ns-resize}
+.neqh::after{content:attr(data-v); position:absolute; left:50%; bottom:calc(100% + 5px); transform:translateX(-50%); font:600 11px var(--font-mono, monospace); color:var(--text); white-space:nowrap}
+.neqh:focus-visible{outline-color:var(--ch-noise)}
+.dmix.nmix{grid-template-columns:repeat(2, minmax(0, 120px)); justify-content:space-evenly; padding:6px}
+.nmix .dfader{height:clamp(130px, 24dvh, 220px); width:52px}
+.nmix .dchhead{min-height:24px}
+.nmixp .nhead{margin-top:10px; flex-wrap:nowrap} .nmixp .nhead .nkeysel{margin-left:auto; flex:0 0 70px}
+.nfeel{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr))}
+.ndesk .nfeel .dchip[aria-pressed="true"]{background:var(--ch-drone); border-color:var(--ch-drone)}
+/* the strip */
+.ngrp{flex:1 1 auto; min-width:0} .nstrip .ngrp .dbtn{width:38px; flex:none}
+.nnameb{position:relative; flex:1 1 auto; min-width:0; height:44px; border:0; border-radius:10px; background:var(--bg-raised); color:var(--text); font:600 16px var(--font-body); padding:0 22px 0 10px; cursor:pointer; text-align:left}
+.nnameb::after{content:""; position:absolute; right:10px; top:50%; width:6px; height:6px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-70%) rotate(45deg); opacity:.7}
+.nnameb[aria-expanded="true"]{background:color-mix(in srgb, var(--ch-noise) 16%, var(--surface))}
+.nnameb[aria-expanded="true"]::after{transform:translateY(-20%) rotate(-135deg)}
+.nnamev{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nheart{flex:none}
+.nheart svg{width:22px; height:22px}
+.nheart[aria-pressed="true"]{color:var(--ch-noise)}
+.nheart[aria-pressed="true"] svg{fill:currentColor}
+.nstrip .ntimer{flex:0 0 108px} .nstrip .ndsel{flex:1 1 auto} .nstrip .nkeysel{flex:0 0 66px}
+.nstrip .dsetup{flex:none; width:44px; padding:0; gap:0} .nstrip .dsetup svg{width:22px; height:22px; flex:none}
+.nstrip .dsel select{height:44px; padding-block:0}
+.nstrip .dgo{background:var(--ch-noise); color:var(--surface)}
+.nstrip .dtabs button[aria-pressed="true"]{color:var(--ch-noise)}
+@container dstrip (max-width:372px){ .nstrip .ntimer{flex-basis:102px} .nstrip .dsel select{padding-left:6px} .nstrip .ngrp .dbtn{width:34px} }
+@container dstrip (max-width:330px){ .nstrip .ntimer{flex-basis:104px} .nstrip .nkeysel{flex-basis:58px} .nstrip .ngrp .dbtn{display:none} .nstrip .dsetup{width:40px} }   /* a small phone: the name alone (the library browses), no ‹ › */
+body.desk[data-mode="noise"]:not(:has(dialog.sheet[open])) .toast{bottom:calc(212px + env(safe-area-inset-bottom))}   /* over the strip, not on its buttons */
+.nsort select{padding-block:6px}
+/* covers, the library, one favorite */
+.ncover{display:block; width:100%; height:100%; border-radius:inherit; background:color-mix(in srgb, var(--ci) 16%, var(--surface))}
+.ncover .nch{fill:var(--ci)} .ncover .ncw{fill:none; stroke:var(--ci); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; opacity:.65}
+.ncover .ncd{fill:var(--ch-drone)} .ncover .nck{fill:var(--surface); font:700 12px var(--font-body)}
+.nlibtop{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:40px}
+.nlibh{margin:0; font-size:20px; font-weight:700}
+.nsort{flex:0 1 150px} .nsort[hidden]{display:none}
+.nlibseg{width:100%; margin:8px 0 6px}
+.nlibhint{margin:0 2px 10px}
+.ngrid{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px 10px}
+@media (min-width:480px){ .ngrid{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+.ntile{display:grid; gap:2px; padding:6px; border:var(--border-w) solid transparent; border-radius:16px; background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; min-width:0}
+.ntile[aria-current="true"]{border-color:var(--ch-noise); background:color-mix(in srgb, var(--ch-noise) 7%, transparent)}
+.nart{display:block; aspect-ratio:1; border-radius:12px; overflow:hidden; margin-bottom:4px}
+.ntn{font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nti{font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nback{border:0; background:none; color:var(--ch-noise); font:600 15px var(--font-body); padding:6px 4px; margin:-4px 0 6px -4px; cursor:pointer; min-height:36px}
+.nfav{display:grid; grid-template-columns:minmax(0, 132px) minmax(0, 1fr); gap:10px 14px; align-items:start}
+.nfav > .nback{grid-column:1 / -1; justify-self:start}
+.nfart{aspect-ratio:1; border-radius:16px; overflow:hidden; grid-row:span 2}
+.nname{display:grid; gap:2px; min-width:0; user-select:text; -webkit-user-select:text}
+.nname input{width:100%; min-width:0; font:600 16px var(--font-body); padding:8px 10px; border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:var(--bg); color:var(--text)}
+.nsaved{margin:0; font-size:13px; color:var(--text-muted)} .nsaved b{color:var(--text); font-weight:600}
+/* Groove's library (Setup ▸ Recents ▸ All ›): the Noise library's tiles and page, Groove's colours */
+.gcover .gch{fill:var(--ci)} .gcover .gcr{fill:var(--ci); opacity:.35}
+.gcover .gca{fill:none; stroke:var(--ch-drone); stroke-width:3.2; stroke-linecap:round} .gcover .gca.m{stroke-width:1.6}
+.gcover .gcd{fill:var(--text-muted)}
+.glib .nlibtop{gap:8px} .glib .nlibseg{flex:1; width:auto; margin:0}
+.glib .nsort{display:block; margin:8px 0 4px; max-width:170px} .glib .nsort[hidden]{display:none}
+.glgrid{grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px 6px}
+.glgrid .ntile{padding:4px; border-radius:12px} .glgrid .ntn{font-size:13px} .glgrid .nti{font-size:11px}
+.glib .ntile[aria-current="true"]{border-color:var(--ch-beat); background:color-mix(in srgb, var(--ch-beat) 7%, transparent)}
+.glib .nheart[aria-pressed="true"]{color:var(--ch-beat)}
+.glib .nback{color:var(--ch-beat)}
+.glpage{display:grid; grid-template-columns:minmax(0, 110px) minmax(0, 1fr); gap:8px 14px; align-items:start}
+.glpage[hidden]{display:none} .glist[hidden]{display:none}
+.glpage > .nback{grid-column:1 / -1; justify-self:start}
+.glh{margin:0; font-size:17px; align-self:center} .glh[hidden], .glpage .nname[hidden]{display:none}
+.grecall{align-self:center; white-space:nowrap}
+body:not([data-mode="groove"]) .grecall{display:none}
+.nrows{grid-column:1 / -1; margin:2px 0 0; display:grid; gap:0}
+.nrows div{display:grid; grid-template-columns:64px minmax(0, 1fr); gap:10px; padding:7px 0; border-top:var(--border-w) solid var(--border-color); font-size:14px}
+.nrows dt{color:var(--text-muted)} .nrows dd{margin:0}
+.nacts{grid-column:1 / -1; display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; margin-top:4px}
+.nacts .btn{min-height:44px; padding:0 8px}
+.nacts .nplay{background:var(--ch-noise); border-color:var(--ch-noise); color:var(--surface)}
 /* the full-screen view's transport is the Desk's strip (in place of its quick row), not pinned, a card of its own */
 body.desk .beats .bquick, .beats .dstrip{display:none}
 body.desk[data-mode="groove"]:not(.lab) .beats .dstrip{display:grid}
@@ -954,7 +1320,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 .tcask{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
 .tcask kbd{font-family:var(--font-mono); font-weight:600; margin-right:4px}
 .tapclock .tcstop{align-self:center; padding:8px 28px}
-.tcrow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:var(--sp-2)}
+.tcrow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:6px}
 .tcrow input[type=range]{flex:1 1 100%}
 .tclabel{flex:1 1 10em; min-width:0; max-width:16em; font:inherit; font-size:16px; padding:6px 10px; border:var(--border-w) solid var(--border-color); border-radius:8px; background:var(--surface, transparent); color:var(--text)}
 .tcseg{display:inline-flex; gap:2px}
@@ -994,7 +1360,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 .feel .fvmodes{display:grid; gap:var(--sp-2)}
 .feel .fvmodes button{min-height:52px; font-size:var(--fs-md)}
 .feel kbd{font-family:var(--font-mono); font-size:12px; color:var(--text-muted); margin-left:6px}
-.feel .fvlog{display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:var(--sp-2)}
+.feel .fvlog{display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--text-muted); border-top:var(--border-w) solid var(--border-color); padding-top:6px}
 .feel .fvlog span{flex:1 1 100%}
 .feel .fvtrial{display:none; flex:1 1 auto; flex-direction:column; align-items:center; justify-content:center; gap:var(--sp-3); text-align:center}
 .feel .fvcount{margin:0; font-size:var(--fs-sm); color:var(--text-muted)}
@@ -1041,7 +1407,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 
 <main class="wrap">
   <div class="modes" id="modes" role="group" aria-label="Mode">
-    <button data-mode="groove" aria-pressed="true">Groove</button><button data-mode="breathe" aria-pressed="false">Breathe</button><button data-mode="tune" aria-pressed="false">Tune</button><button data-mode="noise" aria-pressed="false">Noise</button>
+    <button data-mode="groove" aria-pressed="true">Groove</button><button data-mode="noise" aria-pressed="false">Noise</button>
   </div>
   <button class="stage" id="go" data-running="false" aria-label="Start">
     <span class="ring"></span>
@@ -1052,7 +1418,6 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <span class="bar" id="barno">1</span>
         <span class="dots" id="dots"></span>
         <span class="dcue" id="dronecue"></span>
-        <span class="cents" id="cents"></span>
       </span>
     </span>
   </button>
@@ -1061,11 +1426,10 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <svg class="bwave" id="bwave" viewBox="0 0 400 48" preserveAspectRatio="none" aria-hidden="true" data-idle="true">
       <path class="base" id="bwbase" d=""/><path class="lit" id="bwlit" d=""/><circle class="dot" id="bwdot" cx="0" cy="0"/>
     </svg>
-    <div class="tline" id="tline" aria-hidden="true" data-idle="true"><canvas id="tlinec"></canvas><span class="tidle">Sing or play, and your line appears here</span></div>
     <button class="guidebtn meta" id="guidebtn" aria-label="Open Setup"><span class="title" id="ptitle" style="display:inline-block">96 bpm</span> · <span id="partist" style="display:inline-block">Wash in C</span></button>
     <div class="hint" id="hint" aria-hidden="true">Tap the circle to stop</div>
     <div class="quick" id="quick" role="group" aria-label="Key, tempo and root">
-      <span class="qgroup"><button class="qbtn" id="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="qkey" aria-live="polite">C</span><button class="qbtn" id="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" id="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="qrefv" aria-live="polite"></span></button></span>
+      <span class="qgroup"><button class="qbtn" id="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="qkey" aria-live="polite">C</span><button class="qbtn" id="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" id="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="qrefv" aria-live="polite"></span></button><button class="qbtn qsing" id="qsing" aria-label="Sing: your voice as an orb"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg></button></span>
       <span class="qgroup"><button class="qbtn" id="qbpmdn" aria-label="Slower">−</button><span class="qval" id="qbpm" aria-live="polite">96<small>bpm</small></span><button class="qbtn" id="qbpmup" aria-label="Faster">+</button></span>
     </div>
   </div>
@@ -1145,7 +1509,6 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 </section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="vh" id="tunesay" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="scrim" id="scrim" hidden></div>
 <dialog class="sheet" id="sheet" aria-label="Setup" data-mode="setup">
   <div class="sheethead" id="sheethead">
@@ -1161,35 +1524,33 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <section class="panel" id="panel-list" role="group" aria-label="Setup">
       <div class="glance" id="glance">
         <button class="grow" data-tab="groove" data-modes="groove" aria-controls="panel-groove"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="8" rx="8" ry="3"/><path d="M4 8v8c0 1.7 3.6 3 8 3s8-1.3 8-3V8"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/><path d="M8 7L3 2M16 7l5-5"/></svg><span class="gk">Groove</span><span class="gv" id="gv-groove"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="click" data-modes="groove" aria-controls="panel-click"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l3 17H6z"/><path d="M12 14L17 5"/><circle cx="12" cy="14" r="1.4"/></svg><span class="gk">Click</span><span class="gv" id="gv-click"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="click" data-modes="groove" data-rare aria-controls="panel-click"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l3 17H6z"/><path d="M12 14L17 5"/><circle cx="12" cy="14" r="1.4"/></svg><span class="gk">Click</span><span class="gv" id="gv-click"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="drone" data-modes="groove" aria-controls="panel-drone"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><span class="gk">Drone</span><span class="gv" id="gv-drone"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="practice" data-modes="groove" aria-controls="panel-practice"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 0 1-14 5"/><path d="M6 21v-4h4"/></svg><span class="gk">Practice</span><span class="gv" id="gv-practice"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="prog" data-title="Programming" data-modes="groove" aria-controls="panel-prog"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2"/></svg><span class="gk">Day</span><span class="gv" id="gv-prog"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="pattern" data-modes="breathe" aria-controls="panel-pattern"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c3 0 3-8 6-8s3 8 6 8 3-8 6-8"/></svg><span class="gk">Pattern</span><span class="gv" id="gv-pattern"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="sound" data-modes="breathe" aria-controls="panel-sound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><span class="gk">Sound</span><span class="gv" id="gv-sound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="view" data-modes="groove breathe" aria-controls="panel-view"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/></svg><span class="gk">View</span><span class="gv gvbox"><canvas class="gthumb" id="gvthumb" aria-hidden="true"></canvas><span class="gv" id="gv-view"></span></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="tkey" data-modes="tune" aria-controls="panel-tkey"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg><span class="gk">Key</span><span class="gv" id="gv-tkey"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="tlines" data-modes="tune" aria-controls="panel-tlines"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/><path d="M6 15c3-5 5-5 8 0 2 3 3 2 4-1" stroke-width="2.2"/></svg><span class="gk">Lines</span><span class="gv" id="gv-tlines"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="tsound" data-modes="tune" aria-controls="panel-tsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><span class="gk">Sound</span><span class="gv" id="gv-tsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="tladder" data-modes="tune" aria-controls="panel-tladder"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h4v-4h4v-4h4V7h4"/></svg><span class="gk">Ladder</span><span class="gv" id="gv-tladder"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow sub" data-tab="synth" data-modes="groove breathe tune" aria-controls="panel-synth"><span class="gk">Synth</span></button>
+        <button class="grow" data-tab="practice" data-modes="groove" data-rare aria-controls="panel-practice"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 0 1-14 5"/><path d="M6 21v-4h4"/></svg><span class="gk">Practice</span><span class="gv" id="gv-practice"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="prog" data-rare data-title="Programming" data-modes="groove" aria-controls="panel-prog"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2"/></svg><span class="gk">Day</span><span class="gv" id="gv-prog"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="view" data-modes="groove noise" aria-controls="panel-view"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/></svg><span class="gk">View</span><span class="gv gvbox"><canvas class="gthumb" id="gvthumb" aria-hidden="true"></canvas><span class="gv" id="gv-view"></span></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow sub" data-tab="synth" data-modes="groove" aria-controls="panel-synth"><span class="gk">Synth</span></button>
+        <button class="grow sub" data-tab="sing" data-modes="groove" aria-controls="panel-sing"><span class="gk">Sing</span></button>
         <button class="grow sub" data-tab="chords" data-modes="groove" aria-controls="panel-chords"><span class="gk">Chords</span></button>
         <button class="grow sub" data-tab="fx" data-modes="groove" aria-controls="panel-fx"><span class="gk">Effects</span></button>
         <button class="grow sub" data-tab="dmo" data-modes="groove" aria-controls="panel-dmo"><span class="gk">Motion</span></button>
         <button class="grow sub" data-tab="tape" data-modes="groove" aria-controls="panel-tape"><span class="gk">Tape</span></button>
-        <button class="grow sub" data-tab="oeq" data-modes="groove breathe tune noise" aria-controls="panel-oeq"><span class="gk">Output EQ</span></button>
+        <button class="grow sub" data-tab="oeq" data-modes="groove noise" aria-controls="panel-oeq"><span class="gk">Output EQ</span></button>
         <button class="grow sub" data-tab="shuf" data-modes="groove" aria-controls="panel-shuf"><span class="gk">Shuffle</span></button>
+        <button class="grow sub" data-tab="glib" data-modes="groove" aria-controls="panel-glib"><span class="gk">Library</span></button>
         <button class="grow sub" data-tab="bass" data-modes="groove" aria-controls="panel-bass"><span class="gk">Bass</span></button>
-        <button class="grow sub" data-tab="usage" data-modes="groove breathe tune noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
-        <button class="grow sub" data-tab="upload" data-modes="groove breathe tune noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
+        <button class="grow sub" data-tab="usage" data-modes="groove noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
+        <button class="grow sub" data-tab="upload" data-modes="groove noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
+        <button class="grow sub" data-tab="labs" data-modes="groove noise" aria-controls="panel-labs"><span class="gk">Labs</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="ndrone" data-modes="noise" aria-controls="panel-ndrone"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-4 6-4 9 0s6 4 9 0"/><path d="M3 18h18"/></svg><span class="gk">Drone</span><span class="gv" id="gv-ndrone"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="neq" data-modes="noise" aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="nwave" data-modes="noise" aria-controls="panel-nwave"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c3 0 4-6 8-6 3 0 3 4 6 4 2 0 3-2 6-2"/><path d="M2 19c3 0 4-3 8-3 3 0 3 2 6 2 2 0 3-1 6-1"/></svg><span class="gk">Waves</span><span class="gv" id="gv-nwave"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="ntimer" data-modes="noise" aria-controls="panel-ntimer"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="gk">Timer</span><span class="gv" id="gv-ntimer"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <button class="grow" data-tab="save" data-modes="groove breathe tune noise" aria-controls="panel-save"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span class="gk">Save</span><span class="gv" id="gv-save"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="neq" data-modes="noise" data-rare aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="nwave" data-modes="noise" aria-controls="panel-nwave"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c3 0 4-6 8-6 3 0 3 4 6 4 2 0 3-2 6-2"/><path d="M2 19c3 0 4-3 8-3 3 0 3 2 6 2 2 0 3-1 6-1"/></svg><span class="gk">Pace</span><span class="gv" id="gv-nwave"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="ntimer" data-modes="noise" data-rare aria-controls="panel-ntimer"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="gk">Timer</span><span class="gv" id="gv-ntimer"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="grow" data-tab="save" data-modes="groove noise" aria-controls="panel-save"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span class="gk">Save</span><span class="gv" id="gv-save"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="lab" data-modes="groove" aria-controls="panel-lab" hidden><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v7l-5 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 3h8"/></svg><span class="gk">Lab</span><span class="gv" id="gv-lab"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <div class="grow recents" role="group" aria-label="Recently played"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></svg><span class="gk">Recents</span><span class="gv" id="gv-recents"></span></div>
+        <div class="grow recents" role="group" aria-label="Recently played"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></svg><span class="gk">Recents</span><span class="gv" id="gv-recents"></span><button class="linkbtn grecall" data-opens="glib" data-modes="groove" aria-label="All your setups: History and Favorites">All ›</button></div>
+        <div class="glinks" id="glinks" role="group" aria-label="Also in Setup" hidden></div>
       </div>
     </section>
     <section class="panel" id="panel-groove" role="tabpanel">
@@ -1202,7 +1563,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="tempo-tools click-only"><button class="btn" id="bpmdown" aria-label="One bpm slower">−</button><button class="btn" id="tap">Tap tempo</button><button class="btn" id="bpmup" aria-label="One bpm faster">+</button></div>
       </div>
       <div class="fields two machine-only">
-        <div class="field"><div class="flab"><label for="mbeat">Beat</label><button class="linkbtn" data-opens="shuf">Shuffle ›</button></div><select id="mbeat"></select></div>
+        <div class="field"><div class="flab"><label for="mbeat">Beat</label><button class="linkbtn" data-opens="shuf">Shuffle ›</button></div><select id="mbeat"></select><input type="hidden" id="mpat"></div>
         <div class="field"><label for="mkit">Machine</label><select id="mkit"></select></div>
       </div>
       <div class="field click-only no-machine">
@@ -1259,20 +1620,25 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="schint" id="prognote" hidden></div>
       <button class="btn synthbtn" id="gchords" data-opens="chords" hidden></button>
       <div class="srow mrow"><label class="slider"><span>Drone</span><span class="track"><input type="range" id="wvol" min="0" max="1" step="0.05" value="0.6"></span><output id="wvolout">60</output></label><button class="btn fxbtn" id="gmo" data-opens="dmo"></button></div>
-      <div class="fields vrow"><div class="field"><div class="flab"><label for="gvowel">Vowel</label><span class="accsel"><span class="accshow" aria-hidden="true">bass</span><select id="gvoice" class="acc" aria-label="Voice"></select></span></div><select id="gvowel" aria-describedby="gvnote"></select></div><p class="schint" id="gvnote"></p><div class="field" id="gvpatf" hidden><div class="flab"><label for="gvpat">Syllables</label><span class="accsel"><span class="accshow" aria-hidden="true">a beat</span><select id="gvper" class="acc" aria-label="One syllable a beat"><option value="b">one a beat</option><option value="s">one a step</option></select></span></div><input id="gvpat" class="cname" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="done" aria-describedby="gvnote"></div><input type="hidden" id="vxy"></div>
+      <div class="fields vrow"><div class="field"><div class="flab"><label for="gvowel">Vowel</label><span class="accsel"><span class="accshow" aria-hidden="true">bass</span><select id="gvoice" class="acc" aria-label="Voice"></select></span></div><select id="gvowel" aria-describedby="gvnote"></select></div><p class="schint" id="gvnote"></p><div class="field" id="gvpatf" hidden><div class="flab"><label for="gvpat">Syllables</label><span class="accsel"><span class="accshow" aria-hidden="true">a beat</span><select id="gvper" class="acc" aria-label="One syllable a beat"><option value="b">one a beat</option><option value="s">one a step</option></select></span></div><input id="gvpat" class="cname" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="done" aria-describedby="gvnote"></div><input type="hidden" id="vxy"><input type="hidden" id="nxy"><input type="hidden" id="nfavp"></div>
       <div class="dend">
         <button class="btn synthbtn" id="gsynth" data-opens="synth" hidden></button>
         <div class="tones" role="group" aria-label="Reference tones">
           <button class="btn" data-tone="0.5">Low root</button><button class="btn" data-tone="1">Root</button><button class="btn" data-tone="1.5">Fifth</button>
         </div>
-        <button class="btn singbtn" id="gsing" aria-label="Sing the key: hum a note and choose what it is in the key"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
+        <button class="btn hearbtn" data-hear aria-pressed="false" aria-label="Hear the drone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h2.5l4-3.5v12l-4-3.5H3.5z"/><path class="hw1" d="M13 7.2a4 4 0 0 1 0 5.6"/><path class="hw2" d="M15.3 5a7 7 0 0 1 0 10"/></svg><span class="hearword">Hear</span></button>
+        <button class="btn singbtn" id="gsing" data-opens="sing" aria-label="Sing: your voice as an orb, and a key from your note"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>Sing</button>
       </div>
-      <div class="sing" id="sing" hidden role="group" aria-labelledby="singtitle">
-        <div class="singtop"><b id="singtitle">Hum or play a note and hold it</b><span class="schint">The mic listens only while this shows. Nothing is recorded.</span></div>
-        <div class="singnote" aria-live="polite"><span id="singnote">·</span><span class="schint" id="singcents"></span></div>
-        <div class="singlevel" aria-hidden="true"><i id="singlevel"></i></div>
-        <div class="singpick" id="singpick" hidden role="group" aria-label="Your note is the key's"></div>
-        <div class="singbar"><button class="btn" id="singtune" hidden></button><button class="btn" id="singagain" hidden>Again</button><button class="btn" id="singcancel">Cancel</button></div>
+    </section>
+    <section class="panel" id="panel-sing" role="tabpanel" hidden>
+      <div class="sing" id="sing" data-state="idle" role="group" aria-labelledby="singtitle">
+        <div class="singtop"><b id="singtitle">Hum or play a note and hold it</b><span class="schint" id="singhint">The drone rests while you sing. Nothing is recorded.</span></div>
+        <div class="orbbox"><canvas id="singorb" role="img" aria-label="Your voice as an orb: it grows with your level, and its edge ripples until you agree with the drone. Tap it to see the note."></canvas><div class="orbsay" id="orbsay" aria-live="polite"></div><button class="orbcol" id="orbcol" aria-pressed="false" title="One colour for each note; it never says how close you are">Colour by note</button></div>
+        <div class="singpick" id="singpick" role="group" aria-label="Your note is the key's"></div>
+        <div class="singbar"><button class="btn" id="singtune" hidden></button><button class="btn" id="singgo">Stop listening</button></div>
+        <div class="field micfield"><label for="micsels">Microphone</label>
+          <div class="microw"><select id="micsels" class="micsel"><option value="">Automatic</option></select><button class="btn micfind" id="micfinds" title="Turns the microphone on for a moment to list what's connected">Find mics</button></div>
+          <div class="schint micnow" aria-live="polite"></div></div>
       </div>
     </section>
 
@@ -1310,108 +1676,21 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="pgparts" id="pgparts"></div>
     </section>
 
-    <section class="panel" id="panel-pattern" role="tabpanel" hidden>
-      <div class="pchips" id="pchips" role="group" aria-label="Patterns"></div>
-      <div class="fields four">
-        <div class="field"><label for="d0">In</label><input id="d0" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
-        <div class="field"><label for="d1">Hold</label><input id="d1" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
-        <div class="field"><label for="d2">Out</label><input id="d2" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
-        <div class="field"><label for="d3">Hold</label><input id="d3" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
-      </div>
-      <div class="fields two">
-        <div class="field"><label for="blen">Session</label>
-          <select id="blen"><option value="0">Off</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="c10">10 cycles</option><option value="c20">20 cycles</option><option value="c30">30 cycles</option><option value="@">At a time…</option></select></div>
-        <div class="field" id="blenatf" hidden><label for="blenat">Ends at</label><input type="time" id="blenat"></div>
-      </div>
-      <div class="schint">Seconds for each part of one breath. Holds can be 0. A session ends at the end of a cycle.</div>
-    </section>
 
-    <section class="panel" id="panel-sound" role="tabpanel" hidden>
-      <div class="fields three">
-        <div class="field"><label for="bsound">Drone</label>
-          <select id="bsound"><option value="wash">Wash</option><option value="synth">Synth</option><option value="hum">Hum</option><option value="off">None</option></select></div>
-        <div class="field"><div class="flab"><label for="bkey">Key</label><span class="accsel"><span class="accshow" aria-hidden="true">by key</span><select id="bacc" class="acc" aria-label="Note names"><option value="key">Names by key (B♭ in F, C♯ in A)</option><option value="sharp">Sharps: C♯ D♯ F♯ G♯ A♯</option><option value="flat">Flats: D♭ E♭ G♭ A♭ B♭</option><option value="both">Both: C♯/D♭</option></select></span></div>
-          <select id="bkey">
-            <option value="C">C</option><option value="B">B</option><option value="Bb">B♭</option><option value="A">A</option>
-            <option value="Ab">A♭</option><option value="G">G</option><option value="Gb">G♭</option><option value="F">F</option>
-            <option value="E">E</option><option value="Eb">E♭</option><option value="D">D</option><option value="Db">D♭</option>
-          </select></div>
-        <div class="field"><label for="bcue">Cue</label>
-          <select id="bcue"><option value="phase">Phases</option><option value="count">Counts</option><option value="off">Off</option></select></div>
-      </div>
-      <div class="fields two">
-        <div class="field"><label for="ba4">Tuning</label>
-          <select id="ba4"><option value="440">A = 440</option><option value="442">A = 442</option><option value="432">A = 432</option></select></div>
-        <div class="field" id="bsynthf" hidden><label for="bsynth">Synth</label><button class="btn synthbtn" id="bsynth" data-opens="synth"></button></div>
-      </div>
-      <label class="slider" id="swellrow"><span>Swell</span><span class="track"><input type="range" id="swell" min="0" max="100" step="5" value="60"></span><output id="swellout">60</output></label>
-      <label class="slider"><span>Drone</span><span class="track"><input type="range" id="bwvol" min="0" max="1" step="0.05" value="0.6"></span><output id="bwvolout">60</output></label>
-      <div class="schint">Swell is how far the drone ebbs on each exhale. Cues are soft tones in your key: octave to breathe in, fifth to hold, root to breathe out.</div>
-    </section>
 
-    <section class="panel" id="panel-tkey" role="tabpanel" hidden>
-      <div class="fields two">
-        <div class="field"><div class="flab"><label for="tkey">Key</label><span class="accsel"><span class="accshow" aria-hidden="true">by key</span><select id="tacc" class="acc" aria-label="Note names"><option value="key">Names by key (B♭ in F, C♯ in A)</option><option value="sharp">Sharps: C♯ D♯ F♯ G♯ A♯</option><option value="flat">Flats: D♭ E♭ G♭ A♭ B♭</option><option value="both">Both: C♯/D♭</option></select></span></div><select id="tkey"></select></div>
-        <div class="field"><label for="tinst">Instrument</label>
-          <select id="tinst"><option value="C">Concert</option><option value="Bb">B♭</option><option value="Eb">E♭</option><option value="F">F</option></select></div>
-      </div>
-      <div class="fields two">
-        <div class="field"><label for="a4">Tuning</label>
-          <select id="a4"><option value="440">A = 440</option><option value="442">A = 442</option><option value="432">A = 432</option></select></div>
-        <div class="field"><label for="tcents">Cents</label>
-          <select id="tcents"><option value="show">Show</option><option value="hide">Hide</option></select></div>
-      </div>
-      <div class="tones" role="group" aria-label="Reference tones">
-        <button class="btn" data-tone="0.5">Low root</button><button class="btn" data-tone="1">Root</button><button class="btn" data-tone="1.5">Fifth</button>
-      </div>
-      <div class="schint">B♭ is for trumpet, clarinet and tenor sax, E♭ for alto and baritone sax, F for horn. Note names follow your instrument; the drone plays at concert pitch. Tuning moves the lines and the drone together.</div>
-    </section>
 
-    <section class="panel" id="panel-tlines" role="tabpanel" hidden>
-      <div class="pchips" id="lchips" role="group" aria-label="Lines"></div>
-      <div class="fields two">
-        <div class="field"><label for="treg">Lines at</label>
-          <select id="treg"><option value="auto">Follow my voice</option><option value="1">Low</option><option value="2">Middle</option><option value="3">High</option></select></div>
-        <div class="field"><label for="tspeed">Speed</label>
-          <select id="tspeed"><option value="12">Slow</option><option value="8">Medium</option><option value="4">Fast</option></select></div>
-        <div class="field"><label for="tspec">Behind the line</label>
-          <select id="tspec"><option value="off">Nothing</option><option value="on">Spectrogram</option></select></div>
-      </div>
-      <div class="schint">Follow my voice moves the lines up or down an octave to where you're singing. Spectrogram puts what the mic hears behind your line, brighter where it's louder; your note's overtones show an octave and more above it. Turn your phone sideways for a bigger line.</div>
-    </section>
 
-    <section class="panel" id="panel-tladder" role="tabpanel" hidden>
-      <div class="fields two">
-        <div class="field"><label for="tlad">Ladder</label><select id="tlad"><option value="off">Off</option><option value="on">On</option></select></div>
-        <div class="field" id="tlsecf"><label for="tlsec">Every</label>
-          <select id="tlsec"><option value="4">4 seconds</option><option value="6">6 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option><option value="16">16 seconds</option></select></div>
-        <div class="field" id="tlbarsf" hidden><label for="tlbars">Every</label>
-          <select id="tlbars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></div>
-      </div>
-      <div class="fields two">
-        <div class="field"><label for="tlscale">Steps</label><select id="tlscale"></select></div>
-        <div class="field"><label for="tlspan">Up</label><select id="tlspan"></select></div>
-      </div>
-      <div class="schint" id="tladnote"></div>
-    </section>
-
-    <section class="panel" id="panel-tsound" role="tabpanel" hidden>
-      <div class="fields two" id="tsrow">
-        <div class="field"><label for="tdrone">Drone</label>
-          <select id="tdrone"><option value="wash">Wash</option><option value="synth">Synth</option><option value="off">Off</option></select></div>
-        <div class="field"><label for="tdrums">Drums</label><select id="tdrums"><option value="0">Off</option></select></div>
-        <div class="field" id="tsynthf" hidden><label for="tsynth">Synth</label><button class="btn synthbtn" id="tsynth" data-opens="synth"></button></div>
-      </div>
-      <label class="slider"><span>Drone</span><span class="track"><input type="range" id="twvol" min="0" max="1" step="0.05" value="0.6"></span><output id="twvolout">60</output></label>
-      <label class="slider" id="tdvolrow"><span>Drums</span><span class="track"><input type="range" id="tdvol" min="0" max="1" step="0.05" value="0.9"></span><output id="tdvolout">90</output></label>
-      <div class="field micfield"><label for="micselt">Microphone</label>
-        <div class="microw"><select id="micselt" class="micsel"><option value="">Automatic</option></select><button class="btn micfind" id="micfindt" title="Turns the microphone on for a moment to list what's connected">Find mics</button></div></div>
-        <div class="schint micnow" aria-live="polite"></div>
-      <div class="schint">Headphones help: through the speaker, the drone reaches the microphone too and can hide quiet notes.</div>
-    </section>
 
     <section class="panel" id="panel-synth" role="tabpanel" hidden>
-      <div class="seg" id="synthsw" role="group" aria-label="Synth"><button data-sv="notes" aria-pressed="true">Notes</button><button data-sv="tone" aria-pressed="false">Tone</button></div>
+      <div class="shero">
+        <canvas class="sorb" id="sorb" width="144" height="144" aria-hidden="true"></canvas>
+        <div class="sid">
+          <div class="sname"><b id="stname">Reed</b><span class="stag" id="sttag" hidden>Edited</span></div>
+          <div class="schint" id="stdesc">Hollow and woody</div>
+        </div>
+        <button class="btn hearbtn" data-hear aria-pressed="false" aria-label="Hear the drone"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h2.5l4-3.5v12l-4-3.5H3.5z"/><path class="hw1" d="M13 7.2a4 4 0 0 1 0 5.6"/><path class="hw2" d="M15.3 5a7 7 0 0 1 0 10"/></svg><span class="hearword">Hear</span></button>
+      </div>
+      <div class="seg" id="synthsw" role="group" aria-label="Synth"><button data-sv="notes" aria-pressed="false">Notes</button><button data-sv="tone" aria-pressed="true">Tone</button></div>
       <div class="sview" id="sv-notes">
         <div class="fields two">
           <div class="field"><label for="snp">Notes</label><select id="snp"></select></div>
@@ -1420,12 +1699,32 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="hblock"><div class="hbars" id="snbars" role="group" aria-label="Harmonics of the root"></div><div class="schint hread" id="snread" aria-live="polite"></div></div>
         <div class="hblock"><div class="seg" id="stemp" role="group" aria-label="Tuning"><button data-temp="pure" aria-pressed="true">Pure</button><button data-temp="even" aria-pressed="false">Even</button></div><div class="schint" id="stempnote"></div></div>
       </div>
-      <div class="sview" id="sv-tone" hidden>
-        <div class="pchips n3" id="stp" role="group" aria-label="Sound"></div>
-        <div class="hblock"><div class="hbars" id="stbars" role="group" aria-label="Each note's own harmonics"></div><div class="schint hread" id="stread" aria-live="polite"></div></div>
+      <div class="sview" id="sv-tone">
+        <div class="stpick" id="stpick">
+          <div class="stiles" id="stp" role="group" aria-label="Tone"></div>
+          <div class="crow"><span class="slab">Customize</span><button class="linkbtn" id="stfine">Harmonics ›</button></div>
+          <div class="sfaders">
+            <div class="sfader"><label for="stbright">Brightness</label><span class="track center" id="stbrightt"><input type="range" id="stbright" min="-100" max="100" step="1" value="0"></span><output id="stbrightv" for="stbright">0</output></div>
+            <div class="sfader"><label for="stbody">Body</label><span class="track center" id="stbodyt"><input type="range" id="stbody" min="-100" max="100" step="1" value="0"></span><output id="stbodyv" for="stbody">0</output></div>
+          </div>
+        </div>
+        <div class="stfinev" id="stfinev" hidden>
+          <div class="hblock"><div class="hbars" id="stbars" role="group" aria-label="Each note's own harmonics"></div><div class="schint hread" id="stread" aria-live="polite"></div></div>
+          <button class="btn" id="stfineback">‹ Tones</button>
+        </div>
+        <div class="stmine" id="stmine" hidden>
+          <div class="field"><label for="stmname" id="stmlabel">Save this sound</label><div class="crow"><input class="cname" id="stmname" maxlength="20" placeholder="Sound name" autocomplete="off" enterkeyhint="done"><button class="btn primary" id="stmsave">Save</button></div></div>
+          <div class="stmlist" id="stmlist"></div>
+          <button class="btn" id="stmback">‹ Tones</button>
+        </div>
+        <div class="scomp" id="stcomp">
+          <div class="seg" id="stab" role="group" aria-label="Compare the original with your edit"><button data-ab="orig" aria-pressed="true">Original</button><button data-ab="edit" aria-pressed="false">Edited</button></div>
+          <button class="linkbtn" id="strevert">Revert</button>
+        </div>
       </div>
     </section>
 
+    <section class="panel glib" id="panel-glib" role="tabpanel" hidden></section>
     <section class="panel" id="panel-shuf" role="tabpanel" hidden>
       <div class="field"><span class="flabel">Genre</span><div class="chips" id="shufg" role="group" aria-label="Genre"></div></div>
       <div class="fields two">
@@ -1518,12 +1817,28 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     </section>
 
     <section class="panel" id="panel-nwave" role="tabpanel" hidden>
-      <div class="fields two">
+      <div class="pchips n3" id="npace" role="group" aria-label="Pace"><button class="btn" data-pace="still">Still</button><button class="btn" data-pace="waves">Waves</button><button class="btn" data-pace="breath">Breath</button></div>
+      <div class="fields two" id="npwaves">
         <div class="field"><label for="nwave">Waves</label>
           <select id="nwave"><option value="0">Off</option><option value="6">Every 6 s</option><option value="8">Every 8 s</option><option value="10">Every 10 s</option><option value="12">Every 12 s</option><option value="16">Every 16 s</option></select></div>
       </div>
+      <div class="npbreath" id="npbreath" hidden>
+        <div class="pchips" id="nbpat" role="group" aria-label="Breath patterns"></div>
+        <div class="fields four">
+          <div class="field"><label for="nbd0">In</label><input id="nbd0" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+          <div class="field"><label for="nbd1">Hold</label><input id="nbd1" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+          <div class="field"><label for="nbd2">Out</label><input id="nbd2" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+          <div class="field"><label for="nbd3">Hold</label><input id="nbd3" type="number" inputmode="decimal" min="0" max="30" step="0.5"></div>
+        </div>
+        <div class="fields two">
+          <div class="field"><label for="ncue">Cues</label>
+            <select id="ncue"><option value="phase">Phases</option><option value="count">Counts</option><option value="off">Off</option></select></div>
+          <div class="field"><label for="nhum">Hum</label>
+            <select id="nhum"><option value="0">Off</option><option value="1">On each exhale</option></select></div>
+        </div>
+      </div>
       <label class="slider"><span>Depth</span><span class="track"><input type="range" id="nswell" min="0" max="100" step="5" value="50"></span><output id="nswellout">50</output></label>
-      <div class="schint">A slow swell in level and brightness, each wave a little different, like surf. Depth is how far it ebbs between waves.</div>
+      <div class="schint" id="npnote">A slow swell in level and brightness, each wave a little different, like surf. Depth is how far it ebbs between waves.</div>
     </section>
 
     <section class="panel" id="panel-ntimer" role="tabpanel" hidden>
@@ -1564,7 +1879,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="about">
         <div class="row"><span><span id="countwrap"><span id="countlabel">Bars</span> <b id="bars-done">0</b> · </span>Elapsed <b id="elapsed">0:00</b></span><span class="badge" id="offline" hidden>Works offline</span></div>
         <div>This setup is the URL: <code id="hashview">?p=96-C</code> · nothing leaves this page</div>
-        <div class="row"><span>Harmonic Systems</span><span class="alinks"><button class="linkbtn oeqlink" data-opens="oeq"></button><button class="linkbtn" data-opens="usage">Usage log ›</button></span></div>
+        <div class="row"><span>Harmonic Systems</span><span class="alinks"><button class="linkbtn oeqlink" data-opens="oeq"></button><button class="linkbtn" data-opens="labs">Labs ›</button><button class="linkbtn" data-opens="usage">Usage log ›</button></span></div>
       </div>
     </section>
     <section class="panel" id="panel-oeq" role="tabpanel" hidden>
@@ -1585,13 +1900,21 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="uprow"><button class="btn primary" id="usend">Send now</button><div class="schint" id="ustat" aria-live="polite"></div></div>
       <div class="schint">With Upload on, this log's new events go to that repository after each session, and nowhere else. The token stays on this phone; make it for that one repository with Contents: Read and write only. Each home-screen shortcut needs it once.</div>
     </section>
-    <section class="panel" id="panel-mic" data-mode="mic" aria-labelledby="sheettitle" hidden>
-      <ul class="points">
-        <li>BackTrack uses the microphone <b>only while Tune runs, or for a moment when you tap Find mics</b>, never at any other time.</li>
-        <li>Tune draws your pitch while the circle runs. <b>Nothing is recorded or stored.</b> Slides, wobbles and vibrato are all welcome, and there's no score.</li>
-        <li><b>Headphones help.</b> Through the speaker, the drone reaches the microphone too, so quiet notes may not show.</li>
-      </ul>
-      <button class="btn primary" id="micallow">Allow the microphone and start</button>
+    <section class="panel" id="panel-labs" role="tabpanel" hidden>
+      <div class="labs">
+        <div class="labh">Pages beside the app</div>
+        <a class="labrow" href="formant-lab.html" data-lab="formant"><b>Formant lab<i></i></b><small>Your vowel, live</small></a>
+        <a class="labrow" href="timbre-lab.html" data-lab="timbre"><b>Timbre lab<i></i></b><small>Orbs from harmonics</small></a>
+        <a class="labrow" href="timbre.html" data-lab="sketches"><b>Timbre sketches<i></i></b><small>First timbre pictures</small></a>
+        <a class="labrow" href="orb-lab.html" data-lab="orb"><b>Orb lab<i></i></b><small>Pitch orb sketches</small></a>
+        <a class="labrow" href="sound.html" data-lab="sound"><b>How sound moves<i></i></b><small>Waves and beating</small></a>
+        <div class="labh">Switches for this app</div>
+        <a class="labrow" href="?tap" data-lab="tap" data-flag="tap"><b>Tap Clock<i></i></b><small>Time on the keys</small></a>
+        <a class="labrow" href="?feel" data-lab="feel" data-flag="feel"><b>Voice study<i></i></b><small>Rated vowel trials</small></a>
+        <a class="labrow" href="?lab" data-lab="beatlab" data-flag="lab"><b>Beat view lab<i></i></b><small>Every beat picture</small></a>
+        <a class="labrow" href="?xray" data-lab="xray" data-flag="xray"><b>Audio x-ray<i></i></b><small>Output and clocks</small></a>
+      </div>
+      <div class="schint">Experiments: they may change or go. A switch reloads the app with it on, until you turn it off here.</div>
     </section>
 
     <section class="panel" id="panel-view" role="tabpanel" hidden>
@@ -1659,7 +1982,6 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
   <div class="top"><span><b id="bword">Bar</b><span class="n" id="bno">1</span><span class="dcue" id="bdrone"></span></span><span id="bmeta">96 bpm</span></div>
   <div class="row" id="brow" aria-hidden="true"></div>
   <div class="tidebig" aria-hidden="true"><span class="tring"></span><span class="tfill" id="tfill"></span></div>
-  <div class="tunebig" aria-hidden="true"><canvas id="tunebigc"></canvas></div>
   <div class="vizbox" aria-hidden="true"><canvas id="bigviz"></canvas></div>
   <div class="labbar" id="labbar" hidden>
     <span class="grp"><button data-l="style" data-d="-1" aria-label="Previous view">‹</button><button class="val" data-l="style" data-d="1" id="lb-style">Steps</button><button data-l="style" data-d="1" aria-label="Next view">›</button></span>
@@ -1671,7 +1993,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     <button class="lbtn" data-l="hide">Hide</button>
     <button class="lbtn" data-l="show" id="lb-show">Lab</button>
   </div>
-  <div class="bquick" id="bquick" role="group" aria-label="Key, tempo and shuffle"><span class="qgroup"><button class="qbtn" data-q="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="bqkey">C</span><button class="qbtn" data-q="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" data-q="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="bqref"></span></button></span><span class="qgroup"><button class="qbtn" data-q="qbpmdn" aria-label="Slower">−</button><span class="qval" id="bqbpm">96<small>bpm</small></span><button class="qbtn" data-q="qbpmup" aria-label="Faster">+</button></span><span class="qgroup bshuf"><button class="qbtn" data-q="shufbtn" aria-label="Shuffle: next deal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg></button><span class="shufpick"><span class="shufshow" aria-hidden="true">Genre</span><select class="shufsel" id="bshufsel" aria-label="Shuffle genre"></select></span></span></div>
+  <div class="bquick" id="bquick" role="group" aria-label="Key, tempo and shuffle"><span class="qgroup"><button class="qbtn" data-q="qkeydn" aria-label="Key down a half step">‹</button><span class="qval" id="bqkey">C</span><button class="qbtn" data-q="qkeyup" aria-label="Key up a half step">›</button><button class="qbtn qref" data-q="qref" aria-label="Play the root of the chord sounding"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span class="qrefv" id="bqref"></span></button><button class="qbtn qsing" data-q="qsing" aria-label="Sing: your voice as an orb"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg></button></span><span class="qgroup"><button class="qbtn" data-q="qbpmdn" aria-label="Slower">−</button><span class="qval" id="bqbpm">96<small>bpm</small></span><button class="qbtn" data-q="qbpmup" aria-label="Faster">+</button></span><span class="qgroup bshuf"><button class="qbtn" data-q="shufbtn" aria-label="Shuffle: next deal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg></button><span class="shufpick"><span class="shufshow" aria-hidden="true">Genre</span><select class="shufsel" id="bshufsel" aria-label="Shuffle genre"></select></span></span></div>
   <div class="bottom"><span class="vpick" id="vpick"><button data-d="-1" aria-label="Previous view">‹</button><span id="vname" aria-live="polite">Grid</span><button data-d="1" aria-label="Next view">›</button></span><span class="labdiag" id="labdiag"></span><span id="bhint">Tap anywhere to stop</span><span class="bstill"><button class="btn" id="bsetup">Setup</button><button class="btn" id="bclose" aria-label="Close full screen">✕</button></span></div>
 </div>
 </div>

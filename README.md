@@ -4,6 +4,8 @@ A quiet backing track for drum and singing practice: playback and visualizing of
 Live at https://harmonicsystems.github.io/backtrack/. No build, no dependencies: serve the folder
 (`python3 -m http.server 8766`) and open it. Notes for working on it are in `CLAUDE.md`.
 
+Run the preset, Tap Clock and Voice study tests with `npm test`. They use Node’s built-in test runner and need no install.
+
 ## Tap Clock (`?tap`)
 
 A keyboard practice screen for your internal clock, off unless the address has `?tap`

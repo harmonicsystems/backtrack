@@ -106,6 +106,9 @@ export function rmsOf(notesHex, toneHex, temp){
   return Math.sqrt(s / 2);
 }
 const normOf = s => { const r = rmsOf(s.notes, s.tone, s.temp); return r > 1e-6 ? TARGET / r : 0; };
+// How loud harmonic m of a note at level w sounds out of the bank (w × the tone's level m × partialScale): the bank's
+// loudness match and the tone's peak scaling, so a sine can be set to meet one partial at its own level (the Desk's beat).
+export const partialScale = spec => normOf(spec) / peakOf(spec.tone);
 const waves = new WeakMap();   // per context: tone hex → PeriodicWave (sine terms, phase 0, peak 1)
 function waveOf(c, hex){
   let m = waves.get(c); if(!m) waves.set(c, m = new Map());
@@ -205,7 +208,7 @@ export function makeBank(c, out, spec, voicing, t, fade){
   const voice = (sched, at, ramp, now) => {               // now: { hz, n } to play from `at` (else the schedule's own)
     const o = c.createOscillator(), xg = c.createGain(), vg = c.createGain(), i = idx(sched, at);
     const own = [now ? [at, now.hz, now.n] : [at, sched[i][1], sched[i][2]], ...sched.slice(i + 1).map(e => [...e])];
-    o.setPeriodicWave(waveOf(c, s.tone));
+    o.setPeriodicWave(waveOf(c, s.tone)); if(s.detune) s.detune.connect(o.detune);   // (the tuning sweep, audio.js)
     o.frequency.value = own[0][1]; vg.gain.value = level(own[0][2]);
     for(const [tt, hz, n] of own.slice(1)){ o.frequency.setValueAtTime(hz, tt); vg.gain.setTargetAtTime(level(n), tt, .004); }
     if(ramp){ xg.gain.setValueAtTime(0, at); xg.gain.linearRampToValueAtTime(1, at + ramp); }
@@ -215,7 +218,7 @@ export function makeBank(c, out, spec, voicing, t, fade){
     let tw = null;
     if(s.twin){
       const k = 1 / Math.sqrt(1 + s.twin.mix * s.twin.mix), mg = c.createGain(), tg = c.createGain(), dh = s.twin.hz;
-      tw = c.createOscillator(); tw.setPeriodicWave(waveOf(c, s.tone)); tw.frequency.value = Math.max(1, own[0][1] - dh);
+      tw = c.createOscillator(); tw.setPeriodicWave(waveOf(c, s.tone)); tw.frequency.value = Math.max(1, own[0][1] - dh); if(s.detune) s.detune.connect(tw.detune);
       for(const [tt, hz] of own.slice(1)) tw.frequency.setValueAtTime(Math.max(1, hz - dh), tt);
       mg.gain.value = k; tg.gain.value = s.twin.mix * k;
       o.connect(mg).connect(xg); tw.connect(tg).connect(xg); tw.start(at);

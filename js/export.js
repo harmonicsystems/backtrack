@@ -1,10 +1,9 @@
 // Save as audio: the setup on screen rendered offline to a WAV file for the share sheet (Files, AirDrop, another app,
-// a speaker). Groove, Breathe and Tune go through the offline backing (render.js), so a file sounds like the app:
-// the count-in if there is one, then the minutes, ending as a session does: on the 4-bar phrase line nearest them (Groove,
-// Tune's drums), after the whole breath nearest them (Breathe) or on the minute (a drone alone), fading over
-// min(1.5 s, the last bar or phase). Peaks are brought to −1 dBFS. Noise is whole buffer periods at the app's level
-// (noise.js), so the file loops seamlessly in a player that repeats it. Loaded only when someone taps Save as audio.
-import { S, durs, tuning, walkOf, noiseTo, progCode, progEvery, ladderOffs } from './state.js';
+// a speaker). Groove goes through the offline backing (render.js), so a file sounds like the app: the count-in if there
+// is one, then the minutes, ending as a session does, on the 4-bar phrase line nearest them, fading over min(1.5 s, the
+// last bar). Peaks are brought to −1 dBFS. Noise is whole buffer periods at the app's level (noise.js), so the file
+// loops seamlessly in a player that repeats it (not with a drone or a breath). Loaded only when someone taps Save as audio.
+import { S, tuning, walkOf, noiseTo } from './state.js';
 import { renderRate } from './audio.js';
 import { setupOf, makeTimeline } from './timeline.js';
 import { backing, mixWav, serial, washVoices } from './render.js';
@@ -14,38 +13,22 @@ export { shareFile } from './render.js';
 
 const LEAD = .2, TOP = .891;                      // a moment of silence before the first sound; −1 dBFS
 
-// What the backing renderer reads (the fields a take used to store), for the setup on screen. Tune's drums are a plain loop.
+// What the backing renderer reads (the fields a take used to store), for Groove's setup on screen.
 function takeOf(sr){
-  const tune = S.mode === 'tune', breathe = S.mode === 'breathe', drums = tune ? +S.tdrums > 0 : S.sound === 'drums';
-  const steps = tune && !drums && progCode() === 'ld';   // Tune's ladder without drums: the silent timeline, a bar a step
-  const g = steps ? { sound:'click', bpm: 240 / +S.tlsec, fine:'0', bars:'16', meter:'4', group:'', click:'off', csub:'2', cells:'', drop:'0-0', ramp:'0', countin:false }
-          : tune ? { sound:'drums', bpm:+S.tdrums || 96, fine:'0', bars:'16', meter:'4', group:'', click:'off', csub:'2', cells:'', drop:'0-0', ramp:'0', countin:false }
-                 : { sound:S.sound, bpm:+S.bpm, fine:S.fine, bars:S.bars, meter:S.meter, group:S.group, click:S.click, csub:S.csub, cells:S.cells,
-                     drop:S.drop, ramp:S.ramp, countin:S.countin === '1', beat:S.beat, kit:S.kit };
+  const g = { sound:S.sound, bpm:+S.bpm, fine:S.fine, bars:S.bars, meter:S.meter, group:S.group, click:S.click, csub:S.csub, cells:S.cells,
+              drop:S.drop, ramp:S.ramp, countin:S.countin === '1', beat:S.beat, kit:S.kit };
   // a routine (Arrive) fitted to the file: the glide and the walk span its minutes
-  const routine = !tune && !breathe && (S.tobpm || S.tokey) ? { bpm: S.tobpm ? +S.tobpm : null, from:0, to: walkOf(S) } : null;
-  return { ...g, mode:S.mode, key:S.key, cvol:+S.cvol, dvol: drums || (!tune && !breathe && S.beat) ? +S.dvol : 0, wvol:+S.wvol, washRate:tuning(), routine,
-    wash: tune ? (S.tdrone === 'wash' ? 'on' : 'off') : S.wash, prog: tune || breathe ? 'off' : S.prog, pbars:S.pbars, pcust:S.pcust, pname:S.pname,
-    lscale:S.lscale, lspan:S.lspan, tlad: tune ? S.tlad : 'off', tlbars:S.tlbars, tdrums:S.tdrums,
-    pattern:S.pattern, bsound:S.bsound, bcue:S.bcue, swell:S.swell, dsrc:S.dsrc, snotes:S.snotes, stone:S.stone, soct:S.soct, stemp:S.stemp,
-    bass: tune || breathe ? 'off' : S.bass, bvol:+S.bvol, arp: tune || breathe ? 'off' : S.arp, arate:S.arate, aoct:S.aoct, avol:+S.avol, vowel:S.vowel, vf:S.vf, vpat:S.vpat, vper:S.vper, voice:S.voice,
+  const routine = S.tobpm || S.tokey ? { bpm: S.tobpm ? +S.tobpm : null, from:0, to: walkOf(S) } : null;
+  return { ...g, mode:S.mode, key:S.key, cvol:+S.cvol, dvol: S.sound === 'drums' || S.beat ? +S.dvol : 0, wvol:+S.wvol, washRate:tuning(), routine,
+    wash:S.wash, prog:S.prog, pbars:S.pbars, pcust:S.pcust, pname:S.pname, lscale:S.lscale, lspan:S.lspan,
+    dsrc:S.dsrc, snotes:S.snotes, stone:S.stone, soct:S.soct, stemp:S.stemp,
+    bass:S.bass, bvol:+S.bvol, arp:S.arp, arate:S.arate, aoct:S.aoct, avol:+S.avol, vowel:S.vowel, vf:S.vf, vpat:S.vpat, vper:S.vper, voice:S.voice,
     ...Object.fromEntries(Object.keys(FXDEFAULTS).map(k => [k, S[k]])),   // the effects, the drone's pan and tape (fx.js fxSpec: Groove only)
     barIndex:0, alignSec:LEAD, sr };
 }
 // Where the file ends and how long its fade is. With a count-in, bar 0's downbeat (alignSec) comes one bar later.
 function ending(take, min){
   const L = min * 60;
-  if(take.mode === 'breathe'){
-    const d = durs(take.pattern), C = d.reduce((a, b) => a + b, 0), last = d.filter(x => x > 0).pop() || 1;
-    return { end: LEAD + Math.max(1, Math.round((L - LEAD) / C)) * C, fade: Math.min(1.5, last) };   // whole breaths, nearest the minutes
-  }
-  const ladder = take.mode === 'tune' && progCode(take) === 'ld' && take.wash === 'on';
-  if(take.mode === 'tune' && !(take.dvol > 0) && !ladder) return { end: L, fade: 1.5 };   // a drone alone: no bars to land on
-  if(ladder){                                          // Tune's ladder: the whole round nearest the minutes (home again at the end)
-    const tl = makeTimeline(setupOf(take)), round = ladderOffs(take).length * progEvery(take);
-    const bar = Math.max(1, Math.round(tl.barAtOrAfter(L - take.alignSec) / round)) * round;
-    return { end: take.alignSec + tl.barStart(bar), fade: Math.min(1.5, tl.barSecOf(bar - 1)) };
-  }
   if(take.routine) take.routine.sec = Math.max(1, L - LEAD - (take.countin ? 240 / take.bpm : 0));   // arrive on the minute
   const tl = makeTimeline(setupOf(take));
   if(take.countin) take.alignSec = LEAD + tl.barSecOf(0);

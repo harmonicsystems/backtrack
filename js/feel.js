@@ -4,9 +4,9 @@
 // audio clock, the ratings and the log.
 //
 // Measures, doesn't record (the 2026-12-01 decision stands): the mic is read through its own analyser, straight from
-// the shared mic source (ahead of anything Tune puts on it: Tune's lowpass, tracker and lines are untouched), and only
+// the shared mic source (ahead of anything Sing puts on it: Sing's tracker is untouched), and only
 // the numbers in a trial's record are kept.
-import { ctx, unlock, idle, washStart, washStop, vowelApply } from './audio.js';
+import { ctx, idle, washStart, washStop, vowelApply } from './audio.js';
 import { openMic, releaseMic, micSource, micInfo } from './mic.js';
 import { S } from './state.js';
 import * as F from './feelmath.js';
@@ -28,10 +28,11 @@ let app = { stopApp(){}, running: () => false };
 let phase = 'closed', block = null, queue = [], cur = null, cap = null, graph = null, t0 = 0, roomDbs = [], room = null, acc = null,
   ratings = [], raf = 0, lastRead = 0, lastCt = -1, gapTimer = 0, version = '', blocks = [], shown = {}, noteText = '', noteTimer = 0;
 
-export const feelRunning = () => !['closed', 'setup', 'done'].includes(phase);
+export const feelRunning = () => ['listen', 'hold', 'rate', 'gap'].includes(phase);
+const inBlock = () => feelRunning() || phase === 'paused';   // a paused block keeps the keys, but the audio can sleep
 export const feelState = () => ({ phase, block, queue, cur, ratings, prefs });   // (for tests in the browser)
 // A call or the lock screen pausing the audio: pause the block (the mic closes; the trial goes back in the queue).
-export function feelPause(){ if(['listen', 'hold', 'rate', 'gap'].includes(phase)) pause(); }
+export function feelPause(){ if(feelRunning()) pause(); }
 
 export function initFeel(hooks){
   Object.assign(app, hooks);
@@ -71,7 +72,7 @@ function open(){
   paint(); frames();
 }
 function close(){
-  if(feelRunning() || phase === 'done') endBlock(true);
+  if(inBlock() || phase === 'done') endBlock(true);
   phase = 'closed'; cancelAnimationFrame(raf); raf = 0;
   vowelApply();                                    // the drone's own Vowel again (a trial turned it off)
   $('feel').hidden = true; document.querySelector('main.wrap').inert = false; $('feelbtn').focus();
@@ -83,10 +84,12 @@ function onKey(e){
   if(phase === 'closed' || e.metaKey || e.ctrlKey || e.altKey) return;
   const typing = e.target.tagName === 'INPUT';
   if(typing && e.key !== 'Escape') return;
-  if((phase === 'setup' || phase === 'done') && /^(Tab|Shift|Enter| |Arrow\w+)$/.test(e.key) && !typing) return;   // moving round and using the controls
+  if((phase === 'setup' || phase === 'done') && /^(Tab|Shift|Enter| |Arrow\w+)$/.test(e.key)){
+    e.stopImmediatePropagation(); return;   // let the controls work without Space starting the main transport
+  }
   const mode = F.MODES.find(m => m[2] === e.code);
   let used = true;
-  if(e.key === 'Escape'){ if(typing) e.target.blur(); else if(['listen', 'hold', 'rate', 'gap'].includes(phase)) pause(); else if(phase === 'paused') endBlock(); else close(); }
+  if(e.key === 'Escape'){ if(typing) e.target.blur(); else if(feelRunning()) pause(); else if(phase === 'paused') endBlock(); else close(); }
   else if(e.repeat) used = true;
   else if((phase === 'setup' || phase === 'done') && mode) startBlock(mode[0]);
   else if(['listen', 'hold', 'rate'].includes(phase) && e.code === 'KeyX') discard();
@@ -95,38 +98,57 @@ function onKey(e){
   else if(phase === 'paused' && (e.key === ' ' || e.key === 'Enter')) resume();
   else used = false;
   if(used){ e.preventDefault(); e.stopImmediatePropagation(); }
-  else if(feelRunning()) e.stopImmediatePropagation();   // nothing else reaches the app while a block runs
+  else if(inBlock()) e.stopImmediatePropagation();   // nothing else reaches the app while a block runs
 }
 
-// ---- the mic: its own analyser on the shared source (a lease, as Tune and Sing take), fftSize 8192, smoothing 0 ----
-async function micOn(){
-  cap = await openMic();                           // (from a tap: getUserMedia starts before any await)
+// ---- the mic: its own analyser on the shared source (a lease, as Sing takes), fftSize 8192, smoothing 0 ----
+let micGen = 0;
+function attachMic(lease){
+  cap = lease;
   const an = ctx.createAnalyser(), sink = ctx.createGain();
   an.fftSize = FFT; an.smoothingTimeConstant = 0; sink.gain.value = 0;   // the analyser must reach the destination to run; silently
-  micSource(cap).connect(an); an.connect(sink).connect(ctx.destination);
   graph = { an, sink, x: new Float32Array(FFT), spec: new Float32Array(FFT / 2) };
+  micSource(cap).connect(an); an.connect(sink).connect(ctx.destination);
 }
 function micOff(){
+  micGen++;                                        // a pending permission prompt may outlive the pause or close
   if(graph){ try{ micSource(cap).disconnect(graph.an); graph.an.disconnect(); graph.sink.disconnect(); }catch(e){} graph = null; }
   if(cap){ releaseMic(cap); cap = null; }
 }
 const micNow = () => { const m = micInfo(); return { label: m.label || '', settings: m.settings || null, fellBack: m.fellBack || false }; };
 
 // ---- a block: the mode tapped, then the pairs in shuffled order ----
-async function startBlock(mode){
+let pending = null;                                // keep the choice if paused before the first mic opens
+function startBlock(mode){
   if(phase !== 'setup' && phase !== 'done') return;
-  const pitches = F.parsePitches(prefs.pitches), vowels = F.VOWELS.map(v => v[0]);
+  const pitches = F.parsePitches(prefs.pitches);
   if(!pitches.length){ note('Type the pitches with their octaves, like A2 C3 D3'); return; }
-  unlock();
+  block = null; queue = []; pending = { mode, pitches };
+  runBlock();
+}
+async function runBlock(){
+  const me = ++micGen;
   phase = 'gap'; paint();
-  try{ await micOn(); }
-  catch(e){ phase = 'setup'; note(e && e.name === 'NotAllowedError' ? 'The study needs the microphone (Settings ▸ Safari ▸ Microphone).' : 'Couldn’t open the microphone.'); idle(800); paint(); return; }
+  try{
+    const lease = await openMic();                 // starts getUserMedia inside the tap, also on resume
+    if(me !== micGen){ releaseMic(lease); return; }
+    attachMic(lease);
+  }catch(e){
+    if(me !== micGen) return;
+    micOff(); pending = null; phase = block ? 'paused' : 'setup'; idle(800);
+    note(e && e.name === 'NotAllowedError' ? 'The study needs the microphone (Settings ▸ Safari ▸ Microphone).' : 'Couldn’t open the microphone.');
+    return;
+  }
+  if(pending){ createBlock(pending); pending = null; }
+  next();
+}
+function createBlock({ mode, pitches }){
+  const vowels = F.VOWELS.map(v => v[0]);
   const seed = (Math.random() * 2 ** 31) | 0;
   block = { id: new Date().toISOString(), appVersion: version, mode, pitches: pitches.map(F.noteName), vowels, length: prefs.length, seed,
     hold: prefs.hold, pre: PRE, room: ROOM, a4: +S.a4, sampleRate: ctx.sampleRate, fftSize: FFT, mic: micNow(), trials: [], discards: [], ended: null };
   queue = F.makeBlock(pitches, vowels, prefs.length, seed);
   putBlock(block);
-  next();
 }
 function next(){
   clearTimeout(gapTimer);
@@ -209,16 +231,11 @@ function pause(){
   if(['listen', 'hold', 'rate'].includes(phase) && cur){ queue.unshift(cur); }
   washStop(.4); micOff(); phase = 'paused'; idle(2600); paint();
 }
-async function resume(){
-  if(phase !== 'paused') return;
-  unlock(); phase = 'gap'; paint();
-  try{ await micOn(); }catch(e){ phase = 'paused'; note('Couldn’t open the microphone.'); paint(); return; }
-  next();
-}
+function resume(){ if(phase === 'paused') runBlock(); }
 function endBlock(quiet){
   clearTimeout(gapTimer);
   if(phase !== 'paused') washStop(.6);
-  micOff();
+  micOff(); pending = null;
   if(block && !block.ended){ block.ended = new Date().toISOString(); block.left = queue.length + (['listen', 'hold', 'rate'].includes(phase) ? 1 : 0); putBlock(block); }
   phase = quiet ? 'setup' : 'done'; cur = null; idle(2600); paint();
 }

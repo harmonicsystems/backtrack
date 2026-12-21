@@ -17,7 +17,7 @@ let src = null, out = null, schedTimer = 0, scheduled = 0;   // scheduled = bars
 const muteAt = new Map();                                     // bar → drum level scheduled for it (1 playing, 0 drop-out)
 // A routine's glide crosses loops: curLoop is the recording playing (its bpm), prep the next one decoding ahead.
 let curLoop = 0, prep = null, lastRate = 0;
-// The groove's settings: S in Groove mode; Tune's drums pass their own (a plain 16-bar loop, no count-in or drop-outs).
+// The groove's settings: S (grooveStart's g; Tune's drums passed their own until v124).
 let G = S;
 
 export const barIsRest = bar => restIn(G.drop, bar);
@@ -37,7 +37,7 @@ const liveT = () => ({ t0: clock.t0, click: (t, f, l) => clickAt(ctx, clickDest(
 // an open hat scheduled in an earlier pass.
 let mk = null; const mT = { open:[] };
 const liveM = tl => Object.assign(mT, { c:ctx, dest:machDest(), t0:clock.t0, kit: mk && mk.id === tl.setup.kit ? mk.kit : null });
-// The bass (bass.js): Groove's own line (not Tune's drums), on the chord the drone's progression has for each bar.
+// The bass (bass.js): Groove's own line, on the chord the drone's progression has for each bar.
 const bassOn = () => G === S && S.mode === 'groove' && !!lineFor(S);
 const liveB = tl => ({ c:ctx, dest:bassDest(), t0:clock.t0, line:lineFor(S), swing: tl.setup.beat ? beatOf(tl.setup.beat).swing : 50, rest:barIsRest,
   chordAt: b => ({ pc: PC[droneAt(b, S, walk()).note], iv: chordOf(progChord(b, S))[2] }), hz: m => 440 * Math.pow(2, (m - 69) / 12) * tuning() });
@@ -62,21 +62,22 @@ export function arpRefresh(){
   if(arpOn(tl) && from < scheduled) scheduleArp(liveA(tl), tl, from, scheduled);
 }
 // The machine (or the beat) changed mid-session: load it if it's new, then play it from the next bar line.
-export async function machineChange(){
-  if(!clock.live || !G.beat) return;
-  const id = G.kit, k = await loadKit(id, getUrlBuf);
-  if(!clock.live) return;
-  if(k.count) mk = { id, kit:k };
+export async function machineChange(onUnavailable){
+  if(!clock.live || !G.beat || !mk) return;
+  const previous = mk, id = G.kit, k = await loadKit(id, getUrlBuf);
+  // A new session or a later choice may have taken over while the samples loaded.
+  if(!clock.live || mk !== previous || G.kit !== id) return;
+  if(!k.count){ onUnavailable?.(previous.id); return; }
+  mk = { id, kit:k };
   rescheduleFromNextBar();
 }
 
-// ---- a drone progression (Groove's, or Tune's ladder: progCode(S) knows which; the drone's settings are always S,
-//      whatever groove G plays): the Wash moves on bar b's line
+// ---- a drone progression (progCode(S)): the Wash moves on bar b's line
 //      exactly when bar b's drone differs from bar b−1's. Each bar is issued once (a pattern change mid-session
 //      reschedules bars, and must not move the drone twice). ----
 const droneIssued = new Set();
 const walking = () => !!(clock.tl && clock.tl.routine && clock.tl.routine.to !== clock.tl.routine.from);   // a routine's key walk
-const moving = () => (G === S ? S.mode === 'groove' : S.mode === 'tune') && (progCode(S) !== 'off' || walking()) && washWanted();
+const moving = () => G === S && S.mode === 'groove' && (progCode(S) !== 'off' || walking()) && washWanted();
 export const walk = () => clock.tl ? clock.tl.routine : null;   // the session's routine (the walk for droneAt), if any
 // The key or the drone changed mid-session: issue the moves again for the bars already on the clock (washStart has just
 // put the current bar's drone back; the moves it queued before were dropped with the old drone).
@@ -130,8 +131,9 @@ export async function grooveStart(isCurrent, g = S, extra = null, sync = null){
   let buf = null, loop0 = drums ? setupOf(src0()).loop : 0;
   if(drums){ try{ buf = await getBuf('drums-' + loop0); }catch(e){ return false; } }
   const s0 = drums ? null : setupOf(src0());
-  if(s0 && s0.beat){ const k = await loadKit(s0.kit, getUrlBuf); if(!k.count) return false; mk = { id:s0.kit, kit:k }; }   // nothing loaded: offline before the first play
-  if(!isCurrent()) return false;
+  const k = s0 && s0.beat ? await loadKit(s0.kit, getUrlBuf) : null;
+  if(!isCurrent() || (k && !k.count)) return false;   // stopped, restarted, or offline before the first play
+  mk = k ? { id:s0.kit, kit:k } : null;
   const setup = setupOf(src0()), tl = makeTimeline(setup);   // read after the load: a pattern changed while the loop loaded counts
   clock.tl = tl; clock.loopBars = setup.bars; clock.countBars = +g.countin; clock.endBar = Infinity;
   clock.rate = tl.rateOf(0); clock.beatSec = tl.pulseSecOf(0); clock.barSec = tl.barSecOf(0);
@@ -147,9 +149,12 @@ export async function grooveStart(isCurrent, g = S, extra = null, sync = null){
     // bar 0 is the epoch's line: t0 is in the past, and the groove joins on the first bar line its count-in can reach
     // a fresh context's first timestamps run ~20 ms off (measured in Chromium): a third of a second of them, the last kept
     const epoch = syncBegin();
-    for(let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, 40)); syncSample(epoch); }
+    for(let i = 0; i < 8; i++){
+      await new Promise(r => setTimeout(r, 40));
+      if(!isCurrent()) return false;    // don't add old samples to a new session's clock
+      syncSample(epoch);
+    }
     syncKeep(4);
-    if(!isCurrent()) return false;
     const off = syncOffset();
     if(off != null){
       clock.t0 = off + sync.nudge() / 1000; clock.sync = { epoch, nudge: sync.nudge };
@@ -273,9 +278,10 @@ function scheduleAhead(){
 export function rescheduleFromNextBar(){
   if(!clock.live) return;
   // the map (tempo, Fine, ramp, meter, bars) stays the session's own: S.bpm may hold a tap not yet applied
+  // Keep the playing machine through pattern edits while a replacement kit is still loading.
   const s = clock.tl.setup, now = ctx.currentTime;
   const tl = clock.tl = makeTimeline(setupOf({ sound:s.sound, bpm:s.bpm, rate:s.rate, meter:String(s.meter.top), bars:s.bars, ramp:rampString(s.ramp), routine:s.routine, loop:s.loop,
-                                               group:G.group, drop:G.drop, click:G.click, csub:G.csub, cells:G.cells, cvol:G.cvol, beat:G.beat, kit:G.kit }));
+                                               group:G.group, drop:G.drop, click:G.click, csub:G.csub, cells:G.cells, cvol:G.cvol, beat:G.beat, kit:mk ? mk.id : G.kit }));
   scheduled = Math.max(0, tl.at(now - clock.t0).bar + 1);
   const at = Math.max(now, clock.t0 + tl.barStart(scheduled) - .01);
   if(out) out.gain.cancelScheduledValues(at);
