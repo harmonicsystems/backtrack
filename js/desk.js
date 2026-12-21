@@ -26,6 +26,7 @@ import { heardPos } from './clock.js';
 import { meterOf } from './timeline.js';
 import { focusPicture, observeCanvas } from './viewer.js';
 import { initNoiseDesk } from './ndesk.js';
+import { SPONDEES, WIDEST, kindOf, walk, patternOf, wordsIn, spondeeOf } from './spondee.js';
 import { chordsPanel } from './cpad.js';
 import { drumPanel } from './drumtab.js';
 import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab } from './dtabs.js';
@@ -652,6 +653,42 @@ function vowelPanel(){
   const overBox = el('span', 'accsel dvover'); overBox.append(overShow, over);
   over.addEventListener('change', () => { store.vlang = over.value; keepStore(); track('desk', { what:'vlang', tab: over.value || 'none' }); sync(); });
   const langsShown = () => { const a = String(store.vlang || '').split(',').filter(langOf), v = vowelOf(S.vowel); if(v && v.lang && !a.includes(v.lang)) a.push(v.lang); return a; };
+  // Spondees (2026-12-21, David: "spondee words … with a spectrum of minimal and maximal pairs"): a menu of two-syllable
+  // words ordered by how far apart their two vowels sit (spondee.js), and two walks through them. A choice is your own
+  // syllables (Pattern, one a beat) set through Setup's fields, so links, Recents and Save as audio need nothing new; the
+  // line under it names the word being sung, and the chart draws its route from the first vowel to the second.
+  const spSel = el('select'); spSel.setAttribute('aria-label', 'Spondees: two-syllable words, closest vowels to farthest');
+  { const o = (g, v, t) => { const x = el('option', null, t); x.value = v; g.append(x); };
+    o(spSel, '', 'Spondees: two vowels, one word');
+    const gw = el('optgroup'); gw.label = 'Walks of eight words'; spSel.append(gw);
+    o(gw, '~up', 'Walk: closest vowels to farthest'); o(gw, '~down', 'Walk: farthest vowels to closest');
+    let g = null, k = '';
+    for(const w of SPONDEES){ const kd = kindOf(w.d); if(kd !== k){ k = kd; g = el('optgroup'); g.label = kd[0].toUpperCase() + kd.slice(1); spSel.append(g); }
+      o(g, w.word, `${w.word} · ${w.v.map(id => '/' + vowelOf(id)[2] + '/').join(' → ')} · ${w.d.toFixed(1)} Bark`); } }
+  const spBox = el('label', 'dsel dvsp'); spBox.append(spSel);
+  spSel.addEventListener('change', () => {
+    const v = spSel.value; if(!v) return;
+    const ws = v === '~up' ? walk() : v === '~down' ? walk(8, true) : [spondeeOf(v)];
+    track('desk', { what:'spondee', tab: v });
+    if($('gvper').value !== 'b'){ $('gvper').value = 'b'; fire($('gvper'), 'change'); }
+    $('gvpat').value = patternOf(ws); fire($('gvpat'), 'change');
+    if(S.vowel !== 'pat'){ $('gvowel').value = 'pat'; fire($('gvowel'), 'change'); }
+  });
+  const wordLine = el('p', 'dvword'); wordLine.setAttribute('aria-live', 'polite'); wordLine.hidden = true;
+  let spWords = null, spNow = 0;
+  const spSync = () => {
+    spWords = S.vowel === 'pat' && S.vper === 'b' ? wordsIn(patOf(S.vpat).join(' ')) : null;
+    const v = !spWords ? '' : spWords.length === 1 ? spWords[0].word : patternOf(spWords) === patternOf(walk()) ? '~up' : patternOf(spWords) === patternOf(walk(8, true)) ? '~down' : '';
+    if(spSel.value !== v) spSel.value = v;
+    if(!spWords) spNow = 0; else if(spNow >= spWords.length) spNow = 0;
+    wordLine.hidden = !spWords; if(!spWords) return;
+    const w = spWords[spNow], a = vowelOf(w.v[0]), b = vowelOf(w.v[1]);
+    const sig = [w.word, spNow, spWords.length].join('|'); if(wordLine.dataset.sig === sig) return; wordLine.dataset.sig = sig;
+    const bar = el('span', 'dvwbar'); bar.style.setProperty('--d', (w.d / WIDEST).toFixed(3)); bar.setAttribute('aria-hidden', 'true');
+    wordLine.replaceChildren(el('b', null, w.word), el('span', 'dvwipa', `/${w.ipa}/`),
+      el('span', null, `/${a[2]}/ → /${b[2]}/ · ${w.d.toFixed(1)} Bark, ${kindOf(w.d)}${w.cid ? ' · CID W-1' : ''}${spWords.length > 1 ? ` · ${spNow + 1} of ${spWords.length}` : ''}`), bar);
+    sig2 = '';   // the route on the chart follows the word
+  };
   const sung = el('span', 'dvsyl'); sung.setAttribute('aria-hidden', 'true'); sung.hidden = true; xy.node.append(sung);
   // Watching the programmed syllables (2026-12-19, David: "indicate placement on XY grid for programmed vowel patterns so
   // we can watch them"): while Solfège or your syllables play, the dot is where the mouth is now (vowel.js mouthAt, the
@@ -665,8 +702,9 @@ function vowelPanel(){
     if(!w || !sp || !sp.sol || !tl || box.offsetParent === null){ clearLive(); return; }
     const first = clock.firstBar, R = tl.routine || null, pos = heardPos(performance.now()), evs = [];
     for(let b = Math.max(first, w.bar - 1); b <= Math.max(first, w.bar + 1); b++)
-      for(const x of sylsIn(b, S, R, first, tl)) evs.push({ syl:x.syl, t:tl.barStart(b) + x.at, room:x.room });
+      sylsIn(b, S, R, first, tl).forEach((x, j, all) => evs.push({ syl:x.syl, t:tl.barStart(b) + x.at, room:x.room, idx:(b - first) * all.length + j }));
     const m = mouthAt(evs, pos, sylAt(Math.max(first, w.bar - 1), S, R, first), S.voice); if(!m.f) return;
+    if(spWords){ const n = m.i < 0 ? 0 : Math.floor((evs[m.i].idx % (spWords.length * 2)) / 2); if(n !== spNow){ spNow = n; spSync(); draw(); } }
     live = padOf(m.f[0], m.f[1]).map(v => clamp(v, 0, 1)); xy.sync();   // (a locus past the chart sits on its edge)
     const dot = xy.node.querySelector('.ddot'); dot.style.opacity = (.3 + .7 * m.amp).toFixed(2);
     sung.hidden = false; if(sung.textContent !== m.syl) sung.textContent = m.syl;
@@ -723,14 +761,15 @@ function vowelPanel(){
   const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'), overBox);
   const sw = sweepBlock(hb, () => vowelSpec({ ...S, mode:'groove' }), () => { draw(); sync(); });
   const bt = beatBlock(hb, () => vowelSpec({ ...S, mode:'groove' }));
-  box.append(head, syls, pickNote, axes, xy.node, spec, read, sw.node, bt.node, note);
-  let sig = '';
+  box.append(head, spBox, wordLine, syls, pickNote, axes, xy.node, spec, read, sw.node, bt.node, note);
+  let sig = '', sig2 = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
   const draw = () => {
     if(box.hidden || !box.isConnected || box.offsetParent === null) return;
     const R = droneRoot(), sp = vowelSpec({ ...S, mode:'groove' }), k = [R.f0.toFixed(2), R.synth, S.snotes, S.stone, JSON.stringify(sp), S.voice, document.documentElement.dataset.theme || '', box.clientWidth].join('|');
-    if(k === sig) return; sig = k;
+    const wd = spWords ? spWords[spNow] : null, k2 = wd ? wd.word : '';
+    if(k === sig && k2 === sig2) return; sig = k; sig2 = k2;
     const muted = cssVar(box, '--text-muted'), line = cssVar(box, '--border-color'), acc = cssVar(box, '--ch-drone') || cssVar(box, '--primary'), txt = cssVar(box, '--text');
     // the chart's harmonic lines
     { const [w, h, d] = size(cv), g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
@@ -740,6 +779,16 @@ function vowelPanel(){
           if(f >= F2R[0]){ const x = padOf(F1R[0], f)[0] * w; g.globalAlpha = .55; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.globalAlpha = .8;
             if(Math.abs(x - lx) > 18 * d){ g.fillText(n, x + 2 * d, h - 4 * d); lx = x; } }
           if(f >= F1R[0] && f <= F1R[1]){ const y = (1 - padOf(f, F2R[0])[1]) * h; g.globalAlpha = .55; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.globalAlpha = .8; g.fillText(n, w - 16 * d, y - 3 * d); } }
+        g.globalAlpha = 1; }
+      if(wd){   // a spondee's route: from its first vowel to its second, an arrow at the end
+        const [x1, y1] = padOf(...formants(vowelOf(wd.v[0]), S.voice).slice(0, 2)), [x2, y2] = padOf(...formants(vowelOf(wd.v[1]), S.voice).slice(0, 2));
+        const ax = x1 * w, ay = (1 - y1) * h, bx = x2 * w, by = (1 - y2) * h;
+        g.strokeStyle = acc; g.fillStyle = acc; g.lineWidth = 2.5 * d; g.globalAlpha = .7; g.setLineDash([6 * d, 4 * d]);
+        if(Math.hypot(bx - ax, by - ay) < 4 * d){ g.setLineDash([]); g.beginPath(); g.arc(ax, ay, 16 * d, 0, 2 * Math.PI); g.stroke(); }
+        else { g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]);
+          const t = Math.atan2(by - ay, bx - ax), r = 18 * d, e = 9 * d;   // the arrow stops short of the label
+          const ex = bx - r * Math.cos(t), ey = by - r * Math.sin(t);
+          g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - e * Math.cos(t - .45), ey - e * Math.sin(t - .45)); g.lineTo(ex - e * Math.cos(t + .45), ey - e * Math.sin(t + .45)); g.closePath(); g.fill(); }
         g.globalAlpha = 1; } }
     // the source and the filter: 50 Hz … 4 kHz across, harmonics as stems, the mouth's curve over them
     { const [w, h, d] = size(spec), g = spec.getContext('2d'); g.clearRect(0, 0, w, h);
@@ -758,7 +807,7 @@ function vowelPanel(){
         g.fillStyle = txt; g.font = `600 ${10 * d}px system-ui, sans-serif`; sp.f.forEach((f, i) => g.fillText('F' + (i + 1), X(f) - 6 * d, top - 5 * d)); }
       spec.setAttribute('aria-label', sp ? `The mouth's curve over the drone: peaks at ${sp.f.join(', ')} hertz` : 'The drone with no vowel'); }
   };
-  const sync = () => { sel.sync(); voice.sync(); place(); chips();
+  const sync = () => { sel.sync(); voice.sync(); place(); chips(); spSync();
     if(!(document.body.dataset.running === 'true' && clock.tl)) clearLive();
     xy.sync();
     const vo = voiceOf(S.voice), nt = (vo[3] === 1 ? `${vo[1]}: the ${vo[2]}’s averages` : `${vo[1]}: the ${vo[2]}’s averages ×${vo[3]} (a guess)`)
