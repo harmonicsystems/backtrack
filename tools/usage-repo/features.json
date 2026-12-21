@@ -37,6 +37,7 @@
     {"id": "root", "name": "Root button", "v": "v102", "shipped": "2026-12-16", "use": [{"e": "ref"}]},
     {"id": "focus", "name": "Focus and its pictures", "v": "v103", "shipped": "2026-12-16", "use": [{"e": "desk", "where": {"what": "^(space|fpic)$"}}], "on": {"since": "2026-12-20", "s": {"ui": "^focus$"}}},
     {"id": "vowel", "name": "Vowel on the drone", "v": "v104", "shipped": "2026-12-16", "use": [{"change": ["vowel", "vf"]}, {"e": "desk", "where": {"what": "^tab$", "tab": "^vowel$"}}], "on": {"mode": "groove", "p": "^v"}},
+    {"id": "sweep", "name": "Tuning sweep (Vowel tab)", "v": "v134", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^sweep$", "tab": "^(start|hold|keep)$"}}]},
     {"id": "voice", "name": "Voice (bass … child)", "v": "v105", "shipped": "2026-12-16", "use": [{"change": ["voice"]}], "on": {"since": "2026-12-20", "s": {"voice": "."}}},
     {"id": "solfege", "name": "Solfège on the drone", "v": "v106", "shipped": "2026-12-17", "use": [{"change": ["vowel"], "match": "\"sol\"\\]"}], "on": {"mode": "groove", "p": "^vsol"}},
     {"id": "syllables", "name": "Your syllables", "v": "v107", "shipped": "2026-12-17", "use": [{"change": ["vpat", "vper"]}], "on": {"mode": "groove", "p": "^vpat"}},

@@ -18,7 +18,8 @@ import { NOTES, TONES, levelsOf } from './synth.js';
 import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf, LANGS, langOf, showLangs } from './vowel.js';
 
 import { track } from './usage.js';
-import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes } from './state.js';
+import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes, synthVoicing, pcName } from './state.js';
+import { sweepRun, sweepHold, sweepOff, sweepNow, sweepKeep, droneSounding } from './audio.js';
 import { chordNow } from './staff.js';
 import { clock } from './groove.js';
 import { heardPos } from './clock.js';
@@ -332,10 +333,24 @@ const SNAP = .045;
 const cssVar = (e, k) => getComputedStyle(e).getPropertyValue(k).trim();
 // The drone's root now (the chord sounding, or the key's home when stopped), and whether its harmonics are known
 // (the Synth's are; the Wash is a recording).
+// sweep: how far a tuning sweep has moved the drone from the A set (a ratio; 1 with none)
+let sweepK = 1;
 function droneRoot(){
   const run = document.body.dataset.running === 'true' && clock.tl;
   const bar = run ? Math.max(0, clock.tl.at(heardPos(performance.now())).bar) : 0, d = droneAt(bar, S, run ? clock.tl.routine : null);
-  return S.dsrc === 'synth' ? { f0: synthF(d), synth: true } : { f0: FREQ[d.key] * d.rate * tuning(), synth: false };
+  return S.dsrc === 'synth' ? { f0: synthF(d) * sweepK, synth: true, bar: run ? bar : -1, R: run ? clock.tl.routine : null }
+    : { f0: FREQ[d.key] * d.rate * tuning() * sweepK, synth: false };
+}
+// The Synth's partials as they sound in that bar, at the A set: each voice of the voicing (Pure or Even) with its tone's
+// harmonics, named k × its note. Pairs closer than 0.05 Hz (two voices on one pitch) add up.
+function synthPartials(R){
+  const vc = synthVoicing(R.bar, S, R.R, tuning()), nl = levelsOf(playedNotes(S)), tl = levelsOf(S.stone), out = [];
+  for(const v of vc){ const a0 = nl[v.n - 1] || 0; if(!a0) continue;
+    const m = Math.round(69 + 12 * Math.log2(v.hz / (440 * tuning()))), name = pcName(m % 12) + (Math.floor(m / 12) - 1);
+    for(let k = 1; k <= 16; k++){ const a = a0 * (tl[k - 1] || 0), f = v.hz * k; if(!a || f > 5000) continue;
+      const same = out.find(p => Math.abs(p.f - f) < .05); if(same) same.a = Math.hypot(same.a, a); else out.push({ f, a, k, name }); } }
+  const top = Math.max(...out.map(p => p.a), 1e-9); for(const p of out) p.db = 20 * Math.log10(p.a / top);
+  return out;
 }
 // The Synth's spectrum on its root: each note n with its tone's harmonics k sounds harmonic n·k.
 function synthSpectrum(){
@@ -343,10 +358,144 @@ function synthSpectrum(){
   for(let n = 1; n <= 16; n++) for(let k = 1; k <= 16; k++) if(n * k <= 64) a[n * k - 1] += nl[n - 1] * tl[k - 1];
   return a;
 }
+// ---- the tuning sweep (the Vowel tab, 2026-12-21, David: "How would the tuning sweep work? I like how it is now so it
+//      would be great to fine tune this"; he chose it with the accents). One vowel and one chord held while A moves
+//      between two values: the formants stay put in hertz, so the partials slide under them, and the picture shows each
+//      overtone's level (its source level plus the mouth's lift) across the range, with where A is now. Off (folded) by
+//      default; nothing here is a setting of the groove: Keep sets the tuning as a matched A does. audio.js glides it.
+function sweepBlock(hb, specNow, onMove){
+  const st = store.sw = Object.assign({ f:'432', t:'442', s:'20', l:'1', open:false }, store.sw || {});
+  const box = el('div', 'dvsweep'), tog = el('button', 'dvswtog', 'Tuning sweep');
+  tog.type = 'button'; tog.setAttribute('aria-expanded', !!st.open);
+  const body = el('div', 'dvswbody'); body.hidden = !st.open;
+  const num = (v, label) => { const i = el('input'); i.type = 'number'; i.min = '400'; i.max = '480'; i.step = '0.1'; i.inputMode = 'decimal';
+    i.value = v; i.setAttribute('aria-label', label); return i; };
+  const fIn = num(st.f, 'Sweep A from, in hertz'), tIn = num(st.t, 'Sweep A to, in hertz');
+  const secSel = el('select'), legSel = el('select');
+  for(const v of ['10', '20', '30', '60', '120']){ const o = el('option', null, `over ${v} s`); o.value = v; secSel.append(o); }
+  for(const [v, t] of [['0', 'once'], ['1', 'there and back']]){ const o = el('option', null, t); o.value = v; legSel.append(o); }
+  secSel.value = st.s; legSel.value = st.l; secSel.setAttribute('aria-label', 'How long the sweep takes'); legSel.setAttribute('aria-label', 'Once, or there and back');
+  const row = el('div', 'dvswrow'), lab = t => el('span', 'dk', t);
+  row.append(lab('A'), fIn, lab('to'), tIn, secSel, legSel);
+  const cv = el('canvas', 'dvswcv'); cv.setAttribute('role', 'img');
+  const go = el('button', 'dvswgo', 'Sweep'), hold = el('button', 'dvswhold', 'Hold'), keep = el('button', 'dvswkeep', 'Keep A');
+  for(const b of [go, hold, keep]) b.type = 'button';
+  const btns = el('div', 'dvswbtns'); btns.append(go, hold, keep);
+  const read = el('p', 'dvswread'); read.setAttribute('aria-live', 'polite');
+  body.append(row, cv, btns, read); box.append(tog, body);
+
+  const hzOf = i => { const v = Math.round(clamp(+i.value || +S.a4, 400, 480) * 10) / 10; i.value = String(v); return v; };
+  const keepSt = () => { st.f = String(hzOf(fIn)); st.t = String(hzOf(tIn)); st.s = secSel.value; st.l = legSel.value; keepStore(); };
+  for(const i of [fIn, tIn]) i.addEventListener('change', () => { keepSt(); if(on) start(); else show(); });
+  for(const i of [secSel, legSel]) i.addEventListener('change', () => { keepSt(); if(on) start(); });
+  tog.addEventListener('click', () => { st.open = !st.open; keepStore(); tog.setAttribute('aria-expanded', st.open); body.hidden = !st.open;
+    track('desk', { what:'sweep', tab: st.open ? 'open' : 'close' }); show(); });
+
+  let on = false, heard = false, began = 0, raf = 0, msg = '', lastText = 0, lastMove = 0;
+  const end = () => { on = false; cancelAnimationFrame(raf); raf = 0; sweepK = 1; show(); onMove(); };
+  const start = () => {
+    if(!droneSounding() && document.body.dataset.running !== 'true'){
+      if(hb.disabled){ msg = 'Turn the drone on (Setup ▸ Drone) to sweep it.'; show(); return; }
+      hb.click();                                         // nothing sounding: Hear the drone, then sweep it
+    }
+    if(!sweepRun(hzOf(fIn), hzOf(tIn), +secSel.value, legSel.value === '1')){ msg = 'This browser can’t glide the drone.'; show(); return; }
+    msg = ''; if(!on) track('desk', { what:'sweep', tab:'start', f:hzOf(fIn), t:hzOf(tIn), sec:+secSel.value, loop:legSel.value === '1' });
+    on = true; heard = false; began = performance.now(); if(!raf) raf = requestAnimationFrame(step); show();
+  };
+  const step = () => {
+    raf = 0; if(!on) return;
+    const n = sweepNow();
+    if(!n || n.a4 !== +S.a4){ if(n) sweepOff(.3); end(); return; }   // (the tuning changed from elsewhere: back to it)
+    if(droneSounding()) heard = true; else if(heard || performance.now() - began > 4000){ sweepOff(0); end(); return; }
+    sweepK = n.hz / n.a4;
+    if(body.offsetParent !== null){ paint(n); const t = performance.now(); if(t - lastText > 250){ lastText = t; label(n); words(n); } }
+    const tm = performance.now(); if(tm - lastMove > 33){ lastMove = tm; onMove(); }   // (the pad's lines and the stems, ≤ 30 a second)
+    raf = requestAnimationFrame(step);
+  };
+  go.addEventListener('click', () => { if(on){ sweepOff(.6); track('desk', { what:'sweep', tab:'stop' }); end(); } else start(); });
+  hold.addEventListener('click', () => { if(!on) return; sweepHold(); track('desk', { what:'sweep', tab:'hold' }); show(); });
+  keep.addEventListener('click', () => { const n = sweepNow(); if(!on || !n) return;
+    const hz = Math.round(n.hz * 10) / 10; sweepKeep(); track('desk', { what:'sweep', tab:'keep', a4: hz });
+    sweepK = 1; on = false; cancelAnimationFrame(raf); raf = 0;
+    document.dispatchEvent(new CustomEvent('keepa4', { detail: hz })); show(); onMove(); });
+
+  // The picture: across = A over the sweep's range, up = each overtone's level after the mouth (0 at the loudest in the
+  // range; the five loudest, the scale fitted to them, 10–30 dB), worked out once per setting and drawn behind a line at A now.
+  let cache = null, cacheSig = '';
+  const partsNow = () => { const R = droneRoot(); if(!R.synth) return null; return synthPartials(R); };
+  const build = () => {
+    const sp = specNow(), lo0 = Math.min(hzOf(fIn), hzOf(tIn)), hi0 = Math.max(hzOf(fIn), hzOf(tIn));
+    const lo = hi0 - lo0 < 1 ? lo0 - .5 : lo0, hi = hi0 - lo0 < 1 ? hi0 + .5 : hi0, a4 = +S.a4;
+    const Rk = sweepK; sweepK = 1; const P = partsNow(); sweepK = Rk;
+    const sig = [lo, hi, a4, JSON.stringify(sp), S.snotes, S.stone, S.stemp, S.soct, S.key, P ? P.length && P[0].f.toFixed(3) : '', document.documentElement.dataset.theme || '', cv.clientWidth].join('|');
+    if(sig === cacheSig) return cache; cacheSig = sig;
+    if(!P){ return cache = { lo, hi, a4, P:null, sp }; }
+    const N = 96, A = Array.from({ length:N + 1 }, (_, i) => lo + (hi - lo) * i / N), hz = [];
+    for(const p of P) for(const a of A) hz.push(p.f * a / a4);
+    const r = sp ? vowelResponse(sp, hz) : hz.map(() => 0);
+    let top = -1e9; P.forEach((p, j) => { p.lv = A.map((_, i) => p.db + r[j * (N + 1) + i]); top = Math.max(top, ...p.lv); });
+    for(const p of P){ p.lv = p.lv.map(v => v - top); p.max = Math.max(...p.lv); }
+    const shown = P.filter(p => p.max > -20).sort((a, b) => b.max - a.max).slice(0, 5).reverse();
+    const span = clamp(-Math.min(...shown.map(p => Math.min(...p.lv))) + 2, 10, 30);   // (the scale fits what's drawn: a sweep of a few % moves levels a few dB)
+    return cache = { lo, hi, a4, A, P: shown, span, sp };
+  };
+  const size = () => { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * Math.min(2, d)), h = Math.round(r.height * Math.min(2, d));
+    if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; } return [w, h, Math.min(2, d)]; };
+  const paint = n => {
+    if(body.hidden || body.offsetParent === null) return;
+    n = n || (on ? sweepNow() : null);
+    const C = build(), [w, h, d] = size(), g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+    cv.hidden = !C.P; if(!C.P) return;
+    const muted = cssVar(box, '--text-muted'), acc = cssVar(box, '--ch-drone') || cssVar(box, '--primary'), txt = cssVar(box, '--text'), line = cssVar(box, '--border-color');
+    const top = 12 * d, bot = h - 14 * d, X = a => (a - C.lo) / (C.hi - C.lo) * w, Y = db => top + (bot - top) * Math.min(1, Math.max(0, -db / C.span));
+    g.font = `${10 * d}px system-ui, sans-serif`; g.fillStyle = muted;
+    g.fillText(C.lo.toFixed(1), 2 * d, h - 3 * d); const ht = C.hi.toFixed(1); g.fillText(ht, w - g.measureText(ht).width - 2 * d, h - 3 * d);
+    g.strokeStyle = line; g.lineWidth = d; g.beginPath(); g.moveTo(0, bot + .5 * d); g.lineTo(w, bot + .5 * d); g.stroke();
+    const aNow = n ? n.hz : +S.a4, ia = C.A.findIndex(a => a >= aNow), i0 = ia < 0 ? C.A.length - 1 : ia;
+    let best = null; if(aNow >= C.lo - .01 && aNow <= C.hi + .01) for(const p of C.P) if(!best || p.lv[i0] > best.lv[i0]) best = p;
+    const labs = [];
+    for(const p of C.P){ const hi = p === best; g.strokeStyle = hi ? acc : muted; g.globalAlpha = hi ? 1 : .55; g.lineWidth = (hi ? 2.2 : 1.2) * d;
+      g.beginPath(); p.lv.forEach((v, i) => { const x = X(C.A[i]), y = Y(v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+      const im = p.lv.indexOf(p.max), t = `${p.k}×${p.name}`, tw = g.measureText(t).width, lx = clamp(X(C.A[im]) - tw / 2, 0, w - tw), ly = Math.max(top, Y(p.max) - 3 * d);
+      if(!labs.some(([x, y]) => Math.abs(x - lx) < tw + 4 * d && Math.abs(y - ly) < 11 * d)){ labs.push([lx, ly]); g.fillStyle = hi ? acc : muted; g.globalAlpha = hi ? 1 : .8; g.fillText(t, lx, ly); } }
+    g.globalAlpha = 1;
+    if(aNow >= C.lo - .01 && aNow <= C.hi + .01){ const x = X(aNow); g.strokeStyle = txt; g.lineWidth = 1.5 * d; g.setLineDash(n ? [] : [3 * d, 3 * d]);
+      g.beginPath(); g.moveTo(x, top - 6 * d); g.lineTo(x, bot); g.stroke(); g.setLineDash([]); }
+    cv.setAttribute('aria-label', `Each overtone's level as A moves from ${C.lo.toFixed(1)} to ${C.hi.toFixed(1)} hertz` + (best ? `; at A ${aNow.toFixed(1)} the loudest is ${best.k} times ${best.name}` : ''));
+  };
+  // In words: A now, and for each of F1 and F2 the partial nearest it and how much the mouth lifts it.
+  const words = n => {
+    let t;
+    const sp = specNow(), a = n ? n.hz : +S.a4, k = a / +S.a4;
+    if(msg) t = msg;
+    else {
+      const Rk = sweepK; sweepK = 1; const P = partsNow(); sweepK = Rk;
+      const head = n ? `A ${a.toFixed(1)} Hz${n.moving ? '' : ', held'}` : `At A ${(+S.a4).toFixed(1)} (set)`;
+      if(!P) t = head + ' · the Wash sweeps too; with the Synth the picture shows each overtone as A moves.';
+      else if(!sp) t = head + ' · choose a vowel to hear the overtones change as A moves.';
+      else {
+        const lift = vowelResponse(sp, P.map(p => p.f * k));
+        const near = F => { let b = 0; P.forEach((p, i) => { if(Math.abs(p.f * k - F) < Math.abs(P[b].f * k - F)) b = i; }); return b; };
+        const part = (F, i) => { const j = near(F), p = P[j]; return `F${i} ${Math.round(F)}: ${p.k}×${p.name} at ${Math.round(p.f * k)} Hz, ${lift[j] >= 0 ? '+' : '−'}${Math.abs(lift[j]).toFixed(1)} dB`; };
+        t = `${head} · ${part(sp.f[0], 1)} · ${part(sp.f[1], 2)}`;
+      }
+    }
+    if(read.textContent !== t) read.textContent = t;
+  };
+  const label = n => {
+    const g = on ? 'Stop' : 'Sweep'; if(go.textContent !== g) go.textContent = g; go.setAttribute('aria-pressed', on);
+    hold.disabled = !on || !n || !n.moving; keep.disabled = !on || !n;
+    const k = on && n ? `Keep A ${(Math.round(n.hz * 10) / 10).toFixed(1)}` : 'Keep A'; if(keep.textContent !== k) keep.textContent = k;
+  };
+  const show = () => { const n = on ? sweepNow() : null; label(n); paint(n); words(n); };
+  const sync = () => { if(!on) show(); };
+  return { node:box, sync };
+}
+
 function vowelPanel(){
   const box = el('div', 'dpanel dvpanel'); box.dataset.pane = 'vowel';
   const sel = mirrorSel('gvowel', 'Vowel', 'dsel dsrc'), voice = mirrorSel('gvoice', 'Voice', 'dsel dsrc');
-  const head = el('div', 'dphead'); head.append(sel.node, voice.node, hearBtn());
+  const hb = hearBtn(), head = el('div', 'dphead'); head.append(sel.node, voice.node, hb);
   const setV = (id, f) => {   // through Setup: the menu for a named vowel, the hidden field for a place on the pad
     if(id){ if($('gvowel').value !== id || S.vowel !== id){ $('gvowel').value = id; fire($('gvowel'), 'change'); } }
     else { const v = `${Math.round(f[0] / 5) * 5}.${Math.round(f[1] / 5) * 5}`; if(S.vowel !== 'x' || S.vf !== v){ $('vxy').value = v; fire($('vxy'), 'change'); } }
@@ -461,7 +610,8 @@ function vowelPanel(){
   const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
   const note = el('p', 'dvnote', '');
   const axes = el('div', 'dvax'); axes.append(el('span', null, 'front ← → back · close ↑ ↓ open'), overBox);
-  box.append(head, syls, pickNote, axes, xy.node, spec, read, note);
+  const sw = sweepBlock(hb, () => vowelSpec({ ...S, mode:'groove' }), () => { draw(); sync(); });
+  box.append(head, syls, pickNote, axes, xy.node, spec, read, sw.node, note);
   let sig = '';
   const size = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
     if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; };
@@ -509,7 +659,7 @@ function vowelPanel(){
     const t = !sp ? 'Off. Touch the chart to give the drone a vowel.' : vowelWords().line
       + (R.synth ? ` · F1 near harmonic ${near(sp.f[0])}, F2 near ${near(sp.f[1])}` : '');
     if(read.textContent !== t) read.textContent = t;
-    draw(); };
+    sw.sync(); draw(); };
   return { node:box, sync, frame };
 }
 
