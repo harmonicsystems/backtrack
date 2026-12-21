@@ -63,7 +63,7 @@ export function initControls(){
   const vgroup = (name, ids) => `<optgroup label="${name}">${ids.map(id => { const v = vowelOf(id); return `<option value="${id}">${v[1]} · ${v[3]}</option>`; }).join('')}</optgroup>`;
   $('gvoice').innerHTML = VOICES.map(v => `<option value="${v[0]}">${v[1]}${v[2] === 'men' && v[3] === 1 ? ' (men’s averages)' : v[2] === 'children' ? ' (children’s averages)' : ''}</option>`).join('');
   $('gvowel').innerHTML = '<option value="0">Off</option><option value="sol">Solfège · each step sung</option><option value="pat">Pattern · your syllables</option>' + vgroup('Front', ['ee', 'ih', 'ay', 'eh', 'ae']) + vgroup('Central', ['uh']) + vgroup('Back', ['ah', 'aw', 'oh', 'uu', 'oo'])
-    + LANGS.map(L => `<optgroup label="${L.name}">${L.vowels.map(v => `<option value="${v[0]}">${L.name} ${v[2]} · ${v[3]}</option>`).join('')}</optgroup>`).join('');
+    + LANGS.map(L => `<optgroup label="${L.accent ? L.name + ' English' : L.name}">${L.vowels.map(v => `<option value="${v[0]}">${L.name} ${v[2]} · ${v[3]}</option>`).join('')}</optgroup>`).join('');
   $('apat').innerHTML = '<option value="off">Off</option>' + ARPS.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
   $('arate').innerHTML = ARATES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('aoct').innerHTML = AOCTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -198,7 +198,8 @@ export const vowelWords = () => {
   const [f1, f2, f3] = sp.f, v = vowelOf(S.vowel), near = v ? null : nearest(...padOf(f1, f2)).v;
   const who = voiceOf(S.voice)[1].toLowerCase();
   const lang = w => w.lang ? langOf(w.lang).name + ' ' : '';
-  return { line: (v ? `${lang(v)}/${v[2]}/ as in ${v[3]}, ${who}: ` : `Between vowels, nearest ${lang(near)}/${near[2]}/ (${near[3]}): `) + `F1 ${f1} · F2 ${f2} · F3 ${f3} Hz`,
+  const est = v && v.lang && v.length <= 7 && voiceOf(S.voice)[2] !== 'men' ? ' (from the men’s)' : '';   // a British Isles accent has men's measurements only
+  return { line: (v ? `${lang(v)}/${v[2]}/ as in ${v[3]}, ${who}${est}: ` : `Between vowels, nearest ${lang(near)}/${near[2]}/ (${near[3]}): `) + `F1 ${f1} · F2 ${f2} · F3 ${f3} Hz`,
            tag: 'vowel ' + (v ? v[1] : 'near ' + near[1]) };
 };
 function renderVowel(){

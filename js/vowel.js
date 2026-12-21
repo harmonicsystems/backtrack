@@ -130,6 +130,58 @@ export const LANGS = [
     ['ja-o', 'ja oː', 'oː', 'おお', 455, 813, 2459, 535, 996, 2828],
     ['ja-u', 'ja ɯː', 'ɯː', 'うう', 352, 1442, 2343, 459, 1653, 2735] ] },
 ];
+// Accents of the British Isles (2026-12-21, David: "Let's focus on the most common British isles dialects"): seven of the
+// thirteen accents in Ferragne & Pellegrino (2010, JIPA 40, "Formant frequencies of vowels in 13 accents of the British
+// Isles"), Table 3: the median F1 and F2 at the vowel's midpoint of the eleven hVd words, men only (6–11 a town; the
+// Accents of the British Isles corpus). Southern England (London), the Midlands (Birmingham), the North (Liverpool),
+// Wales (Denbigh), Scotland (Glasgow), Ireland (Dublin) and Ulster (Belfast); left out: Truro (two speakers), Newcastle
+// (two, and its NURSE F1 is misprinted), Lowestoft, Hull, Burnley and Elgin, which the same table would add.
+// What the paper doesn't give is borrowed, and only approximately right:
+//  F3 is the matching American vowel's (Hillenbrand), NURSE's the mean of eh's and uh's (the American one is r-coloured);
+//   so the r of Glasgow, Dublin and Belfast's NURSE and START (an F3 dip) isn't there.
+//  Women's values are the men's scaled formant by formant by how far Hillenbrand's women sit from his men (as children's are).
+// The symbols are the lexical sets' (Wells 1982: FLEECE iː, KIT ɪ … as SSBE writes them), the same in every accent, so
+// the place on the chart is what tells them apart: Liverpool's STRUT "ʌ" sits on FOOT, Glasgow's FOOT and GOOSE together.
+const HVD = [['heed', 'iː', 'ee'], ['hid', 'ɪ', 'ih'], ['head', 'ɛ', 'eh'], ['had', 'æ', 'ae'], ['hard', 'ɑː', 'ah'], ['hod', 'ɒ', 'aw'],
+  ['hoard', 'ɔː', 'aw'], ['hood', 'ʊ', 'uu'], ["who'd", 'uː', 'oo'], ['Hudd', 'ʌ', 'uh'], ['heard', 'ɜː', 'eh uh']];
+const EN3 = ids => Math.round(ids.split(' ').reduce((a, id) => a + VOWELS.find(v => v[0] === id)[6], 0) / ids.split(' ').length);
+const accent = (id, name, src, f1, f2) => ({ id, name, src, accent:'bi', vowels: HVD.map(([w, ipa, en], i) =>
+  [id + '-' + w.replace(/\W/g, '').toLowerCase(), id + ' ' + ipa, ipa, w, f1[i], f2[i], EN3(en)]) });
+export const ACCENTS = [   //           heed  hid  head  had  hard  hod  hoard hood who'd Hudd heard
+  accent('sse', 'Southern English', 'London (Ferragne & Pellegrino 2010)',
+    [273, 386, 527, 751, 655, 552, 452, 397, 291, 623, 527], [2289, 2038, 1801, 1558, 1044, 986, 793, 1550, 1672, 1370, 1528]),
+  accent('brm', 'Birmingham', 'Birmingham (Ferragne & Pellegrino 2010)',
+    [289, 350, 502, 679, 639, 576, 454, 414, 318, 482, 491], [2219, 2058, 1811, 1479, 1103, 1293, 882, 1194, 1620, 1246, 1573]),
+  accent('lvp', 'Liverpool', 'Liverpool (Ferragne & Pellegrino 2010)',
+    [299, 465, 607, 730, 638, 599, 536, 491, 328, 496, 488], [2211, 1854, 1631, 1393, 1200, 1182, 1033, 1126, 1690, 1130, 1796]),
+  accent('nwa', 'North Wales', 'Denbigh (Ferragne & Pellegrino 2010)',
+    [276, 444, 596, 762, 767, 612, 541, 493, 283, 545, 471], [2280, 1925, 1733, 1415, 1300, 1056, 954, 1172, 999, 1540, 1567]),
+  accent('gla', 'Glasgow', 'Glasgow (Ferragne & Pellegrino 2010)',
+    [301, 446, 473, 636, 693, 530, 463, 327, 345, 480, 543], [2164, 1780, 2046, 1490, 1178, 1215, 973, 1723, 1751, 1545, 1561]),
+  accent('roi', 'Dublin', 'Dublin (Ferragne & Pellegrino 2010)',
+    [276, 420, 561, 709, 639, 674, 495, 484, 317, 509, 529], [2247, 1912, 1831, 1510, 1491, 1214, 1100, 1212, 1555, 1209, 1552]),
+  accent('uls', 'Belfast', 'Belfast (Ferragne & Pellegrino 2010)',
+    [279, 413, 573, 681, 642, 614, 480, 334, 376, 466, 537], [2200, 1813, 1825, 1495, 1347, 1183, 1097, 1747, 1754, 1329, 1553]),
+];
+// North America (2026-12-21, David: "What about adding a few southern American dialects and Canadian dialects as well!!"):
+// Edmonton, Alberta, from Thomson (2007, PhD dissertation, University of Alberta), the native speakers' mean F1 F2 F3 for
+// men and women as the phonTools package (Barreda) carries them (its data set t07). Ten vowels: Canadian English has one
+// vowel for cot and caught (the low-back merger), so hod and hawed are one ɑ; e and o as American English writes them.
+// The chart's own vowels are Hillenbrand's Michigan speakers, so Edmonton overlaid on them is Canadian beside Inland North.
+// No Southern US accent yet: the published Southern data reachable from here (Clopper, Pisoni & de Jong 2005; Fox &
+// Jacewicz 2009; Jacewicz, Fox & Salmons 2011; Farrington, Kendall & Fridland 2018) give plots or normalised values,
+// not a table in Hz.
+const NA = (id, name, src, rows) => ({ id, name, src, accent:'na', vowels: rows.map(([w, ipa, ...f]) =>
+  [id + '-' + w.replace(/\W/g, '').toLowerCase(), id + ' ' + ipa, ipa, w, ...f]) });
+ACCENTS.push(   //                       men F1 F2 F3        women F1 F2 F3
+  NA('edm', 'Canadian', 'Edmonton (Thomson 2007)', [
+    ['heed', 'i', 296, 2262, 2900, 360, 2836, 3429], ['hid', 'ɪ', 482, 1867, 2526, 530, 2250, 3013],
+    ['hayed', 'e', 508, 1966, 2579, 568, 2484, 3091], ['head', 'ɛ', 596, 1717, 2467, 748, 2018, 2995],
+    ['had', 'æ', 755, 1576, 2442, 989, 1827, 2869], ['hod', 'ɑ', 685, 1110, 2445, 894, 1352, 2765],
+    ['hoed', 'o', 520, 1015, 2354, 634, 1263, 2870], ['hood', 'ʊ', 508, 1151, 2392, 570, 1322, 2923],
+    ["who'd", 'u', 366, 1223, 2279, 411, 1525, 2766], ['Hudd', 'ʌ', 632, 1275, 2440, 774, 1480, 2770] ]),
+);
+LANGS.push(...ACCENTS);
 for(const L of LANGS) for(const v of L.vowels) v.lang = L.id;
 export const langOf = id => LANGS.find(L => L.id === id) || null;
 const ALL = [...VOWELS, ...LANGS.flatMap(L => L.vowels)];
@@ -153,10 +205,12 @@ export const voiceOf = id => VOICES.find(v => v[0] === id) || VOICES[0];
 // A vowel's F1 F2 F3 in a voice.
 // (Another language's vowels have no children's measurements: a child's are the women's moved by how far Hillenbrand's
 // children sit from his women, formant by formant, on average over the eleven vowels.)
+const WOMENX = [0, 1, 2].map(i => VOWELS.reduce((a, v) => a + WOMEN[v[0]][i] / v[4 + i], 0) / VOWELS.length);
 const KIDS = [0, 1, 2].map(i => Object.keys(WOMEN).reduce((a, id) => a + CHILDREN[id][i] / WOMEN[id][i], 0) / Object.keys(WOMEN).length);
 export function formants(v, voice){
   const [, , t, k] = voiceOf(voice);
-  const f = v.lang ? (t === 'men' ? v.slice(4, 7) : t === 'women' ? v.slice(7, 10) : v.slice(7, 10).map((x, i) => x * KIDS[i]))
+  const w = v.lang && (v.length > 7 ? v.slice(7, 10) : v.slice(4, 7).map((x, i) => x * WOMENX[i]));   // (an accent has men's only)
+  const f = v.lang ? (t === 'men' ? v.slice(4, 7) : t === 'women' ? w : w.map((x, i) => x * KIDS[i]))
     : t === 'women' ? WOMEN[v[0]] : t === 'children' ? CHILDREN[v[0]] : v.slice(4, 7);
   return f.map(x => Math.round(x * k));
 }
