@@ -969,6 +969,16 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .dsnums div{display:grid; gap:2px; padding:7px 9px; border:var(--border-w) solid var(--border-color); border-radius:10px}
 .dsnums small{font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .dsnums b{font:600 17px/1.2 'IBM Plex Mono', ui-monospace, monospace; white-space:nowrap}
 .dsnums b.bad{color:var(--ch-beat)}
+.dsview{width:100%; margin:0 0 10px}
+.dsv[hidden]{display:none}
+.dmeter{height:74px} .dloud{height:72px} .dkeys{height:210px}
+.dsnums.four{grid-template-columns:repeat(2, minmax(0, 1fr))}
+.dscap{display:block; margin:12px 0 4px; font-size:12px; color:var(--text-muted)}
+.dstop{margin:8px 0 0; font-size:14px; min-height:1.3em}
+.dsbal{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:8px}
+.dsbal div{display:grid; grid-template-columns:1fr auto; gap:2px 6px; padding:7px 9px; border:var(--border-w) solid var(--border-color); border-radius:10px}
+.dsbal small{font-size:12px; color:var(--text-muted)} .dsbal b{font:600 15px/1.2 'IBM Plex Mono', ui-monospace, monospace}
+.dsbar{grid-column:1 / -1; height:5px; border-radius:3px; background:var(--bg-raised); overflow:hidden} .dsbar i{display:block; height:100%; width:0}
 .dscopes{display:flex; align-items:center; gap:8px; cursor:pointer}
 .dscopes[hidden]{display:none}
 .dscopem{flex:1 1 0; min-width:0; height:34px; border-radius:8px}
