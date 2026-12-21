@@ -1104,7 +1104,7 @@ function modeMenu(){
 }
 function moreMenu(editTabs, openOut){
   const w = el('div', 'dmore'), b = el('button', 'btn icon dmorebtn', '⋯'), m = el('div', 'dmenu');
-  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night, Turn, What you hear and Edit tabs'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
+  b.type = 'button'; b.id = 'dmore'; b.setAttribute('aria-label', 'More: Night, Turn, What you hear, Edit tabs and Labs'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
   m.hidden = true; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'More');
   const open = on => { m.hidden = !on; b.setAttribute('aria-expanded', on); };
   const item = (target, id, text) => { const x = el('button', 'dmitem', text); x.type = 'button'; x.id = id;
@@ -1114,7 +1114,9 @@ function moreMenu(editTabs, openOut){
   edit.addEventListener('click', () => { open(false); editTabs(); });
   const outb = el('button', 'dmitem', 'What you hear'); outb.type = 'button'; outb.id = 'dmore-out';
   outb.addEventListener('click', () => { open(false); openOut(); });
-  m.append(night, turn, outb, edit); w.append(b, m);
+  const labs = el('button', 'dmitem', 'Labs'); labs.type = 'button'; labs.id = 'dmore-labs';
+  labs.addEventListener('click', () => { open(false); openSheet('setup'); openSub('labs'); });
+  m.append(night, turn, outb, edit, labs); w.append(b, m);
   b.addEventListener('click', () => open(m.hidden));
   document.addEventListener('pointerdown', e => { if(!m.hidden && !w.contains(e.target)) open(false); }, true);
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.hidden){ open(false); b.focus(); } });
