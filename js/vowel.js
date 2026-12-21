@@ -59,6 +59,17 @@ export const VOWELS = [
 //  women's values are the men's scaled by Hillenbrand's women/men ratio, as for the British Isles accents. Kuronen notes
 //  Tampere's own colour: ɑː and oː sit lower and further forward than in standard Finnish. Key words are ordinary words with
 //  the vowel, not his test sentences.
+// Three Chinese varieties (2026-12-21, David: "If we could add 3 Chinese dialects", "Only vowel shapes for now": no tones):
+//  Mandarin: Meng, Chen & Li (2006, "Statistical survey of monophthong formants in Mandarin", PACLIC 20), mean F1 F2 F3 of
+//   126 men and 212 women, broadcasting students of Standard Mandarin (Putonghua) from many provinces, not Beijing speech
+//   as such; isolated vowels in tone 1, the apical ɿ (资) and ʅ (知) and ɛ (诶) cut from syllables. Their neutral-tone ə
+//   (的) is left out: it sits on ɤ.
+//  Cantonese: Zee (ICPhS 2003, "Frequency analysis of the vowels in Cantonese"), Table 3, 50 men and 50 women, Hong Kong
+//   university students, the seven long vowels in (C)Vː syllables on tone 55, midpoint. His short vowels ɪ ʊ ɐ are tabled
+//   for men only and left out; ɵ isn't measured there.
+//  Shanghainese: Ye (2023, ResMA thesis, University of Amsterdam), Tables 6 and 7, 12 women and 11 men born after 1995,
+//   the ten open-syllable monophthongs at the midpoint (the five glottal-ended ones left out). F1 and F2 only, so F3 is
+//   Mandarin's for the matching vowel (Meng et al.; ø takes y's, e and ɛ take ɛ's, ɔ takes o's), only roughly right.
 export const LANGS = [
   { id:'sv', name:'Swedish', src:'SwehVd, Stockholm (Persson 2024)', vowels: [
     ['sv-i', 'sv iː', 'iː', 'sil', 308, 1923, 2966, 372, 2099, 3197],
@@ -144,6 +155,35 @@ export const LANGS = [
     ['fi-a', 'fi ɑː', 'ɑː', 'maa', 595, 1287, 2349],
     ['fi-o', 'fi oː', 'oː', 'toope', 482, 1137, 2315],
     ['fi-u', 'fi uː', 'uː', 'puu', 345, 749, 2258] ] },
+  { id:'zh', name:'Mandarin', src:'Standard Mandarin (Meng, Chen & Li 2006)', vowels: [
+    ['zh-i', 'zh i', 'i', '衣', 279, 2240, 3168, 311, 2871, 3882],
+    ['zh-y', 'zh y', 'y', '鱼', 280, 1992, 2331, 305, 2411, 2813],
+    ['zh-zi', 'zh ɿ', 'ɿ', '资', 355, 1410, 2702, 399, 1762, 3271],
+    ['zh-zhi', 'zh ʅ', 'ʅ', '知', 351, 1719, 2316, 416, 2092, 2805],
+    ['zh-eh', 'zh ɛ', 'ɛ', '诶', 705, 1789, 2656, 856, 2119, 3159],
+    ['zh-a', 'zh a', 'a', '啊', 795, 1168, 2945, 952, 1371, 3444],
+    ['zh-e', 'zh ɤ', 'ɤ', '鹅', 501, 1163, 2736, 622, 1334, 3358],
+    ['zh-o', 'zh o', 'o', '喔', 532, 817, 2949, 654, 947, 3410],
+    ['zh-u', 'zh u', 'u', '乌', 342, 701, 2800, 354, 762, 3432] ] },
+  { id:'yue', name:'Cantonese', src:'Hong Kong (Zee 2003)', vowels: [
+    ['yue-i', 'yue iː', 'iː', '衣', 265, 2369, 3327, 334, 2850, 3631],
+    ['yue-y', 'yue yː', 'yː', '魚', 298, 2026, 2400, 379, 2254, 2874],
+    ['yue-eh', 'yue ɛː', 'ɛː', '些', 534, 2104, 2810, 715, 2446, 3269],
+    ['yue-oe', 'yue œː', 'œː', '靴', 526, 1453, 2471, 718, 1702, 2978],
+    ['yue-a', 'yue aː', 'aː', '蝦', 805, 1241, 2818, 1019, 1488, 3239],
+    ['yue-aw', 'yue ɔː', 'ɔː', '歌', 537, 844, 2873, 715, 1045, 3120],
+    ['yue-u', 'yue uː', 'uː', '烏', 329, 698, 2711, 319, 806, 3172] ] },
+  { id:'wuu', name:'Shanghainese', src:'Shanghai, younger speakers (Ye 2023)', vowels: [   // F3 borrowed from Mandarin's
+    ['wuu-i', 'wuu i', 'i', '底', 273, 2321, 3168, 354, 2575, 3882],
+    ['wuu-y', 'wuu y', 'y', '举', 300, 1893, 2331, 378, 2174, 2813],
+    ['wuu-e', 'wuu e', 'e', '对', 418, 2132, 2656, 482, 2344, 3159],
+    ['wuu-oe', 'wuu ø', 'ø', '短', 336, 1625, 2331, 411, 1856, 2813],
+    ['wuu-eh', 'wuu ɛ', 'ɛ', '胆', 485, 2030, 2656, 557, 2274, 3159],
+    ['wuu-a', 'wuu ɑ', 'ɑ', '太', 901, 1305, 2945, 1012, 1475, 3444],
+    ['wuu-e2', 'wuu ɤ', 'ɤ', '斗', 433, 1337, 2736, 487, 1338, 3358],
+    ['wuu-aw', 'wuu ɔ', 'ɔ', '宝', 496, 775, 2949, 567, 853, 3410],
+    ['wuu-o', 'wuu o', 'o', '把', 358, 691, 2949, 415, 720, 3410],
+    ['wuu-u', 'wuu u', 'u', '赌', 343, 796, 2800, 394, 834, 3432] ] },
 ];
 // Accents of the British Isles (2026-12-21, David: "Let's focus on the most common British isles dialects"): seven of the
 // thirteen accents in Ferragne & Pellegrino (2010, JIPA 40, "Formant frequencies of vowels in 13 accents of the British

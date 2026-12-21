@@ -49,3 +49,11 @@ test('overlay picker: every set has its traits and outline, and Near is symmetri
   const n = nearSets('gla', 4); assert.deepEqual(n.map(x => x[0]), ['roi', 'uls', 'brm', 'lvp']);
   for(let i = 1; i < n.length; i++) assert.ok(n[i][1] >= n[i - 1][1]);
 });
+
+test('Chinese: Mandarin, Cantonese and Shanghainese with the papers’ men’s and women’s values', () => {
+  const n = id => LANGS.find(L => L.id === id).vowels.length;
+  assert.equal(n('zh'), 9); assert.equal(n('yue'), 7); assert.equal(n('wuu'), 10);
+  assert.deepEqual(formants(vowelOf('zh-e'), 'bari'), [501, 1163, 2736]);
+  assert.deepEqual(formants(vowelOf('yue-oe'), 'bari'), [526, 1453, 2471]);
+  assert.deepEqual(formants(vowelOf('wuu-oe'), 'alto'), [411, 1856, 2813].map(x => Math.round(x * .96)));
+});
