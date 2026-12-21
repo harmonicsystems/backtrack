@@ -53,6 +53,12 @@ export const VOWELS = [
 //  Turkish: Malkoç (2009, Dil Dergisi 146), 10 men, 10 women, read words, midpoint.
 //  Japanese: Yazawa & Kondo (ICPhS 2019), Tokyo, 8 men, 8 women, the long vowels at the midpoint; no F3, so the nearest
 //   English vowel's, as for Spanish.
+// Finnish (2026-12-21, David: "We need to add Finnish and Russian"): Kuronen (2000, Vokaluttalets akustik i sverigesvenska,
+//  finlandssvenska och finska, University of Jyväskylä), Table 19: mean F1–F4 of the eight long vowels with sentence stress,
+//  read sentences, four men aged 17–18 from Tampere (Tammerfors). Men only (his women's Finnish is plotted, not tabled), so
+//  women's values are the men's scaled by Hillenbrand's women/men ratio, as for the British Isles accents. Kuronen notes
+//  Tampere's own colour: ɑː and oː sit lower and further forward than in standard Finnish. Key words are ordinary words with
+//  the vowel, not his test sentences.
 export const LANGS = [
   { id:'sv', name:'Swedish', src:'SwehVd, Stockholm (Persson 2024)', vowels: [
     ['sv-i', 'sv iː', 'iː', 'sil', 308, 1923, 2966, 372, 2099, 3197],
@@ -129,6 +135,15 @@ export const LANGS = [
     ['ja-a', 'ja aː', 'aː', 'ああ', 744, 1237, 2522, 889, 1474, 2815],
     ['ja-o', 'ja oː', 'oː', 'おお', 455, 813, 2459, 535, 996, 2828],
     ['ja-u', 'ja ɯː', 'ɯː', 'うう', 352, 1442, 2343, 459, 1653, 2735] ] },
+  { id:'fi', name:'Finnish', src:'Tampere (Kuronen 2000)', vowels: [   // men's only: women's scaled, as the accents'
+    ['fi-i', 'fi iː', 'iː', 'viila', 319, 2155, 3070],
+    ['fi-y', 'fi yː', 'yː', 'kyy', 326, 1633, 2195],
+    ['fi-e', 'fi eː', 'eː', 'tee', 468, 1838, 2904],
+    ['fi-oe', 'fi øː', 'øː', 'miljöö', 459, 1608, 2330],
+    ['fi-ae', 'fi æː', 'æː', 'pää', 578, 1485, 2535],
+    ['fi-a', 'fi ɑː', 'ɑː', 'maa', 595, 1287, 2349],
+    ['fi-o', 'fi oː', 'oː', 'toope', 482, 1137, 2315],
+    ['fi-u', 'fi uː', 'uː', 'puu', 345, 749, 2258] ] },
 ];
 // Accents of the British Isles (2026-12-21, David: "Let's focus on the most common British isles dialects"): seven of the
 // thirteen accents in Ferragne & Pellegrino (2010, JIPA 40, "Formant frequencies of vowels in 13 accents of the British
