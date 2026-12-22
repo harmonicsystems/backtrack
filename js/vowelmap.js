@@ -3,6 +3,7 @@
 // language, what each study leaves out, and the lab's links. Pure: no DOM, no Web Audio. Data and sources: vowel.js.
 import { SETS, VOWELS, setOf, vowelOf, measured, hullOf } from './vowel.js';
 import { WHO } from './speech.js';
+import { consonantOf } from './consonant.js';
 
 export const MAX = 4;                                                       // sets on the chart at once
 export const bare = ipa => ipa.replace('ː', '');
@@ -70,18 +71,18 @@ export function notes(id){
 }
 export const estimated = (v, who) => who === 'c' ? !!v.lang : who === 'w' ? menOnly(setIdOf(v)) : false;
 
-// A link holds the whole view: ?s=sv.fr (the sets) · v=sv-uu (the vowel chosen) · w=w|c (the voice; a man if left out) · one=oo (one sound everywhere).
+// A link holds the whole view: ?s=sv.fr (the sets) · v=sv-uu (the vowel chosen) · w=w|c (the voice; a man if left out) · one=oo (one sound everywhere) · c=b (a consonant before every vowel).
 export function readLink(q){
   const p = new URLSearchParams(q), one = soundOf(p.get('one')) ? p.get('one') : '', who = WHO[p.get('w')] ? p.get('w') : 'm';
   let sets = [...new Set((p.get('s') || '').split('.'))].filter(setOf).slice(0, MAX), v = vowelOf(p.get('v') || '');
   if(!sets.length) sets = v && !one ? [setIdOf(v)] : ['en', 'sv'];
   if(v && !(one ? everywhere(one).includes(v) : sets.includes(setIdOf(v)))) v = null;
-  return { sets, v: v ? v[0] : '', who, one };
+  return { sets, v: v ? v[0] : '', who, one, c: consonantOf(p.get('c')) ? p.get('c') : '' };
 }
 export function writeLink(st){
   const q = [st.one ? 'one=' + st.one : 's=' + st.sets.join('.')];
   if(st.one && st.sets.join('.') !== 'en.sv') q.push('s=' + st.sets.join('.'));
-  if(st.v) q.push('v=' + st.v); if(st.who !== 'm') q.push('w=' + st.who);
+  if(st.v) q.push('v=' + st.v); if(st.who !== 'm') q.push('w=' + st.who); if(st.c) q.push('c=' + st.c);
   return '?' + q.join('&');
 }
 export const titleOf = st => { const n = st.sets.map(id => setOf(id).name); return st.one ? `“${soundOf(st.one)[2].split(',')[0]}” in every language` : `${n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0]} vowels`; };

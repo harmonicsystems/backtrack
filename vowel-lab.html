@@ -65,7 +65,8 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 #chart .hull{ fill:var(--c); fill-opacity:.06; stroke:var(--c); stroke-opacity:.55; stroke-width:1.5; stroke-linejoin:round; } #chart .hull.am{ fill:none; stroke-dasharray:4 5; stroke-opacity:.5; }
 #chart .v{ outline:none; } #chart .v .m{ fill:var(--c); stroke:var(--surface); stroke-width:1.5; } #chart .v text{ fill:var(--c); font-weight:600; paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; } #chart .v .w{ fill:var(--text-muted); font-weight:400; }
 #chart .ring{ fill:none; stroke:var(--text); stroke-width:2; } #chart .v:focus-visible .m{ stroke:var(--text); stroke-width:3; } #chart .lead{ stroke:var(--c); stroke-width:1; opacity:.5; }
-#chart .v.on .m{ stroke:var(--text); stroke-width:3; } #chart .here{ fill:none; stroke:var(--text); stroke-width:2.5; }
+#chart .v.on .m{ stroke:var(--text); stroke-width:3; } #chart .slide{ fill:none; stroke:var(--c); stroke-width:1.5; stroke-opacity:.4; stroke-linecap:round; } #chart .slide.on{ stroke-opacity:1; stroke-width:3; } #chart .from{ fill:var(--surface); stroke:var(--c); stroke-width:1.5; stroke-opacity:.6; } #chart .from.on{ stroke-opacity:1; stroke-width:2.5; }
+#chart .go{ fill:var(--text); stroke:var(--surface); stroke-width:2; } #chart .here{ fill:none; stroke:var(--text); stroke-width:2.5; }
 .card{ background:var(--bg-raised); border-radius:16px; padding:14px; display:grid; gap:10px; }
 .chead{ display:grid; grid-template-columns:auto 1fr auto; gap:0 14px; align-items:center; } .chead .sym{ font-size:44px; line-height:1; font-weight:600; min-width:44px; text-align:center; }
 .chead b{ font-size:17px; } .chead span{ display:block; } .chead .hz{ font-size:14px; font-variant-numeric:tabular-nums; color:var(--text-muted); }
@@ -78,7 +79,9 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 .pl, .rm{ min-height:44px; border-radius:22px; border:1px solid var(--line); background:var(--surface); font-size:15px; font-weight:600; } .pl{ display:inline-flex; align-items:center; gap:7px; padding:0 14px 0 12px; } .pl svg{ width:11px; height:12px; fill:var(--primary); } .pl.on{ background:var(--primary); color:var(--on-primary); } .pl.on svg{ fill:currentColor; }
 .rm{ width:44px; border-color:transparent; font-size:20px; font-weight:400; color:var(--text-muted); }
 .chips{ display:flex; flex-wrap:wrap; gap:8px; } .chips button{ min-width:44px; } .chips .big{ font-size:19px; font-weight:600; text-align:center; } .chips [aria-pressed=true]{ background:var(--primary-soft); border-color:var(--primary); }
-.sec{ margin-top:30px; } .sec > p{ color:var(--text-muted); margin-bottom:12px; max-width:65ch; }
+.cons{ display:grid; gap:6px; } .cons > p{ font-size:14px; color:var(--text-muted); } .cons .chips{ gap:6px; } .cons .chips button{ min-width:42px; padding:4px 9px; text-align:center; font-size:18px; font-weight:600; } .cons .chips .none{ font-size:15px; }
+.slow{ display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; } .slow p{ flex:1 1 200px; }
+.sec{ margin-top:30px; } .sec > p{ color:var(--text-muted);  margin-bottom:12px; max-width:65ch; }
 .sorts{ display:flex; gap:8px; align-items:center; margin:0 0 10px; } .sorts select{ min-height:44px; border-radius:12px; border:1px solid var(--line); background:var(--surface); padding:0 10px; font-size:16px; max-width:100%; }
 .grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; } .gh{ grid-column:1 / -1; font-size:15px; font-weight:600; margin:6px 0 -2px; }
 .tile{ display:grid; grid-template-columns:52px 1fr; gap:10px; align-items:center; text-align:left; border:1px solid var(--line); border-radius:14px; padding:8px 10px; background:var(--surface); min-height:64px; } .tile svg{ width:52px; height:44px; overflow:visible; } .tile path{ fill:var(--c, var(--text-muted)); fill-opacity:.12; stroke:var(--c, var(--text-muted)); stroke-width:1.5; stroke-linejoin:round; } .tile circle{ fill:var(--c, var(--text-muted)); }
@@ -92,16 +95,16 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
   .lab{ grid-template-columns:minmax(0, 1.35fr) minmax(340px, 1fr); align-items:start; gap:20px; } .stage{ height:min(74vh, 640px); }
   .left{ position:sticky; top:12px; }
 }
-@media (max-width:480px){ .bar{ gap:6px; flex-wrap:nowrap; } .seg{ grid-auto-columns:auto; } .seg button{ padding:0 8px; font-size:14px; } #sounds{ flex-wrap:nowrap; overflow-x:auto; margin:0 -16px; padding:2px 16px; scrollbar-width:none; } #sounds::-webkit-scrollbar{ display:none; } #sounds button{ flex:none; } }
+@media (max-width:480px){ .bar{ gap:6px; flex-wrap:nowrap; } .seg{ grid-auto-columns:auto; } .seg button{ padding:0 8px; font-size:14px; } #sounds, #cons{ flex-wrap:nowrap; overflow-x:auto; margin:0 -16px; padding:2px 16px; scrollbar-width:none; } #sounds::-webkit-scrollbar, #cons::-webkit-scrollbar{ display:none; } #sounds button, #cons button{ flex:none; } }
 .left, .right{ display:grid; gap:12px; align-content:start; }
-@media (max-width:360px){ body{ padding-left:12px; padding-right:12px; } .seg button{ padding:0 5px; font-size:13px; } .bar{ gap:4px; } .chead .sym{ font-size:36px; min-width:36px; } .pl{ padding:0 10px; } }
+@media (max-width:360px){ body{ padding-left:12px; padding-right:12px; } #sounds, #cons{ margin:0 -12px; padding:2px 12px; } .seg button{ padding:0 5px; font-size:13px; } .bar{ gap:4px; } .chead .sym{ font-size:36px; min-width:36px; } .pl{ padding:0 10px; } }
 </style>
 </head>
 <body>
 <div class="page">
 <div class="top"><a class="back" href="./" id="back">‹ BackTrack</a><button class="btn main" id="share" type="button">Share this view</button></div>
 <h1>Vowel lab</h1>
-<p class="lede">Every vowel is a place in the mouth. Tap one to hear it, or drag across the chart and listen to the mouth move.</p>
+<p class="lede">Every vowel is a place in the mouth. Tap one to hear it, or drag across the chart and listen to the mouth move. Put a consonant first to see where the mouth comes from.</p>
 <main>
 <div class="lab">
  <div class="left">
@@ -109,6 +112,7 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
    <div class="seg" id="who" role="group" aria-label="Voice"></div></div>
   <div class="chips" id="sounds" role="group" aria-label="Sound" hidden></div>
   <div class="stage"><svg id="chart" role="group" aria-label="Vowel chart: front vowels on the left, back on the right, mouth nearly closed at the top, open at the bottom"></svg></div>
+  <div class="cons"><p id="conssay">Put a consonant first</p><div class="chips" id="cons" role="group" aria-label="Consonant before the vowel"></div></div>
  </div>
  <div class="right">
   <section class="card" id="card" aria-live="polite" aria-label="The vowel chosen"></section>
@@ -125,7 +129,9 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 
 <section class="sec"><h2>How to read it</h2>
 <p>Your voice is a buzz, and your mouth is a room that some parts of the buzz ring in. The two strongest ringing places are called F1 and F2, measured in hertz. Open your jaw and F1 rises. Push your tongue forward and F2 rises. Put those two numbers on a chart and you get a map of the mouth: tongue forward on the left, jaw open at the bottom.</p>
-<p>The voice here is synthesized from three such numbers per vowel, so it holds each one perfectly still. Real vowels move, and a language is more than its vowels. Lip rounding changes a third number, F3, which the chart can’t show but the sound has.</p></section>
+<p>The voice here is synthesized from three such numbers per vowel, so it holds each one perfectly still. Real vowels move, and a language is more than its vowels. Lip rounding changes a third number, F3, which the chart can’t show but the sound has.</p>
+<p>Put a consonant first and a line runs to each vowel from the place where the consonant lets go. That slide takes about a twentieth of a second, and it’s most of what tells <b>ba</b> from <b>da</b> from <b>ga</b>. The line for one consonant points a different way for every vowel, and we still hear one consonant.</p>
+<p>The starting F2 for b, d and g comes from ten men and ten women speaking American English (Sussman, McCaffrey and Matthews, 1991, as tabled by Reid, 2016). Consonants made in the same place borrow it, and the others start from typical values. The same set is used for every language here, so don’t read it as a Spanish d or a Russian l.</p></section>
 
 <section class="sec"><h2>The numbers</h2><p id="numsay"></p><div id="nums"></div></section>
 
@@ -140,10 +146,11 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 <script type="module">
 // The vowel lab (2026-12-22, David: "a more comprehensive vowel quadrilateral lab that I can share easily"). A page that
 // stands on its own: someone with only the link needs nothing else, and the address holds the view (js/vowelmap.js).
-// What it knows is in js/vowelmap.js, the voice in js/speech.js, the measurements and their sources in js/vowel.js.
+// What it knows is in js/vowelmap.js, the voice in js/speech.js, how a consonant starts in js/consonant.js, the measurements and their sources in js/vowel.js.
 // Nothing plays or moves by itself.
 import { SETS, SORTS, setOf, vowelOf, traits, shapeOf, nearSets } from './js/vowel.js';
-import { WHO, mouth, makeSpeaker, speak, SAY } from './js/speech.js';
+import { WHO, mouth, makeSpeaker, speak } from './js/speech.js';
+import { CONSONANTS, consonantOf, startOf, sourceOf, slideAt } from './js/consonant.js';
 import { MAX, bare, hz, setIdOf, span, place, unplace, outline, nearestIn, farWords, mouthOf, SOUNDS, soundOf, everywhere, notes, estimated, menOnly, readLink, writeLink, titleOf } from './js/vowelmap.js';
 
 const $ = id => document.getElementById(id);
@@ -168,17 +175,24 @@ function stop(){
   closer = setTimeout(() => { if(!now && ctx){ ctx.close().catch(() => {}); ctx = null; } }, 5000);
 }
 function begin(off){ stop(); const c = engine(), me = now = { g:c.createGain(), timers:[], off }; me.g.connect(c.destination); return [c, me]; }
-async function sayAll(vs, off){                                             // vowels in turn, each lit as it sounds
-  const [c, me] = begin(off); try{ await c.resume(); }catch(e){} if(now !== me) return;
-  const { marks, dur } = speak(c, me.g, st.who, vs.map(v => hz(v, st.who)), c.currentTime + .06), late = 60 + 1000 * Math.min(.4, c.outputLatency || c.baseLatency || 0);
-  marks.forEach((m, i) => me.timers.push(setTimeout(() => light(vs[i][0]), late + m * 1000)));
+const formOf = x => typeof x[0] === 'number' ? x : hz(x, st.who);             // a vowel, or a bare place on the chart
+const slideOf = F => st.c && consonantOf(st.c).f ? startOf(st.c, F, st.who) : null;
+const SLOW = 8;
+async function sayAll(vs, off, slow = 1){                                   // vowels in turn, each lit as it sounds, a consonant before each if one is chosen
+  const [c, me] = begin(off), q = consonantOf(st.c); try{ await c.resume(); }catch(e){} if(now !== me) return;
+  const Fs = vs.map(formOf), t0 = c.currentTime + .06, lag = Math.min(.4, c.outputLatency || c.baseLatency || 0);
+  const { marks, lets, dur } = speak(c, me.g, st.who, q ? Fs.map(F => ({ F, q, from:startOf(st.c, F, st.who) })) : Fs, t0, slow), late = 60 + 1000 * lag;
+  marks.forEach((m, i) => me.timers.push(setTimeout(() => light(typeof vs[i][0] === 'string' ? vs[i][0] : ''), late + m * 1000)));
   me.timers.push(setTimeout(() => { if(now === me) stop(); }, late + dur * 1000 + 80));
+  if(q?.f){ const dot = sv('circle', { r:6, class:'go' }), step = () => {      // the mouth, travelling
+    if(now !== me) return dot.remove(); const t = c.currentTime - lag - t0; let i = 0; while(i + 1 < marks.length && t >= marks[i + 1]) i++;
+    if(!dot.isConnected) $('chart').append(dot); const [x, y] = inside(slideAt(startOf(st.c, Fs[i], st.who), Fs[i], q.glide * slow, t - lets[i])); dot.setAttribute('cx', x); dot.setAttribute('cy', y); requestAnimationFrame(step); }; step(); }
 }
 const quiet = () => { stop(); clearTimeout(closer); if(ctx){ const c = ctx; ctx = null; setTimeout(() => c.close().catch(() => {}), 60); } };
 addEventListener('pagehide', quiet); document.addEventListener('visibilitychange', () => { if(document.hidden) quiet(); });
-function playButton(label, vs, cls = 'pl', aria = label){
+function playButton(label, vs, cls = 'pl', aria = label, slow = 1){
   const b = el('button', cls), face = on => { b.innerHTML = (on ? STOP : PLAY) + (on && label ? 'Stop' : label); b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Stop' : aria); };
-  face(false); b.addEventListener('click', () => { if(b.classList.contains('on')) return stop(); const list = vs(); sayAll(list, () => face(false)); face(true); }); return b;
+  face(false); b.addEventListener('click', () => { if(b.classList.contains('on')) return stop(); const list = vs(); sayAll(list, () => face(false), slow); face(true); }); return b;
 }
 
 /* ---------- what's on the chart ---------- */
@@ -191,6 +205,11 @@ const nameOf = v => setOf(setIdOf(v)).name;
 const PAD = { l:44, r:24, t:34, b:34 };
 let W = 0, H = 0, pts = [];
 const XY = (f1, f2) => { const [x, y] = place(f1, f2, st.who); return [PAD.l + x * (W - PAD.l - PAD.r), PAD.t + y * (H - PAD.t - PAD.b)]; };
+const inside = F => { const [x, y] = XY(F[0], F[1]); return [Math.max(PAD.l, Math.min(W - PAD.r, x)), Math.max(PAD.t, Math.min(H - PAD.b, y))]; };   // a consonant can start past the chart's edge
+function slideMarks(F, c, on){                                              // the line from where the consonant lets go to the vowel, and its start
+  const from = slideOf(F); if(!from) return []; const P = Array.from({ length:13 }, (_, i) => inside(F.map((x, k) => from[k] + (x - from[k]) * i / 12))), cls = on ? ' on' : '';
+  return [sv('path', { d:'M' + P.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L'), class:'slide' + cls, style:`--c:${c}` }), sv('circle', { cx:P[0][0], cy:P[0][1], r:on ? 4 : 2.5, class:'from' + cls, style:`--c:${c}` })];
+}
 const mc = document.createElement('canvas').getContext('2d');
 const wide = (t, px, wt = 600) => { mc.font = `${wt} ${px}px Inter, system-ui, sans-serif`; return mc.measureText(t).width; };
 function drawChart(){
@@ -205,6 +224,8 @@ function drawChart(){
   if(st.one) g.push(hull('en', 'var(--text-muted)', 'am')); else for(const id of st.sets) g.push(hull(id, colorOf(id), ''));
   // the dots, then a label for each in the first free spot round it (with its word while there's room, else the symbol alone)
   pts = shown().map(v => { const F = hz(v, st.who), [x, y] = XY(F[0], F[1]); return { v, x, y, F }; });
+  for(const p of [...pts].sort((a, b) => (a.v[0] === st.v) - (b.v[0] === st.v))) g.push(...slideMarks(p.F, colorOf(setIdOf(p.v)), p.v[0] === st.v));
+  if(free) g.push(...slideMarks(free, 'var(--text)', true));
   const R = 6.5, taken = [...ticks, ...pts.map(p => [p.x - R, p.y - R, p.x + R, p.y + R])];
   const hit = b => b[0] < 2 || b[2] > W - 2 || b[1] < 24 || b[3] > H - PAD.b + 2 || taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
   const fit = (p, w, h, far) => { for(const d of far) for(const [ax, ay] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]){
@@ -245,9 +266,9 @@ function drawChart(){
     if(!drag.q){ drag.q = requestAnimationFrame(() => { if(drag) drag.q = 0; drawCard(); }); }
   });
   const up = e => { if(!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
-    if(d.moved){ stop(); save(); drawCard(); return; }
+    if(d.moved){ stop(); save(); drawChart(); drawCard(); return; }
     if(e.type === 'pointercancel') return;
-    if(d.p) pick(d.p.v, true); else { st.v = ''; const F = go(d.x, d.y); const [c, me] = begin(); c.resume().then(() => { if(now === me){ speak(c, me.g, st.who, [F], c.currentTime + .03); me.timers.push(setTimeout(() => { if(now === me) stop(); }, SAY * 1000 + 300)); } }); svg.querySelector('.ring')?.remove(); save(); drawCard(); } };
+    if(d.p) pick(d.p.v, true); else { st.v = ''; const F = go(d.x, d.y); save(); drawChart(); drawCard(); sayAll([F]); } };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   svg.addEventListener('keydown', e => { const v = e.target.closest('.v'); if(v && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); pick(vowelOf(v.dataset.v), true); } });
 }
@@ -265,12 +286,15 @@ function spectrum(F){
   let last = -99; F.forEach((f, i) => { if(f > top) return; const x = Math.max(X(f), last + 21); last = x; s.append(sv('text', { x, y:Math.max(11, Y(dB(f) + src(f)) - 6), 'text-anchor':'middle' }, 'F' + (i + 1))); }); return s;
 }
 function drawCard(){
-  const card = $('card'), v = vowelOf(st.v), F = v ? hz(v, st.who) : free; card.replaceChildren();
+  const card = $('card'), v = vowelOf(st.v), q = consonantOf(st.c), F = v ? hz(v, st.who) : free; card.replaceChildren();
   if(!F){ card.append(el('p', 'muted', st.one ? 'Every dot is one language’s version of this sound. Tap one, or play them all from the front of the mouth to the back.' : 'Tap a dot to hear a vowel and see what the mouth is doing. Drag anywhere for the places in between.')); return; }
   const head = el('div', 'chead'), nums = `<span class="hz">F1 ${F[0]} · F2 ${F[1]} · F3 ${F[2]} Hz${v && estimated(v, st.who) ? ' (estimated)' : ''}</span>`;
-  if(v){ const id = setIdOf(v); head.append(el('div', 'sym', v[2]), el('div', '', `<b>${nameOf(v)}</b> <span style="display:inline">as in <b lang="${id.length === 2 ? id : 'en'}">${v[3]}</b></span><span class="small">${mouthOf(v[2])}</span>${nums}`), playButton('', () => [v], 'round', 'Play it again')); head.querySelector('.sym').style.color = colorOf(id); }
-  else { const best = st.sets.map(id => ({ id, ...nearestIn(F, id, st.who) })).sort((a, b) => a.d - b.d)[0]; head.append(el('div', 'sym', '·'), el('div', '', `<b>In between</b><span class="small">Nearest here: ${setOf(best.id).name} ${best.v[2]}, ${farWords(best.d)}</span>${nums}`)); }
-  card.append(head, spectrum(F));
+  if(v){ const id = setIdOf(v); head.append(el('div', 'sym', (q ? q.s : '') + v[2]), el('div', '', `<b>${nameOf(v)}</b> <span style="display:inline">as in <b lang="${id.length === 2 ? id : 'en'}">${v[3]}</b></span><span class="small">${mouthOf(v[2])}</span>${nums}`), playButton('', () => [v], 'round', 'Play it again')); head.querySelector('.sym').style.color = colorOf(id); }
+  else { const best = st.sets.map(id => ({ id, ...nearestIn(F, id, st.who) })).sort((a, b) => a.d - b.d)[0]; head.append(el('div', 'sym', '·'), el('div', '', `<b>In between</b><span class="small">Nearest here: ${setOf(best.id).name} ${best.v[2]}, ${farWords(best.d)}</span>${nums}`), playButton('', () => [F], 'round', 'Play it')); }
+  card.append(head);
+  if(q){ const from = slideOf(F), row = el('div', 'slow'), say = from ? `${q.how}. F2 starts at ${from[1]} Hz (${sourceOf(st.c)}) and ${Math.abs(from[1] - F[1]) < 40 ? 'barely moves' : `${F[1] > from[1] ? 'rises' : 'falls'} to ${F[1]}`}.` : q.how + '.';
+    if(from) row.append(playButton('Slow motion', () => [v || F], 'pl', 'Play it with the slide eight times slower', SLOW)); row.append(el('p', 'small', say + (st.c === 'b' || st.c === 'g' ? ` Slowed down it starts to sound like ${st.c === 'b' ? 'w' : 'y'}: the speed is part of the consonant.` : ''))); card.append(row); }
+  card.append(spectrum(F));
   if(v && !st.one && st.sets.length > 1){
     const row = el('div', 'near'); for(const id of st.sets) if(id !== setIdOf(v)){ const n = nearestIn(F, id, st.who), b = playButton('', () => [v, n.v], '', `Play ${v[2]}, then ${setOf(id).name} ${n.v[2]}`); b.className = ''; b.style.setProperty('--c', colorOf(id));
       const face = `then <b>${setOf(id).name} ${n.v[2]}</b><small>${farWords(n.d)}</small>`; b.innerHTML = face; new MutationObserver(() => { if(!b.querySelector('small')) b.innerHTML = face; }).observe(b, { childList:true }); row.append(b); }
@@ -299,6 +323,9 @@ function drawSounds(){
   if(st.one) $('shown').querySelectorAll('.chips button').forEach((b, i) => b.setAttribute('aria-pressed', byFront()[i][0] === st.v));
 }
 for(const [id, syms, name] of SOUNDS){ const b = el('button', 'big', syms[0]); b.dataset.k = id; b.setAttribute('aria-label', name); b.addEventListener('click', () => { st.one = id; st.v = ''; all(); }); $('sounds').append(b); }
+for(const id of ['', ...Object.keys(CONSONANTS)]){ const q = consonantOf(id), b = el('button', q ? '' : 'none', q ? q.s : 'None'); b.dataset.k = id; if(q) b.setAttribute('aria-label', `${id}: ${q.how}`);
+  b.addEventListener('click', () => { stop(); st.c = id; save(); drawCons(); drawChart(); drawCard(); if(st.v || free) sayAll([st.v ? vowelOf(st.v) : free]); }); $('cons').append(b); }
+function drawCons(){ const q = consonantOf(st.c); $('cons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.c)); $('conssay').textContent = q ? q.how : 'Put a consonant first'; }
 const mini = id => { const s = shapeOf(id), P = ([x, y]) => `${(4 + x * 44).toFixed(1)} ${(4 + y * 36).toFixed(1)}`; return `<svg viewBox="0 0 52 44" aria-hidden="true"><path d="M${s.hull.map(P).join('L')}Z"/>${s.pts.map(p => { const [x, y] = P(p).split(' '); return `<circle cx="${x}" cy="${y}" r="1.7"/>`; }).join('')}</svg>`; };
 $('sort').append(...[['', 'By place'], ['near', 'Nearest to the first one shown'], ...SORTS.map(s => [s[0], s[1]])].map(([k, n]) => { const o = el('option', '', n); o.value = k; return o; }));
 $('sort').addEventListener('change', () => { sort = $('sort').value; drawGrid(); });
@@ -320,6 +347,7 @@ const TRY = [
   ['?s=en.fr&v=fr-y', 'What the lips can do', 'French “su” is “si” with the lips rounded. English never uses it.'],
   ['?s=en.ko&v=ko-ii', 'A vowel English doesn’t have', 'Korean 으: an “oo” with flat lips.'],
   ['?s=sse.gla&v=gla-hood', 'Hood and who’d', 'In Glasgow they share almost one place. In London they part.'],
+  ['?s=es&c=d&v=es-u', 'Where a d comes from', 'The lines gather toward one place behind the teeth. Try b, and they spread out again.'],
   ['?one=oo', 'One “oo” in every language', 'The same symbol on paper, strung along the whole top of the chart.'],
 ];
 for(const [q, b, s] of TRY){ const li = el('li'), a = el('a', '', `<b>${b}</b><span>${s}</span><i aria-hidden="true">›</i>`); a.href = q; a.addEventListener('click', e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); Object.assign(st, readLink(q)); all(); scrollTo(0, 0); if(st.v) sayAll([vowelOf(st.v)]); }); li.append(a); $('try').append(li); }
@@ -338,7 +366,7 @@ $('mode').addEventListener('click', e => { const b = e.target.closest('button');
 function save(){ history.replaceState(null, '', location.pathname + writeLink(st)); document.title = titleOf(st) + ' · Vowel lab'; }
 function all(){
   stop(); free = null; save(); $('mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.k === !!st.one)); $('who').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.who));
-  drawShown(); drawSounds(); drawChart(); drawCard(); drawGrid(); drawNums();
+  drawShown(); drawSounds(); drawCons(); drawChart(); drawCard(); drawGrid(); drawNums();
 }
 let gone = 0; function toast(t){ $('toast').textContent = t; clearTimeout(gone); gone = setTimeout(() => { $('toast').textContent = ''; }, 3500); }
 $('share').addEventListener('click', async () => {
