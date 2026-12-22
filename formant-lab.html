@@ -15,8 +15,8 @@
  --primary:#326AB2;--f2:#C74739;--f3:#626970}
 @media (prefers-color-scheme: dark){ :root{--bg:#121417;--raised:#181B1F;--surface:#1A1C20;--ink:#E4E6EA;--muted:#9DA2AA;--line:#2C3036;
  --primary:#6F9BD6;--f2:#E5806F;--f3:#A3A9B0} }
-:root[data-theme="night"]{color-scheme:dark;--bg:#0A0000;--raised:#140303;--surface:#120202;--ink:#D9452F;--muted:#9A3327;--line:#3A0E0A;
- --primary:#C9372B;--f2:#C9372B;--f3:#9A3327}
+:root[data-theme="night"]{color-scheme:dark;--bg:#0A0000;--raised:#140303;--surface:#120202;--ink:#F07A66;--muted:#DB5745;--line:#4A1712;
+ --primary:#E0604D;--f2:#E0604D;--f3:#DB5745}   /* a step brighter than the app's Night, because this page is read (every text at least 4.5:1) */
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -31,7 +31,7 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .stage{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.tag{position:absolute;left:10px;top:8px;font:500 13px 'IBM Plex Mono',ui-monospace,monospace;color:var(--muted);pointer-events:none}
+.tag{position:absolute;left:10px;top:8px;font:500 13px 'IBM Plex Mono',ui-monospace,monospace;color:var(--muted);pointer-events:none;background:var(--surface);border-radius:4px;padding:0 3px}
 .read{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:baseline;min-height:62px}
 #near{font-size:26px;font-weight:700;letter-spacing:-.01em;line-height:1.1;grid-row:span 2}
 #near small{display:block;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
@@ -41,15 +41,16 @@ button{cursor:pointer}
 #go{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--primary);background:var(--surface);color:var(--primary);display:grid;place-items:center;padding:0}
 #go svg{width:20px;height:20px;fill:currentColor}
 #go[aria-pressed=true]{background:var(--primary);color:var(--surface)}
-label{display:grid;gap:2px;font-size:11.5px;color:var(--muted)}
+label{display:grid;gap:2px;font-size:13px;color:var(--muted)}
 select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 4px;font-size:14px;width:100%}
-.foot{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.foot{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .foot p{margin:0;flex:1}
 .btn{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500;white-space:nowrap}
-.btn:disabled{opacity:.45;cursor:default}
+.btn:disabled{color:var(--muted);border-style:dashed;cursor:default}
 .link{background:none;border:0;color:var(--primary);font-size:13px;padding:6px 0}
 @media (max-height:700px){ .app{height:auto;min-height:100dvh;grid-template-rows:auto 240px auto 170px auto auto} body{overflow:auto} }
-@media (max-width:360px){ .row{grid-template-columns:auto repeat(2,minmax(0,1fr))} .row label:nth-of-type(n+3){grid-column:span 1} #near{font-size:22px} }
+@media (max-width:460px){ .row{grid-template-columns:auto repeat(2,minmax(0,1fr))} #go{grid-row:span 2;align-self:center} }   /* two by two on a phone, so every choice shows whole */
+@media (max-width:360px){ #near{font-size:22px} }
 </style>
 </head>
 <body>
@@ -203,15 +204,19 @@ function poly(g, pts){ g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x,
 
 function drawChart(s){
   const [g, w, h] = fit($('chart')); g.clearRect(0, 0, w, h);
-  g.font = '500 11px Inter, system-ui, sans-serif'; g.fillStyle = C.muted; g.textBaseline = 'middle';
+  g.font = '500 12px Inter, system-ui, sans-serif'; g.fillStyle = C.muted; g.textBaseline = 'middle';
   g.textAlign = 'left'; g.fillText('front', 8, h - 10); g.textAlign = 'right'; g.fillText('back', w - 8, h - 10);
   g.textAlign = 'center'; g.fillText('close', w / 2, 10); g.fillText('open', w / 2, h - 10);
   if(amer.length){ const P = hull(amer.map(v => chartXY(v.f1, v.f2, w, h))); g.setLineDash([4, 4]); g.strokeStyle = C.muted; g.globalAlpha = .55; g.lineWidth = 1; poly(g, P); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
   const P = hull(ref.map(v => chartXY(v.f1, v.f2, w, h))); g.strokeStyle = C.line; g.lineWidth = 1.5; poly(g, P); g.stroke();
   const nr = s && nearestVowel(s.f1, s.f2, ref);
+  const marks = ref.map(v => chartXY(v.f1, v.f2, w, h));
   for(const v of ref){ const [x, y] = chartXY(v.f1, v.f2, w, h), on = nr && nr.v.id === v.id;
     g.textAlign = 'center'; g.fillStyle = on ? C.ink : C.muted; g.font = `${on ? 700 : 500} 15px Inter, system-ui, sans-serif`; g.fillText(v.ipa, x, y - 5);
-    g.font = '400 9.5px Inter, system-ui, sans-serif'; g.fillText(v.word, x, y + 8); }
+    g.font = '400 11.5px Inter, system-ui, sans-serif'; 
+    // the word goes under its symbol, or beside it where another vowel's symbol is in the way
+    const ww = g.measureText(v.word).width / 2, clear = (wx, wy) => marks.every(([mx, my]) => mx === x && my === y || Math.abs(mx - wx) > ww + 6 || Math.abs(my - 5 - wy) > 12);
+    const [wx, wy] = [[x, y + 9], [x + ww + 9, y - 4], [x - ww - 9, y - 4]].find(p => clear(...p)) || [x, y + 9]; g.fillText(v.word, wx, wy); }
   for(const k of st.keeps){ const [x, y] = clampXY(chartXY(k.f1, k.f2, w, h), w, h);   // your kept vowels: hollow diamonds
     g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.closePath(); g.stroke(); }
   if(!s) return;
@@ -235,7 +240,7 @@ const SPAN = 8;
 function drawTrails(){
   const [g, w, h] = fit($('trails')); g.clearRect(0, 0, w, h);
   const top = Math.max(...ref.map(v => v.f3 || 0), 3000) * 1.15, Y = f => h - 6 - (f / top) * (h - 22), L = 34;
-  g.font = '400 10px Inter, system-ui, sans-serif'; g.fillStyle = C.muted; g.textAlign = 'right'; g.textBaseline = 'middle';
+  g.font = '400 12px Inter, system-ui, sans-serif'; g.fillStyle = C.muted; g.textAlign = 'right'; g.textBaseline = 'middle';
   for(let f = 1000; f < top; f += 1000){ g.fillText(`${f / 1000}k`, L - 6, Y(f)); g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(L, Y(f)); g.lineTo(w, Y(f)); g.stroke(); }
   if(!ctx || !hist.length) return;
   const now = ctx.currentTime, page = Math.floor(now / SPAN);
@@ -257,7 +262,7 @@ function drawTrails(){
   }
   g.setLineDash([]);
   const last = pts.at(-1);                                          // names at the newest end
-  if(last && now - last.t < .6){ g.font = '600 11px Inter, system-ui, sans-serif'; g.textAlign = 'left';
+  if(last && now - last.t < .6){ g.font = '600 12px Inter, system-ui, sans-serif'; g.textAlign = 'left';
     [[0, 'F1', C.primary], [1, 'F2', C.f2], [2, 'F3', C.f3]].forEach(([j, n, c]) => { if(last.F[j] && last.F[j] < top){ g.fillStyle = c; g.fillText(n, Math.min(X(last.t) + 5, w - 18), Y(last.F[j])); } }); }
   if(st.motion === 'page'){ g.strokeStyle = C.muted; g.globalAlpha = .5; g.lineWidth = 1; const x = X(now); g.beginPath(); g.moveTo(x, 4); g.lineTo(x, h - 4); g.stroke(); g.globalAlpha = 1; }
 }
@@ -281,7 +286,7 @@ function readout(s){
     $('harm').textContent = 'Above about C5 your voice has too few harmonics to show the mouth clearly.';
   } else {
     $('near').innerHTML = `${two[0].v.ipa} · ${two[0].v.word}<small>nearest in ${set}</small>`;
-    $('nums').textContent = `F1 ${Math.round(s.f1)} · F2 ${Math.round(s.f2)}${s.f3 ? ' · F3 ' + Math.round(s.f3) : ''} Hz`;
+    $('nums').textContent = `F1\u00a0${Math.round(s.f1)} · F2\u00a0${Math.round(s.f2)}${s.f3 ? ' · F3\u00a0' + Math.round(s.f3) : ''}\u00a0Hz`;
     $('harm').textContent = [harmLine('F1', s.f1, s.f0, s.bw1), harmLine('F2', s.f2, s.f0, s.bw2)].filter(Boolean).join(' · ');
   }
   $('keep').disabled = s.sure === 'rough' || win.length < 7;

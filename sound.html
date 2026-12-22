@@ -14,7 +14,7 @@
 <style>
 /* The app's tokens (index.html), so the page reads as part of BackTrack in day and night. */
 :root{
-  --font:'Inter',system-ui,-apple-system,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme:light dark; --font:'Inter',system-ui,-apple-system,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
   --primary:#326AB2; --primary-soft:#EAF0F6; --on-primary:#FFFFFF; --accent:#1F8F4E;
   --bg:#FBFBFC; --bg-raised:#F3F4F6; --surface:#FFFFFF;
   --text:#212426; --text-muted:#62676E; --border-color:#E2E3E4;
@@ -29,9 +29,9 @@
 }}
 /* Night: the app's dim red */
 :root[data-theme="night"]{
-  --primary:#C0473A; --primary-soft:#2A0F0C; --on-primary:#0B0505; --accent:#A8543A;
+  color-scheme:dark; --primary:#E0604D; --primary-soft:#2A0F0C; --on-primary:#1A0300; --accent:#E08A5A;
   --bg:#070404; --bg-raised:#0E0707; --surface:#100808;
-  --text:#B9473B; --text-muted:#7A3A31; --border-color:#2A1310;
+  --text:#F07A66; --text-muted:#DB5745; --border-color:#4A1712;
   --shadow:none;
 }
 *{ box-sizing:border-box; }
@@ -203,7 +203,7 @@ function spectrum(cv, f, levels, lit){
   for(let k = 1; k <= H; k++){                                  // where each harmonic falls
     const x = k * f / fmax * w;
     g.strokeStyle = C.b; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 14); g.stroke();
-    if(k === 1 || k % 2 === 0 || k < 8){ g.fillStyle = C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'center'; g.fillText(k, x, h - 3); }
+    if(k === 1 || k % 2 === 0 || k < 8){ g.fillStyle = C.m; g.font = '12px IBM Plex Mono, monospace'; g.textAlign = 'center'; g.fillText(k, x, h - 3); }
   }
   const s = on(cv.closest('section')) && liveSpec();
   if(!s){ hint(g, w, h - 14, 'Press Play to see the spectrum'); return; }
@@ -237,7 +237,7 @@ function drawWave(){
   const [g, w, h] = fit($('canvas', W));
   midline(g, w, h);
   for(let ms = 1; ms < 10; ms++){ const x = ms / 10 * w; g.strokeStyle = C.b; g.beginPath(); g.moveTo(x, h - 8); g.lineTo(x, h); g.stroke(); }
-  g.fillStyle = C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'right'; g.fillText('10 ms', w - 4, h - 12);
+  g.fillStyle = C.m; g.font = '12px IBM Plex Mono, monospace'; g.textAlign = 'right'; g.fillText('10 ms', w - 4, h - 12);
   const b = on(W) && liveWave();
   if(!b){ hint(g, w, h, 'Press Play to see the wave'); return; }
   const sr = ctx.sampleRate, n = Math.round(sr * .01), i0 = trigger(b, wf(), sr, n);
@@ -315,7 +315,7 @@ function drawHarm(){
     g.fillStyle = C.bg; g.strokeStyle = C.b; g.lineWidth = 1;
     g.beginPath(); g.roundRect(x - bw / 2, top, bw, bh, 3); g.stroke();
     g.fillStyle = k === hsel ? C.a : C.p; g.beginPath(); g.roundRect(x - bw / 2, top + bh * (1 - v), bw, bh * v, 3); g.fill();
-    g.fillStyle = k === hsel ? C.t : C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'center';
+    g.fillStyle = k === hsel ? C.t : C.m; g.font = '12px IBM Plex Mono, monospace'; g.textAlign = 'center';
     g.fillText(noteOf(k).name, x, h - 4);
   }
 }
@@ -372,7 +372,7 @@ function drawBeat(){
   const [g2, w2, h2] = fit($('.c-trace', B));
   if(live){ const b = liveWave(); let s = 0; for(let i = 8192 - 1024; i < 8192; i++) s += b[i] * b[i];
     hist.push([ctx.currentTime, Math.sqrt(s / 1024)]); while(hist.length && hist[0][0] < ctx.currentTime - HIST) hist.shift(); }
-  g2.fillStyle = C.m; g2.font = '10px IBM Plex Mono, monospace'; g2.textAlign = 'left'; g2.fillText('loudness, last 4 s', 6, 12);
+  g2.fillStyle = C.m; g2.font = '12px IBM Plex Mono, monospace'; g2.textAlign = 'left'; g2.fillText('loudness, last 4 s', 6, 12);
   if(hist.length > 1){ const now = hist[hist.length - 1][0], top = .18 * Math.SQRT1_2 * 2 * 1.05;
     g2.fillStyle = C.a + '40'; g2.strokeStyle = C.a; g2.lineWidth = 1.5; g2.beginPath(); g2.moveTo(w2 - (now - hist[0][0]) / HIST * w2, h2);
     for(const [tt, v] of hist) g2.lineTo(w2 - (now - tt) / HIST * w2, h2 - 4 - Math.min(1, v / top) * (h2 - 20));
@@ -421,7 +421,7 @@ function drawPhase(){
     g.strokeStyle = C.b; g.lineWidth = 1; g.beginPath(); g.arc(x, h / 2 - 6, r, 0, 2 * Math.PI); g.stroke();
     if(a > 0){ g.globalAlpha = live ? .15 + .85 * amp : .25; g.fillStyle = C.a;
       g.beginPath(); g.arc(x, h / 2 - 6, r * (.35 + .65 * Math.sqrt(a)), 0, 2 * Math.PI); g.fill(); g.globalAlpha = 1; }
-    g.fillStyle = C.m; g.font = '10px IBM Plex Mono, monospace'; g.textAlign = 'center'; g.fillText(k, x, h - 3);
+    g.fillStyle = C.m; g.font = '12px IBM Plex Mono, monospace'; g.textAlign = 'center'; g.fillText(k, x, h - 3);
   }
 }
 
