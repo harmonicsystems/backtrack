@@ -32,6 +32,7 @@ import { drumPanel } from './drumtab.js';
 import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab, withNoise } from './dtabs.js';
 import { createScope, drawScope, PAGE_BARS, PAGE_COLS } from './scope.js';
 import { createMeters, createKeys, drawMeters, drawLoud, drawKeys, noteName } from './meters.js';
+import { createRoll, drawRoll, ROLL_BARS, LAYERS as ROLL_LAYERS } from './roll.js';
 
 const KEY = 'backtrack-desk';
 // Hear (app.js): the same button as Setup ▸ Drone's, so one handler and one look
@@ -1128,16 +1129,18 @@ function viewMenu(id){
 
 // ---- Output (2026-12-21, David chose the Waveform, then asked for the other two: "I want to be able to switch between
 //      the three visuals quickly!"): what the speakers get, read only. Waveform · Meters · Keys on one switch (and a
-//      sideways swipe on the picture); the strip's row (On the strip) shows the one chosen. ----
+//      sideways swipe on the picture); the strip's row (On the strip) shows the one chosen. The fourth, MIDI (the same
+//      evening: "a read only MIDI widget that displays the midi and drum beats"), is the notes behind the sound (roll.js). ----
 const dbText = v => v === -Infinity || v < -99 ? '–' : `${v > -0.05 ? '0.0' : v.toFixed(1).replace('-', '−')} dB`;
 const luText = v => v === -Infinity || v < -69 ? '–' : `${v.toFixed(1).replace('-', '−')}`;
-const SVIEWS = [['wave', 'Waveform'], ['meters', 'Meters'], ['keys', 'Keys']];
+const SVIEWS = [['wave', 'Waveform'], ['meters', 'Meters'], ['keys', 'Keys'], ['midi', 'MIDI']];
 const SNOTES = {
   wave: 'Read only. Drawn from the last step before the speakers: after the effects, Tape and the Output EQ. A page is 8 bars; the page before stays faint until the playhead passes.',
   meters: 'Read only, from the same last step, left and right. Bars: average solid, peak lighter, the tick the loudest of 2 s. LUFS is K-weighted loudness (close to BS.1770); since play counts from the start, or from choosing Meters.',
-  keys: 'Read only, from the same last step: the sound folded onto the keys, a bar per semitone at your A, the loudest notes named. Overtones show as well as the notes played.'
+  keys: 'Read only, from the same last step: the sound folded onto the keys, a bar per semitone at your A, the loudest notes named. Overtones show as well as the notes played.',
+  midi: 'Read only: the notes as BackTrack plays them. Solid has played, faint is coming. A taller drum mark is a louder hit; muted layers are left out.'
 };
-function outputPanel(scope, meters, keys){
+function outputPanel(scope, meters, keys, roll){
   const box = el('div', 'dpanel dout'); box.dataset.pane = 'out';
   const view = () => SVIEWS.some(v => v[0] === store.scopeView) ? store.scopeView : 'wave';
   const head = el('div', 'dphead'), title = el('b', null, 'What you hear'), pin = el('button', 'dchip', 'On the strip');
@@ -1170,13 +1173,23 @@ function outputPanel(scope, meters, keys){
   const bal = el('div', 'dsbal'), bals = [['low', 'Low'], ['mid', 'Mid'], ['high', 'High']].map(([k, n]) => {
     const d = el('div'), bar = el('i', 'sw-' + k), v = el('b'); d.append(el('small', null, n), v, el('span', 'dsbar', null)); d.lastChild.append(bar); bal.append(d); return [bar, v]; });
   kv.append(kcv, top, bal);
+  // MIDI
+  const nv = el('div', 'dsv'); nv.dataset.v = 'midi';
+  const ncv = el('canvas', 'dscope droll'); ncv.setAttribute('role', 'img');
+  const nbars = el('div', 'dchips drbars'); nbars.setAttribute('role', 'group'); nbars.setAttribute('aria-label', 'Bars on a page');
+  const barsNow = () => ROLL_BARS.includes(store.rollBars) ? store.rollBars : 4;
+  const nbarb = ROLL_BARS.map(n => { const b = el('button', 'dchip', n + ' bars'); b.type = 'button'; b.dataset.n = n;
+    b.addEventListener('click', () => { store.rollBars = n; keepStore(); track('desk', { what:'rollbars', tab:String(n) }); sync(); draw(true); }); nbars.append(b); return b; });
+  const nl = el('dl', 'drlist'), nwords = {};
+  for(const [k, n] of ROLL_LAYERS){ const t = el('dt'); t.append(el('i', 'sr-' + k), n); nwords[k] = el('dd'); nl.append(t, nwords[k]); }
+  nv.append(ncv, nbars, nl);
   const note = el('p', 'dread');
-  box.append(head, seg, wv, mv, kv, note);
-  // a sideways swipe on a picture steps through the three
-  for(const c of [cv, mcvb, lcv, kcv]){ let x0 = null, y0 = 0;
+  box.append(head, seg, wv, mv, kv, nv, note);
+  // a sideways swipe on a picture steps through them
+  for(const c of [cv, mcvb, lcv, kcv, ncv]){ let x0 = null, y0 = 0;
     c.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
     c.addEventListener('pointerup', e => { if(x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
-      if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5){ const i = SVIEWS.findIndex(v => v[0] === view()); setView(SVIEWS[(i + (dx < 0 ? 1 : 2)) % 3][0], 'swipe'); } });
+      if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5){ const i = SVIEWS.findIndex(v => v[0] === view()); setView(SVIEWS[(i + (dx < 0 ? 1 : SVIEWS.length - 1)) % SVIEWS.length][0], 'swipe'); } });
     c.addEventListener('pointercancel', () => { x0 = null; }); c.style.touchAction = 'pan-y'; }
   // the strip's row
   const mini = el('div', 'dscopes'), mcv = el('canvas', 'dscope dscopem'), mpk = el('span', 'dspk');
@@ -1207,6 +1220,11 @@ function outputPanel(scope, meters, keys){
       mpk.textContent = m.live ? luText(m.mom) + ' LUFS' : '– LUFS';
       const words = !m.live ? 'Nothing heard yet' : `left peak ${dbText(m.pkDb[0])}, right ${dbText(m.pkDb[1])}, ${luText(m.mom)} LUFS now, ${luText(m.int)} since play`;
       mcvb.setAttribute('aria-label', 'Output meters: ' + words); mcv.setAttribute('aria-label', 'Output meters: ' + words); lcv.setAttribute('aria-label', 'Loudness over the page'); }
+    else if(v === 'midi'){ const t = roll.words(R), s = roll.state(), put = (e, x) => { if(e.textContent !== x) e.textContent = x; };
+      for(const [k] of ROLL_LAYERS){ put(nwords[k], t[k]); nwords[k].classList.toggle('off', t[k] === 'off'); }
+      put(mpk, (s.chords.filter(c => c.at <= s.bar - s.page * s.bars).pop() || { text:'–' }).text);
+      const words = `Notes, ${s.bars} bars. ` + ROLL_LAYERS.map(([k, n]) => `${n}: ${t[k]}`).join('. ');
+      for(const c of [ncv, mcv]) if(c.getAttribute('aria-label') !== words) c.setAttribute('aria-label', words); }
     else { const k = keys.state(), names = k.top.map(([m]) => noteName(m, pcName));
       top.textContent = !k.live ? 'Plays while the groove plays.' : names.length ? 'Loudest: ' + names.join(' · ') : 'Nothing loud enough to name.';
       bals.forEach(([bar, b], i) => { const x = [k.low, k.mid, k.high][i]; b.textContent = k.live ? Math.round(x * 100) + '%' : '–'; bar.style.width = (k.live ? x * 100 : 0) + '%'; });
@@ -1220,23 +1238,29 @@ function outputPanel(scope, meters, keys){
       if(tab) drawScope(cv, scope, { labels: labelsFor(p, R), force });
       if(strip) drawScope(mcv, scope, { small:true, force }); }
     else if(v === 'meters'){ if(tab){ drawMeters(mcvb, meters); const c = meters.state().col; if(force || c !== loudCol){ loudCol = c; drawLoud(lcv, meters); } } if(strip) drawMeters(mcv, meters, { small:true }); }
+    else if(v === 'midi'){ if(!playing()) roll.read(null, null, null, null, barsNow()); if(tab) drawRoll(ncv, roll); if(strip) drawRoll(mcv, roll, { small:true }); }
     else { if(tab) drawKeys(kcv, keys, { pcName }); if(strip) drawKeys(mcv, keys, { small:true }); }
     if(force || t - lastNums > 250){ lastNums = t; numbers(); }
   }
   // per frame while playing: the waveform always reads (cheap, so its page is whole when you come back to it); Meters
   // reads while chosen (it builds the left/right tap); Meters reads up to 30 times a second (the analysers hold 43 ms, so nothing is missed), Keys 10 times a second, only while it shows.
+  const playing = () => document.body.dataset.running === 'true' && S.mode === 'groove' && clock.live && clock.tl;
+  let rollAt = 0, rollBar = null;
   const frame = (w, r) => { R = r; const v = view();
     const moved = scope.read(w, clock.t0);
     if(v === 'wave'){ if(moved) draw(false); return; }
     const t = performance.now();
+    if(v === 'midi'){ if(t - rollAt < 30 || !clock.live || !(tabShows() || stripShows())) return; rollAt = t; if(roll.read(w, clock.t0, clock.tl, r, barsNow()) || w.bar !== rollBar){ rollBar = w.bar; lastNums = 0; } draw(false); return; }
     if(v === 'meters'){ if(t - lastKeys < 33) return; lastKeys = t; if(meters.read(w, clock.t0) && (tabShows() || stripShows())) draw(false); return; }
     if(t - lastKeys < 100 || !(tabShows() || stripShows())) return; lastKeys = t;
     if(keys.read(+S.a4 || 440)) draw(false); };
   const sync = () => { pin.setAttribute('aria-pressed', !!store.scopeStrip); mini.hidden = !store.scopeStrip; const v = view();
     for(const b of segb) b.setAttribute('aria-pressed', b.dataset.v === v);
-    for(const d of [wv, mv, kv]) d.hidden = d.dataset.v !== v;
-    mini.dataset.v = v; note.textContent = SNOTES[v]; };
-  for(const c of [cv, mcv, mcvb, lcv, kcv]) new ResizeObserver(() => draw(true)).observe(c);
+    for(const b of nbarb) b.setAttribute('aria-pressed', +b.dataset.n === barsNow());
+    for(const d of [wv, mv, kv, nv]) d.hidden = d.dataset.v !== v;
+    mini.dataset.v = v; note.textContent = SNOTES[v];
+    if(v === 'midi' && !playing()){ R = null; draw(false); } };   // stopped: the first page of what play would start
+  for(const c of [cv, mcv, mcvb, lcv, kcv, ncv]) new ResizeObserver(() => draw(true)).observe(c);
   sync();
   return { node:box, mini, frame, sync, draw, onOpen: f => { showOut = f; } };
 }
@@ -1290,7 +1314,7 @@ export function initDesk(){
   const chans = CHANNELS.map(channel); const meter = mixMeter(() => { track('desk', { what:'tab', tab:'out', via:'mixer' }); openOut(); }); mix.append(...chans.map(c => c.node), meter.node);
   const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel(), cpad = chordsPanel({ store, keepStore, track });
   const drum = drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode });
-  const out = outputPanel(createScope(), createMeters(), createKeys());
+  const out = outputPanel(createScope(), createMeters(), createKeys(), createRoll());
   panels.append(cpad.node, drum.node, mix, tape.node, drone.node, vowel.node, out.node);
   if(!store.nseen){ store.tabs = withNoise(store.tabs); store.nseen = 1; }   // tabs chosen before there was a Noise tab get it once
   let shown = shownTabs(store.tabs), editing = false;
