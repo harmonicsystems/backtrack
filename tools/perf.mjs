@@ -36,6 +36,7 @@ const SCENARIOS = [
   ['playing desk output',        '?p=c96-C/ys/pmi',                70, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true}' } }],
   ['playing desk meters',        '?p=c96-C/ys/pmi',                80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true,"scopeView":"meters"}' } }],
   ['playing desk keys',          '?p=c96-C/ys/pmi',                80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true,"scopeView":"keys"}' } }],
+  ['playing desk midi',          '?p=c96-C/ys/pmi/arup/lplain',                80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true,"scopeView":"midi"}' } }],
   ['playing tape grain',         '?p=c96-C/ys/ext',               100, { play:true }],
   ['playing tape on the desk',   '?p=c96-C/ys/ext',                40, { play:true, ls:DESK }],
   ['playing everything',         '?p=c96-C/ys/pmi/eh/ext/vah/arup/lplain', 100, { play:true }],
