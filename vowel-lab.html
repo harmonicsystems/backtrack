@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vowel lab</title>
+<meta name="description" content="Hear and compare the vowels of fourteen languages and eight accents of English on one chart, from published measurements of real speakers.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Vowel lab">
+<meta property="og:description" content="Hear and compare the vowels of fourteen languages and eight accents of English on one chart.">
+<meta property="og:image" content="https://harmonicsystems.github.io/backtrack/icons/vowel-lab-card.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A vowel chart with the outlines of Swedish and Spanish vowels over each other">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* The app's tokens (as about.html). --s0 … --s3: the four sets a chart can hold; each also has its own dot shape. */
+:root{
+  color-scheme:light dark; --font:'Inter',system-ui,-apple-system,sans-serif;
+  --primary:#326AB2; --primary-soft:#EAF0F6; --on-primary:#FFFFFF;
+  --bg:#FBFBFC; --bg-raised:#F3F4F6; --surface:#FFFFFF; --text:#212426; --text-muted:#62676E; --line:#DADCDF;
+  --s0:#326AB2; --s1:#B93D2F; --s2:#1F7A5C; --s3:#8A5E1E;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="night"]){
+  --primary:#6F9BD6; --primary-soft:#1B2638; --on-primary:#0B1220;
+  --bg:#121417; --bg-raised:#181B1F; --surface:#1A1C20; --text:#E4E6EA; --text-muted:#9DA2AA; --line:#343940;
+  --s0:#6F9BD6; --s1:#E5806F; --s2:#5DB594; --s3:#D3A254;
+}}
+:root[data-theme="night"]{
+  color-scheme:dark; --primary:#E0604D; --primary-soft:#2A0F0C; --on-primary:#1A0300;
+  --bg:#070404; --bg-raised:#0E0707; --surface:#100808; --text:#F07A66; --text-muted:#DB5745; --line:#4A1F19;
+  --s0:#F07A66; --s1:#FFB3A3; --s2:#DB5745; --s3:#FF8F4D;
+}
+*{ box-sizing:border-box; min-width:0; }
+html{ background:var(--bg); color:var(--text); font:16px/1.5 var(--font); -webkit-text-size-adjust:100%; }
+body{ margin:0; padding:max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+a{ color:var(--primary); }
+button, select{ font:inherit; color:inherit; } button{ cursor:pointer; }
+:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+.page{ max-width:1180px; margin:0 auto; }
+.top{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.back{ padding:8px 0; text-decoration:none; font-weight:500; }
+.btn{ min-height:44px; padding:0 16px; border-radius:22px; border:1px solid var(--line); background:var(--surface); font-weight:600; font-size:15px; white-space:nowrap; }
+.btn.main{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+h1{ font-size:32px; line-height:1.1; letter-spacing:-.03em; margin:4px 0 4px; }
+h2{ font-size:22px; line-height:1.2; letter-spacing:-.02em; margin:0 0 4px; }
+p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font-size:14px; }
+.lede{ max-width:60ch; color:var(--text-muted); margin-bottom:14px; }
+.lab{ display:grid; gap:14px; }
+.bar{ display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; }
+.seg{ display:inline-grid; grid-auto-flow:column; grid-auto-columns:1fr; background:var(--bg-raised); border-radius:12px; padding:3px; }
+.seg button{ min-height:40px; padding:0 13px; border:0; border-radius:9px; background:none; color:var(--text-muted); font-size:15px; font-weight:500; white-space:nowrap; }
+.seg [aria-pressed=true]{ background:var(--surface); color:var(--text); font-weight:600; box-shadow:0 0 0 1px var(--line); }
+.stage{ position:relative; background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; height:min(96vw, 58vh, 470px); min-height:320px; }
+#chart{ display:block; width:100%; height:100%; touch-action:none; cursor:crosshair; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#chart text{ font-family:var(--font); } #chart .edge{ font-size:12.5px; font-weight:500; fill:var(--text-muted); } #chart .tick{ font-size:11.5px; fill:var(--text-muted); }
+#chart .gr{ stroke:var(--line); stroke-width:1; opacity:.6; }
+#chart .hull{ fill:var(--c); fill-opacity:.06; stroke:var(--c); stroke-opacity:.55; stroke-width:1.5; stroke-linejoin:round; } #chart .hull.am{ fill:none; stroke-dasharray:4 5; stroke-opacity:.5; }
+#chart .v{ outline:none; } #chart .v .m{ fill:var(--c); stroke:var(--surface); stroke-width:1.5; } #chart .v text{ fill:var(--c); font-weight:600; paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; } #chart .v .w{ fill:var(--text-muted); font-weight:400; }
+#chart .ring{ fill:none; stroke:var(--text); stroke-width:2; } #chart .v:focus-visible .m{ stroke:var(--text); stroke-width:3; } #chart .lead{ stroke:var(--c); stroke-width:1; opacity:.5; }
+#chart .v.on .m{ stroke:var(--text); stroke-width:3; } #chart .here{ fill:none; stroke:var(--text); stroke-width:2.5; }
+.card{ background:var(--bg-raised); border-radius:16px; padding:14px; display:grid; gap:10px; }
+.chead{ display:grid; grid-template-columns:auto 1fr auto; gap:0 14px; align-items:center; } .chead .sym{ font-size:44px; line-height:1; font-weight:600; min-width:44px; text-align:center; }
+.chead b{ font-size:17px; } .chead span{ display:block; } .chead .hz{ font-size:14px; font-variant-numeric:tabular-nums; color:var(--text-muted); }
+.round{ width:48px; height:48px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; } .round svg, .pl svg{ width:13px; height:14px; fill:currentColor; }
+#spec{ display:block; width:100%; height:110px; } #spec text{ font:500 12px var(--font); fill:var(--text-muted); } #spec .st{ stroke:var(--primary); stroke-width:2.5; stroke-linecap:round; } #spec .env{ fill:none; stroke:var(--text-muted); stroke-width:1.5; stroke-dasharray:4 3; } #spec .ax{ stroke:var(--line); }
+.near{ display:flex; flex-wrap:wrap; gap:8px; } .near button, .chips button{ min-height:44px; padding:4px 13px; border-radius:14px; border:1px solid var(--line); background:var(--surface); text-align:left; font-size:15px; line-height:1.25; } .near small{ display:block; font-size:13px; color:var(--text-muted); }
+.near b{ color:var(--c); }
+.shown{ display:grid; gap:8px; } .set{ display:grid; grid-template-columns:22px 1fr auto auto; gap:8px; align-items:center; border:1px solid var(--line); border-radius:14px; padding:6px 6px 6px 12px; background:var(--surface); }
+.set b{ display:block; font-size:16px; line-height:1.25; } .set small{ display:block; font-size:13px; color:var(--text-muted); line-height:1.3; } .set svg.k{ width:18px; height:18px; fill:var(--c); }
+.pl, .rm{ min-height:44px; border-radius:22px; border:1px solid var(--line); background:var(--surface); font-size:15px; font-weight:600; } .pl{ display:inline-flex; align-items:center; gap:7px; padding:0 14px 0 12px; } .pl svg{ width:11px; height:12px; fill:var(--primary); } .pl.on{ background:var(--primary); color:var(--on-primary); } .pl.on svg{ fill:currentColor; }
+.rm{ width:44px; border-color:transparent; font-size:20px; font-weight:400; color:var(--text-muted); }
+.chips{ display:flex; flex-wrap:wrap; gap:8px; } .chips button{ min-width:44px; } .chips .big{ font-size:19px; font-weight:600; text-align:center; } .chips [aria-pressed=true]{ background:var(--primary-soft); border-color:var(--primary); }
+.sec{ margin-top:30px; } .sec > p{ color:var(--text-muted); margin-bottom:12px; max-width:65ch; }
+.sorts{ display:flex; gap:8px; align-items:center; margin:0 0 10px; } .sorts select{ min-height:44px; border-radius:12px; border:1px solid var(--line); background:var(--surface); padding:0 10px; font-size:16px; max-width:100%; }
+.grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; } .gh{ grid-column:1 / -1; font-size:15px; font-weight:600; margin:6px 0 -2px; }
+.tile{ display:grid; grid-template-columns:52px 1fr; gap:10px; align-items:center; text-align:left; border:1px solid var(--line); border-radius:14px; padding:8px 10px; background:var(--surface); min-height:64px; } .tile svg{ width:52px; height:44px; overflow:visible; } .tile path{ fill:var(--c, var(--text-muted)); fill-opacity:.12; stroke:var(--c, var(--text-muted)); stroke-width:1.5; stroke-linejoin:round; } .tile circle{ fill:var(--c, var(--text-muted)); }
+.tile b{ display:block; font-size:15px; line-height:1.2; } .tile small{ font-size:13px; color:var(--text-muted); } .tile[aria-pressed=true]{ border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); }
+.try{ list-style:none; margin:10px 0 0; padding:0; border-top:1px solid var(--line); } .try a{ display:grid; grid-template-columns:1fr auto; gap:0 12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); text-decoration:none; color:var(--text); } .try b{ font-weight:600; } .try span{ grid-column:1; color:var(--text-muted); font-size:15px; } .try i{ grid-row:1 / span 2; grid-column:2; font-style:normal; color:var(--primary); }
+.nums{ overflow-x:auto; margin-top:8px; } table{ border-collapse:collapse; width:100%; font-size:15px; font-variant-numeric:tabular-nums; } th, td{ text-align:right; padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap; } th{ font-weight:600; } tr > :first-child, tr > :nth-child(2){ text-align:left; } caption{ text-align:left; font-weight:600; padding:16px 0 4px; }
+.src{ margin:0; padding:0; list-style:none; } .src li{ padding:9px 0; border-bottom:1px solid var(--line); font-size:15px; } .src span{ color:var(--text-muted); }
+#toast{ position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:calc(100vw - 32px); background:var(--text); color:var(--bg); border-radius:14px; padding:11px 16px; font-size:15px; font-weight:500; overflow-wrap:anywhere; } #toast:empty{ display:none; }
+[hidden]{ display:none !important; }
+@media (min-width:900px){
+  .lab{ grid-template-columns:minmax(0, 1.35fr) minmax(340px, 1fr); align-items:start; gap:20px; } .stage{ height:min(74vh, 640px); }
+  .left{ position:sticky; top:12px; }
+}
+@media (max-width:480px){ .bar{ gap:6px; flex-wrap:nowrap; } .seg{ grid-auto-columns:auto; } .seg button{ padding:0 8px; font-size:14px; } #sounds{ flex-wrap:nowrap; overflow-x:auto; margin:0 -16px; padding:2px 16px; scrollbar-width:none; } #sounds::-webkit-scrollbar{ display:none; } #sounds button{ flex:none; } }
+.left, .right{ display:grid; gap:12px; align-content:start; }
+@media (max-width:360px){ body{ padding-left:12px; padding-right:12px; } .seg button{ padding:0 5px; font-size:13px; } .bar{ gap:4px; } .chead .sym{ font-size:36px; min-width:36px; } .pl{ padding:0 10px; } }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="top"><a class="back" href="./" id="back">‹ BackTrack</a><button class="btn main" id="share" type="button">Share this view</button></div>
+<h1>Vowel lab</h1>
+<p class="lede">Every vowel is a place in the mouth. Tap one to hear it, or drag across the chart and listen to the mouth move.</p>
+<main>
+<div class="lab">
+ <div class="left">
+  <div class="bar"><div class="seg" id="mode" role="group" aria-label="What the chart shows"><button type="button" data-k="">Languages</button><button type="button" data-k="oo">One sound</button></div>
+   <div class="seg" id="who" role="group" aria-label="Voice"></div></div>
+  <div class="chips" id="sounds" role="group" aria-label="Sound" hidden></div>
+  <div class="stage"><svg id="chart" role="group" aria-label="Vowel chart: front vowels on the left, back on the right, mouth nearly closed at the top, open at the bottom"></svg></div>
+ </div>
+ <div class="right">
+  <section class="card" id="card" aria-live="polite" aria-label="The vowel chosen"></section>
+  <section class="shown" id="shown" aria-label="On the chart"></section>
+ </div>
+</div>
+
+<section class="sec"><h2>Try these</h2><ul class="try" id="try"></ul></section>
+
+<section class="sec" id="browse"><h2>Languages and accents</h2>
+<p>Tap to put one on the chart, up to four at a time. The shapes are all drawn to the same scale.</p>
+<div class="sorts"><label for="sort">Order</label><select id="sort"></select></div><p class="small" id="sortsay"></p>
+<div class="grid" id="grid"></div></section>
+
+<section class="sec"><h2>How to read it</h2>
+<p>Your voice is a buzz, and your mouth is a room that some parts of the buzz ring in. The two strongest ringing places are called F1 and F2, measured in hertz. Open your jaw and F1 rises. Push your tongue forward and F2 rises. Put those two numbers on a chart and you get a map of the mouth: tongue forward on the left, jaw open at the bottom.</p>
+<p>The voice here is synthesized from three such numbers per vowel, so it holds each one perfectly still. Real vowels move, and a language is more than its vowels. Lip rounding changes a third number, F3, which the chart can’t show but the sound has.</p></section>
+
+<section class="sec"><h2>The numbers</h2><p id="numsay"></p><div id="nums"></div></section>
+
+<section class="sec"><h2>Where they come from</h2>
+<p>Each language comes from one published study, and each study chose its own speakers, words and symbols. Read big differences as real and small ones with care. A handful of speakers from one city can’t stand for everyone who speaks a language.</p>
+<ul class="src" id="src"></ul></section>
+
+<section class="sec"><h2>Your own vowels</h2><p>The <a href="formant-lab.html">formant lab</a> puts your voice on the same kind of chart while you sing or talk. It uses the microphone and records nothing. This page never listens.</p></section>
+</main>
+<div id="toast" role="status"></div>
+</div>
+<script type="module">
+// The vowel lab (2026-12-22, David: "a more comprehensive vowel quadrilateral lab that I can share easily"). A page that
+// stands on its own: someone with only the link needs nothing else, and the address holds the view (js/vowelmap.js).
+// What it knows is in js/vowelmap.js, the voice in js/speech.js, the measurements and their sources in js/vowel.js.
+// Nothing plays or moves by itself.
+import { SETS, SORTS, setOf, vowelOf, traits, shapeOf, nearSets } from './js/vowel.js';
+import { WHO, mouth, makeSpeaker, speak, SAY } from './js/speech.js';
+import { MAX, bare, hz, setIdOf, span, place, unplace, outline, nearestIn, farWords, mouthOf, SOUNDS, soundOf, everywhere, notes, estimated, menOnly, readLink, writeLink, titleOf } from './js/vowelmap.js';
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if(cls) e.className = cls; if(html != null) e.innerHTML = html; if(tag === 'button') e.type = 'button'; return e; };   // (only this page's own text)
+const NS = 'http://www.w3.org/2000/svg', sv = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); if(txt != null) e.textContent = txt; return e; };
+const PLAY = '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 0.5L10.5 6L1 11.5Z"/></svg>', STOP = '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1.5H10V10.5H1Z"/></svg>';
+const st = readLink(location.search);
+let sort = '', free = null;                                                 // free: a place dragged to, not a vowel ([F1 F2 F3])
+
+/* ---------- sound: one thing at a time, on a context that closes when nothing has played for a while ---------- */
+let ctx = null, now = null, closer = 0;
+function engine(){
+  clearTimeout(closer);
+  if(ctx && ctx.state !== 'closed' && ctx.state !== 'interrupted') return ctx;
+  try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}   // iOS: play with the ringer switch off
+  return ctx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function light(id){ document.querySelectorAll('#chart .on').forEach(e => e.classList.remove('on')); if(id) $('chart').querySelector(`[data-v="${id}"]`)?.classList.add('on'); }
+function stop(){
+  if(!now) return; const n = now, t = ctx.currentTime; now = null; n.timers.forEach(clearTimeout);
+  n.g.gain.setTargetAtTime(0, t, .015); setTimeout(() => n.g.disconnect(), 200); n.voice?.end(t + .2); n.off?.(); light('');
+  closer = setTimeout(() => { if(!now && ctx){ ctx.close().catch(() => {}); ctx = null; } }, 5000);
+}
+function begin(off){ stop(); const c = engine(), me = now = { g:c.createGain(), timers:[], off }; me.g.connect(c.destination); return [c, me]; }
+async function sayAll(vs, off){                                             // vowels in turn, each lit as it sounds
+  const [c, me] = begin(off); try{ await c.resume(); }catch(e){} if(now !== me) return;
+  const { marks, dur } = speak(c, me.g, st.who, vs.map(v => hz(v, st.who)), c.currentTime + .06), late = 60 + 1000 * Math.min(.4, c.outputLatency || c.baseLatency || 0);
+  marks.forEach((m, i) => me.timers.push(setTimeout(() => light(vs[i][0]), late + m * 1000)));
+  me.timers.push(setTimeout(() => { if(now === me) stop(); }, late + dur * 1000 + 80));
+}
+const quiet = () => { stop(); clearTimeout(closer); if(ctx){ const c = ctx; ctx = null; setTimeout(() => c.close().catch(() => {}), 60); } };
+addEventListener('pagehide', quiet); document.addEventListener('visibilitychange', () => { if(document.hidden) quiet(); });
+function playButton(label, vs, cls = 'pl', aria = label){
+  const b = el('button', cls), face = on => { b.innerHTML = (on ? STOP : PLAY) + (on && label ? 'Stop' : label); b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Stop' : aria); };
+  face(false); b.addEventListener('click', () => { if(b.classList.contains('on')) return stop(); const list = vs(); sayAll(list, () => face(false)); face(true); }); return b;
+}
+
+/* ---------- what's on the chart ---------- */
+const colorOf = id => st.one ? (setOf(id).accent || id === 'en' ? 'var(--s1)' : 'var(--s0)') : `var(--s${Math.max(0, st.sets.indexOf(id))})`;
+const slotOf = id => st.one ? (setOf(id).accent || id === 'en' ? 1 : 0) : Math.max(0, st.sets.indexOf(id));
+const shown = () => st.one ? everywhere(st.one) : st.sets.flatMap(id => setOf(id).vowels);
+const SHAPE = [r => `M${-r} 0A${r} ${r} 0 1 0 ${r} 0A${r} ${r} 0 1 0 ${-r} 0Z`, r => `M${-r * .9} ${-r * .9}H${r * .9}V${r * .9}H${-r * .9}Z`, r => `M0 ${-r * 1.2}L${r * 1.15} ${r * .85}H${-r * 1.15}Z`, r => `M0 ${-r * 1.3}L${r * 1.3} 0L0 ${r * 1.3}L${-r * 1.3} 0Z`];
+const key = id => `<svg class="k" viewBox="-9 -9 18 18" aria-hidden="true"><path d="${SHAPE[slotOf(id)](6)}"/></svg>`;
+const nameOf = v => setOf(setIdOf(v)).name;
+const PAD = { l:44, r:24, t:34, b:34 };
+let W = 0, H = 0, pts = [];
+const XY = (f1, f2) => { const [x, y] = place(f1, f2, st.who); return [PAD.l + x * (W - PAD.l - PAD.r), PAD.t + y * (H - PAD.t - PAD.b)]; };
+const mc = document.createElement('canvas').getContext('2d');
+const wide = (t, px, wt = 600) => { mc.font = `${wt} ${px}px Inter, system-ui, sans-serif`; return mc.measureText(t).width; };
+function drawChart(){
+  const svg = $('chart'), had = document.activeElement?.closest?.('#chart .v')?.dataset.v; W = svg.clientWidth; H = svg.clientHeight; if(!W) return;
+  const S = span(st.who), g = [], ticks = [], line = (x1, y1, x2, y2, c = 'gr') => sv('line', { x1, y1, x2, y2, class:c });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  for(const f of [300, 400, 600, 800, 1000]) if(f > S.f1[0] && f < S.f1[1]){ const [, y] = XY(f, 1000); ticks.push([PAD.l - 6 - wide(String(f), 11.5, 400), y - 7, PAD.l - 5, y + 7]); g.push(line(PAD.l, y, W - PAD.r, y), sv('text', { x:PAD.l - 6, y:y + 4, class:'tick', 'text-anchor':'end' }, f)); }
+  for(const f of [600, 800, 1000, 1500, 2000, 3000]) if(f > S.f2[0] && f < S.f2[1]){ const [x] = XY(500, f); g.push(line(x, PAD.t, x, H - PAD.b), sv('text', { x, y:H - PAD.b + 15, class:'tick', 'text-anchor':'middle' }, f)); }
+  g.push(sv('text', { x:PAD.l, y:20, class:'edge' }, '‹ tongue forward'), sv('text', { x:W - PAD.r, y:20, class:'edge', 'text-anchor':'end' }, 'tongue back ›'),
+    sv('text', { x:PAD.l + (W - PAD.l - PAD.r) / 2, y:H - 5, class:'edge', 'text-anchor':'middle' }, 'jaw open'), sv('text', { x:7, y:H - 5, class:'tick' }, 'Hz'));
+  const hull = (id, c, cls) => { const P = outline(id, st.who).map(([x, y]) => [PAD.l + x * (W - PAD.l - PAD.r), PAD.t + y * (H - PAD.t - PAD.b)]); return sv('path', { d:'M' + P.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z', class:'hull ' + cls, style:`--c:${c}` }); };
+  if(st.one) g.push(hull('en', 'var(--text-muted)', 'am')); else for(const id of st.sets) g.push(hull(id, colorOf(id), ''));
+  // the dots, then a label for each in the first free spot round it (with its word while there's room, else the symbol alone)
+  pts = shown().map(v => { const F = hz(v, st.who), [x, y] = XY(F[0], F[1]); return { v, x, y, F }; });
+  const R = 6.5, taken = [...ticks, ...pts.map(p => [p.x - R, p.y - R, p.x + R, p.y + R])];
+  const hit = b => b[0] < 2 || b[2] > W - 2 || b[1] < 24 || b[3] > H - PAD.b + 2 || taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+  const fit = (p, w, h, far) => { for(const d of far) for(const [ax, ay] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]){
+    const cx = p.x + ax * (R + d + w / 2) * (ax && ay ? .8 : 1), cy = p.y + ay * (R + d + h / 2), b = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]; if(!hit(b)){ taken.push(b); return [cx - w / 2, cy, Math.hypot(cx - p.x, cy - p.y) > R + d + Math.max(w, h) / 2 + 4 || d > 6]; } } return null; };
+  const n = st.sets.length, order = [...pts].sort((a, b) => (b.v[0] === st.v) - (a.v[0] === st.v)), lab = new Map();
+  for(const p of order){
+    const sym = st.one ? nameOf(p.v) : p.v[2], word = st.one ? '' : p.v[3], px = st.one ? 12.5 : 18, w = wide(sym, px), ww = word ? wide(word, 12, 400) + 5 : 0, h = st.one ? 15 : 19;
+    let at = !st.one && (n < 3 || p.v[0] === st.v) ? fit(p, w + ww, h, [p.v[0] === st.v ? 7 : 3]) : null, on = !!at;
+    if(!at) at = fit(p, w, h, st.one ? [2, 9, 20, 34] : [2, 8, 16]);
+    if(at) lab.set(p, { at, sym, word: on ? word : '', px, w });
+  }
+  for(const p of pts){
+    const id = setIdOf(p.v), G = sv('g', { class:'v', 'data-v':p.v[0], tabindex:0, role:'button', 'aria-label':`${nameOf(p.v)} ${p.v[2]}, as in ${p.v[3]}`, style:`--c:${colorOf(id)}` }), L = lab.get(p);
+    if(L){ if(L.at[2]) G.append(sv('line', { x1:p.x, y1:p.y, x2:Math.max(L.at[0], Math.min(L.at[0] + L.w, p.x)), y2:L.at[1], class:'lead' }));
+      G.append(sv('text', { x:L.at[0], y:L.at[1] + L.px * .35, 'font-size':L.px }, L.sym)); if(L.word) G.append(sv('text', { x:L.at[0] + L.w + 5, y:L.at[1] + L.px * .35, 'font-size':12, class:'w' }, L.word)); }
+    if(p.v[0] === st.v) G.append(sv('circle', { cx:p.x, cy:p.y, r:R + 5, class:'ring' }));
+    G.append(sv('path', { d:SHAPE[slotOf(id)](R - 1), transform:`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`, class:'m' })); g.push(G);
+  }
+  g.push(sv('circle', { r:12, class:'here', id:'here', ...(free ? { cx:XY(...free)[0], cy:XY(...free)[1] } : { visibility:'hidden' }) }));
+  svg.replaceChildren(...g); if(had) svg.querySelector(`[data-v="${had}"]`)?.focus();
+}
+
+/* ---------- a tap says a vowel; a drag holds the voice and moves the mouth ---------- */
+{ const svg = $('chart'); let drag = null;
+  // the page may be turned or scaled, so the finger's place is read in the chart's own units
+  const at = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  const near = (x, y) => { let b = null; for(const p of pts){ const d = Math.hypot(p.x - x, p.y - y); if(d < 26 && (!b || d < b.d)) b = { p, d }; } return b && b.p; };
+  svg.addEventListener('pointerdown', e => {
+    if(!e.isPrimary || e.button) return; svg.setPointerCapture(e.pointerId); const [x, y] = at(e), label = e.target.closest?.('.v'), p = label ? pts.find(q => q.v[0] === label.dataset.v) : near(x, y);
+    drag = { x, y, p, moved:false, id:e.pointerId }; e.preventDefault();
+  });
+  const go = (x, y) => { const F = unplace((x - PAD.l) / (W - PAD.l - PAD.r), (y - PAD.t) / (H - PAD.t - PAD.b), st.who); free = F; const [hx, hy] = XY(F[0], F[1]), h = $('here'); h.setAttribute('cx', hx); h.setAttribute('cy', hy); h.setAttribute('visibility', 'visible'); return F; };
+  const hold = F => { const [c, me] = begin(); const v = me.voice = makeSpeaker(c, me.g, st.who); c.resume().catch(() => {}); v.to(F, c.currentTime); v.on(c.currentTime + .02); };
+  svg.addEventListener('pointermove', e => {
+    if(!drag || e.pointerId !== drag.id) return; const [x, y] = at(e);
+    if(!drag.moved){ if(Math.hypot(x - drag.x, y - drag.y) < 8) return; drag.moved = true; st.v = ''; svg.querySelector('.ring')?.remove(); hold(go(x, y)); }
+    else { const F = go(x, y); if(now?.voice) now.voice.to(F, ctx.currentTime, .03); }
+    if(!drag.q){ drag.q = requestAnimationFrame(() => { if(drag) drag.q = 0; drawCard(); }); }
+  });
+  const up = e => { if(!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
+    if(d.moved){ stop(); save(); drawCard(); return; }
+    if(e.type === 'pointercancel') return;
+    if(d.p) pick(d.p.v, true); else { st.v = ''; const F = go(d.x, d.y); const [c, me] = begin(); c.resume().then(() => { if(now === me){ speak(c, me.g, st.who, [F], c.currentTime + .03); me.timers.push(setTimeout(() => { if(now === me) stop(); }, SAY * 1000 + 300)); } }); svg.querySelector('.ring')?.remove(); save(); drawCard(); } };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  svg.addEventListener('keydown', e => { const v = e.target.closest('.v'); if(v && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); pick(vowelOf(v.dataset.v), true); } });
+}
+function pick(v, sound){ st.v = v[0]; free = null; save(); drawChart(); drawCard(); drawSounds(); if(sound) sayAll([v]); }
+
+/* ---------- the vowel chosen: its symbol, its numbers, the buzz as the mouth lets it through, its neighbours ---------- */
+function spectrum(F){
+  const w = Math.max(240, $('card').clientWidth - 28), h = 110, top = st.who === 'm' ? 4000 : st.who === 'w' ? 4600 : 5000, X = f => 4 + f / top * (w - 8), dB = f => 20 * Math.log10(mouth(F, st.who, f)), base = h - 20;
+  const f0 = WHO[st.who][2], src = f => -6 * Math.log2(f / f0), hs = []; for(let f = f0; f < top; f += f0) hs.push([f, dB(f) + src(f)]);
+  const env = []; for(let f = f0; f <= top; f += 25) env.push([f, dB(f) + src(f)]); const max = Math.max(...env.map(p => p[1])), Y = d => Math.min(base, base - (d - max + 54) / 54 * (base - 18));
+  const s = sv('svg', { id:'spec', viewBox:`0 0 ${w} ${h}`, role:'img', 'aria-label':`The voice’s harmonics after the mouth: strongest near ${F[0]} and ${F[1]} hertz` });
+  s.append(sv('line', { x1:0, x2:w, y1:base, y2:base, class:'ax' })); for(let f = 1000; f < top; f += 1000) s.append(sv('text', { x:X(f), y:h - 5, 'text-anchor':'middle' }, f / 1000 + (f === 1000 ? ' kHz' : '')));
+  for(const [f, d] of hs) if(Y(d) < base - 1) s.append(sv('line', { x1:X(f), x2:X(f), y1:base, y2:Y(d), class:'st' }));
+  const seen = env.findLastIndex(p => Y(p[1]) < base); s.append(sv('path', { class:'env', d:'M' + env.slice(0, seen + 1).map(([f, d]) => X(f).toFixed(1) + ' ' + Y(d).toFixed(1)).join('L') }));
+  let last = -99; F.forEach((f, i) => { if(f > top) return; const x = Math.max(X(f), last + 21); last = x; s.append(sv('text', { x, y:Math.max(11, Y(dB(f) + src(f)) - 6), 'text-anchor':'middle' }, 'F' + (i + 1))); }); return s;
+}
+function drawCard(){
+  const card = $('card'), v = vowelOf(st.v), F = v ? hz(v, st.who) : free; card.replaceChildren();
+  if(!F){ card.append(el('p', 'muted', st.one ? 'Every dot is one language’s version of this sound. Tap one, or play them all from the front of the mouth to the back.' : 'Tap a dot to hear a vowel and see what the mouth is doing. Drag anywhere for the places in between.')); return; }
+  const head = el('div', 'chead'), nums = `<span class="hz">F1 ${F[0]} · F2 ${F[1]} · F3 ${F[2]} Hz${v && estimated(v, st.who) ? ' (estimated)' : ''}</span>`;
+  if(v){ const id = setIdOf(v); head.append(el('div', 'sym', v[2]), el('div', '', `<b>${nameOf(v)}</b> <span style="display:inline">as in <b lang="${id.length === 2 ? id : 'en'}">${v[3]}</b></span><span class="small">${mouthOf(v[2])}</span>${nums}`), playButton('', () => [v], 'round', 'Play it again')); head.querySelector('.sym').style.color = colorOf(id); }
+  else { const best = st.sets.map(id => ({ id, ...nearestIn(F, id, st.who) })).sort((a, b) => a.d - b.d)[0]; head.append(el('div', 'sym', '·'), el('div', '', `<b>In between</b><span class="small">Nearest here: ${setOf(best.id).name} ${best.v[2]}, ${farWords(best.d)}</span>${nums}`)); }
+  card.append(head, spectrum(F));
+  if(v && !st.one && st.sets.length > 1){
+    const row = el('div', 'near'); for(const id of st.sets) if(id !== setIdOf(v)){ const n = nearestIn(F, id, st.who), b = playButton('', () => [v, n.v], '', `Play ${v[2]}, then ${setOf(id).name} ${n.v[2]}`); b.className = ''; b.style.setProperty('--c', colorOf(id));
+      const face = `then <b>${setOf(id).name} ${n.v[2]}</b><small>${farWords(n.d)}</small>`; b.innerHTML = face; new MutationObserver(() => { if(!b.querySelector('small')) b.innerHTML = face; }).observe(b, { childList:true }); row.append(b); }
+    card.append(el('p', 'small muted', 'Hear it, then its nearest neighbour:'), row);
+  }
+  if(v && st.one){ const id = setIdOf(v), b = el('button', 'btn', `All of ${setOf(id).name}’s vowels`); b.addEventListener('click', () => { st.sets = id === 'en' ? ['en'] : ['en', id]; st.one = ''; all(); }); card.append(b); }
+}
+
+/* ---------- what's shown, one sound, and the browser ---------- */
+const around = id => { const vs = setOf(id).vowels.map(v => ({ v, p:place(...hz(v, st.who).slice(0, 2), st.who) })), cx = vs.reduce((a, q) => a + q.p[0], 0) / vs.length, cy = vs.reduce((a, q) => a + q.p[1], 0) / vs.length;   // front and close first, down the front and up the back
+  const ang = q => (Math.atan2(cx - q.p[0], cy - q.p[1]) + 4 * Math.PI) % (2 * Math.PI), first = Math.min(...vs.filter(q => q.p[0] < cx && q.p[1] < cy).map(ang)); return vs.sort((a, b) => (ang(a) - first + 4 * Math.PI) % (2 * Math.PI) - (ang(b) - first + 4 * Math.PI) % (2 * Math.PI)).map(q => q.v); };
+const byFront = () => everywhere(st.one).slice().sort((a, b) => hz(b, st.who)[1] - hz(a, st.who)[1]);
+function drawShown(){
+  const box = $('shown'); box.replaceChildren();
+  if(st.one){
+    const vs = byFront(), n = new Set(vs.map(setIdOf)).size, head = el('div', 'set'); head.style.gridTemplateColumns = '1fr auto'; head.append(el('div', '', `<b>${soundOf(st.one)[2]}</b><small>${n} of ${SETS.length} have it. Blue circles are languages, red squares are accents of English, the dashed line is American English.</small>`), playButton('Play all', byFront, 'pl', 'Play every version, front to back'));
+    if(document.documentElement.dataset.theme === 'night') head.querySelector('small').textContent = `${n} of ${SETS.length} have it. Circles are languages, squares are accents of English, the dashed line is American English.`;
+    const chips = el('div', 'chips'); for(const v of vs){ const b = el('button', '', `${nameOf(v)} <b>${v[2]}</b>`); b.setAttribute('aria-pressed', v[0] === st.v); b.addEventListener('click', () => pick(v, true)); chips.append(b); } box.append(head, chips); return;
+  }
+  for(const id of st.sets){ const L = setOf(id), r = el('div', 'set', key(id)); r.style.setProperty('--c', colorOf(id)); r.append(el('div', '', `<b>${L.name}</b><small>${L.vowels.length} vowels · ${L.src}</small>`), playButton('Play', () => around(id), 'pl', `Play ${L.name}’s vowels`));
+    const x = el('button', 'rm', '×'); x.setAttribute('aria-label', `Take ${L.name} off the chart`); x.disabled = st.sets.length < 2; x.style.visibility = x.disabled ? 'hidden' : ''; x.addEventListener('click', () => toggle(id)); r.append(x); box.append(r); }
+  const add = el('button', 'btn', st.sets.length < MAX ? 'Add a language or accent' : 'Change languages'); add.addEventListener('click', () => $('browse').scrollIntoView()); box.append(add);
+}
+function drawSounds(){
+  $('sounds').hidden = !st.one; if(st.one) $('sounds').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.one));
+  if(st.one) $('shown').querySelectorAll('.chips button').forEach((b, i) => b.setAttribute('aria-pressed', byFront()[i][0] === st.v));
+}
+for(const [id, syms, name] of SOUNDS){ const b = el('button', 'big', syms[0]); b.dataset.k = id; b.setAttribute('aria-label', name); b.addEventListener('click', () => { st.one = id; st.v = ''; all(); }); $('sounds').append(b); }
+const mini = id => { const s = shapeOf(id), P = ([x, y]) => `${(4 + x * 44).toFixed(1)} ${(4 + y * 36).toFixed(1)}`; return `<svg viewBox="0 0 52 44" aria-hidden="true"><path d="M${s.hull.map(P).join('L')}Z"/>${s.pts.map(p => { const [x, y] = P(p).split(' '); return `<circle cx="${x}" cy="${y}" r="1.7"/>`; }).join('')}</svg>`; };
+$('sort').append(...[['', 'By place'], ['near', 'Nearest to the first one shown'], ...SORTS.map(s => [s[0], s[1]])].map(([k, n]) => { const o = el('option', '', n); o.value = k; return o; }));
+$('sort').addEventListener('change', () => { sort = $('sort').value; drawGrid(); });
+function drawGrid(){
+  const g = $('grid'), S = SORTS.find(s => s[0] === sort); g.replaceChildren(); let say = S ? S[3] : '';
+  const tile = (id, sub) => { const L = setOf(id), b = el('button', 'tile', mini(id)), on = !st.one && st.sets.includes(id); b.append(el('span', '', `<b>${L.name}</b><small>${sub}</small>`)); b.setAttribute('aria-pressed', on); if(on) b.style.setProperty('--c', colorOf(id)); b.addEventListener('click', () => toggle(id)); return b; };
+  if(S) g.append(...SETS.map(L => [L.id, traits(L.id)]).sort((a, b) => S[2] * (a[1][sort] - b[1][sort])).map(([id, t]) => tile(id, S[4](t))));
+  else if(sort === 'near'){ const f = st.sets[0]; say = `The sets whose vowels sit closest to ${setOf(f).name}’s, on average.`; g.append(tile(f, 'the first one'), ...nearSets(f, SETS.length).map(([id, d]) => tile(id, d.toFixed(2)))); }
+  else for(const [t, L] of [['Languages', SETS.filter(L => !L.accent && L.id !== 'en')], ['English', SETS.filter(L => L.accent || L.id === 'en')]]) g.append(el('div', 'gh', t), ...[...L].sort((a, b) => a.name.localeCompare(b.name)).map(L => tile(L.id, L.vowels.length + ' vowels')));
+  $('sortsay').textContent = say; $('sortsay').hidden = !say;
+}
+function toggle(id){
+  if(st.one){ st.one = ''; st.sets = [id]; } else if(st.sets.includes(id)){ if(st.sets.length < 2) return toast('One language stays on the chart.'); st.sets = st.sets.filter(x => x !== id); }
+  else { if(st.sets.length === MAX){ toast(`${setOf(id).name} took ${setOf(st.sets[MAX - 1]).name}’s place. The chart holds four.`); st.sets = st.sets.slice(0, -1); } else toast(`${setOf(id).name} is on the chart.`); st.sets.push(id); }
+  if(st.v && !st.sets.includes(setIdOf(vowelOf(st.v)))) st.v = ''; all();
+}
+const TRY = [
+  ['?s=es.nl', 'Five vowels, or twelve', 'Spanish spreads five far apart. Dutch fits twelve into the same mouth.'],
+  ['?s=en.fr&v=fr-y', 'What the lips can do', 'French “su” is “si” with the lips rounded. English never uses it.'],
+  ['?s=en.ko&v=ko-ii', 'A vowel English doesn’t have', 'Korean 으: an “oo” with flat lips.'],
+  ['?s=sse.gla&v=gla-hood', 'Hood and who’d', 'In Glasgow they share almost one place. In London they part.'],
+  ['?one=oo', 'One “oo” in every language', 'The same symbol on paper, strung along the whole top of the chart.'],
+];
+for(const [q, b, s] of TRY){ const li = el('li'), a = el('a', '', `<b>${b}</b><span>${s}</span><i aria-hidden="true">›</i>`); a.href = q; a.addEventListener('click', e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); Object.assign(st, readLink(q)); all(); scrollTo(0, 0); if(st.v) sayAll([vowelOf(st.v)]); }); li.append(a); $('try').append(li); }
+
+function drawNums(){
+  const who = WHO[st.who][1].toLowerCase(), ids = st.one ? [] : st.sets; $('numsay').textContent = `In hertz, for a ${who}. A number marked ~ is estimated, not measured.`;
+  const tab = (cap, vs, first) => { const t = el('table'); t.append(el('caption', '', cap), el('thead', '', `<tr><th scope="col">${first ? 'Language' : 'Vowel'}</th><th scope="col">As in</th><th scope="col">F1</th><th scope="col">F2</th><th scope="col">F3</th></tr>`));
+    t.append(el('tbody', '', vs.map(v => { const F = hz(v, st.who), e = estimated(v, st.who) ? '~' : '', b3 = e || (['es', 'ja', 'wuu'].includes(setIdOf(v)) || setOf(setIdOf(v)).accent === 'bi' ? '~' : ''); return `<tr><th scope="row">${first ? nameOf(v) + ' ' : ''}${v[2]}</th><td>${v[3]}</td><td>${e}${F[0]}</td><td>${e}${F[1]}</td><td>${b3}${F[2]}</td></tr>`; }).join(''))); const d = el('div', 'nums'); d.append(t); return d; };
+  $('nums').replaceChildren(...(st.one ? [tab(soundOf(st.one)[2], byFront(), true)] : ids.map(id => tab(setOf(id).name, setOf(id).vowels))));
+}
+$('src').append(...SETS.map(L => el('li', '', `<b>${L.name}</b> <span>${L.src}. ${notes(L.id).join(' ')}</span>`)));
+
+/* ---------- the voice, the view, the link ---------- */
+$('who').append(...Object.keys(WHO).map(k => { const b = el('button', '', WHO[k][1]); b.dataset.k = k; b.addEventListener('click', () => { st.who = k; free = null; all(); if(st.v) sayAll([vowelOf(st.v)]); }); return b; }));
+$('mode').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || !!b.dataset.k === !!st.one) return; st.one = b.dataset.k; st.v = ''; all(); });
+function save(){ history.replaceState(null, '', location.pathname + writeLink(st)); document.title = titleOf(st) + ' · Vowel lab'; }
+function all(){
+  stop(); free = null; save(); $('mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.k === !!st.one)); $('who').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.who));
+  drawShown(); drawSounds(); drawChart(); drawCard(); drawGrid(); drawNums();
+}
+let gone = 0; function toast(t){ $('toast').textContent = t; clearTimeout(gone); gone = setTimeout(() => { $('toast').textContent = ''; }, 3500); }
+$('share').addEventListener('click', async () => {
+  const url = location.href, title = titleOf(st);
+  if(navigator.share){ try{ await navigator.share({ title, url }); return; }catch(e){ if(e.name === 'AbortError') return; } }
+  try{ await navigator.clipboard.writeText(url); toast('Link copied. It opens this exact view.'); }catch(e){ toast(url); }
+});
+new ResizeObserver(() => { const s = $('chart'); if(s.clientWidth !== W || s.clientHeight !== H){ drawChart(); drawCard(); } }).observe($('chart').parentElement);
+document.fonts?.ready.then(() => drawChart());
+all();
+</script>
+</body>
+</html>
