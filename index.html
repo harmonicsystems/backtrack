@@ -806,13 +806,12 @@ body:not([data-mode="groove"]) .lstack{display:none}
 :root[data-theme="dark"]{--ch-click:#9DA2AA; --ch-beat:#E8776C; --ch-bass:#D1A35E; --ch-drone:#6F9BD6; --ch-arp:#93AFCC; --lg-nl:#EE9A5E; --lg-ko:#5CC59C; --lg-tr:#DE7DBA; --lg-ja:#A893E3; --lg-fi:#5DB8CC; --lg-zh:#D6A63E; --lg-yue:#8D9CEB; --lg-wuu:#A3C45A; --lg-ru:#C99A7A}
 :root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48; --lg-nl:#D4503C; --lg-ko:#A8382A; --lg-tr:#F08070; --lg-ja:#C24A3A; --lg-fi:#E07462; --lg-zh:#B5402F; --lg-yue:#E8806C; --lg-wuu:#9E2F24; --lg-ru:#C85A45}
 :root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
-body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(#quick, #thumbs, .stage, .guide, #code){display:none}
-body:not([data-mode="groove"]) :is(#desk, #dstrip, #dfull, .focus, .dws){display:none}
-body:not([data-mode="noise"]) :is(#ndesk, #nstrip){display:none}
-:root[data-turn] :is(.desk, .dstrip, .focus){grid-column:2}
-.dws{flex:none; width:auto} .dws button{padding:6px 12px; font-size:14px}
-@media (max-width:380px){ .dws button{padding:5px 8px; font-size:13px} body.desk:is([data-mode="groove"], [data-mode="noise"]) .nav{gap:6px} body.desk:is([data-mode="groove"], [data-mode="noise"]) .logo{font-size:17px} body.desk:is([data-mode="groove"], [data-mode="noise"]) #night{padding-inline:8px} }
-:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{display:flex; flex-direction:column; min-height:calc(100dvh - 73px)}
+body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(#quick, #thumbs, #code), body.desk[data-mode="groove"] :is(.stage, .guide), body[data-redit] :is(.stage, .guide){display:none}   /* (Rest keeps the circle until its editor opens) */
+body:not([data-mode="groove"]) :is(#desk, #dstrip, #dfull, .focus){display:none}
+body:not([data-mode="noise"]) :is(#ndesk, #restbar){display:none}
+:root[data-turn] :is(.desk, .dstrip, .focus, .restbar){grid-column:2}
+:root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{display:flex; flex-direction:column; min-height:100dvh; padding-top:max(12px, env(safe-area-inset-top))}
+:root:not([data-turn]).homeapp body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{padding-top:calc(env(safe-area-inset-top) + 14px)}   /* a home-screen app: iOS blurs a band just under the status bar */
 :root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .dstrip{margin-top:auto}
 :root:not([data-turn]) body.desk[data-mode="groove"] .focus{flex:1 0 auto; align-content:space-evenly}
 .dhead{margin:0; font-size:14px; color:var(--text-muted); line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
@@ -866,23 +865,18 @@ body:not([data-mode="noise"]) :is(#ndesk, #nstrip){display:none}
 :root[data-turn] .focus .fstage{height:clamp(150px, min(42vh, 100vw - 190px), 300px)}
 .desk, .dstrip, .desk > *, .dpanels > *, .dmix > *, .dch > *, .drow > *, .dgrp > *{min-width:0}
 .desk{display:grid; gap:var(--sp-2); user-select:none; -webkit-user-select:none}
-/* v113, the top in one line and the source at the bottom (David's "B, chords low"): Groove ▾ · Desk | Focus · ⋯ over
-   the pad, then the Desk tabs, then the strip with what plays, the chords, key, tempo and play. Groove with the Desk only. */
-body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(.nav .logo, .nav .spacer, #modes, #night, #turn){display:none}
-.dmode, .dmore{display:none}
-body.desk:is([data-mode="groove"], [data-mode="noise"]) .dmode{display:flex; position:relative; flex:1 1 auto; min-width:0; align-items:center; gap:6px; min-height:40px; padding:0 12px; border:var(--border-w) solid var(--border-color); border-radius:var(--radius); background:var(--surface); font-weight:600; font-size:16px; transition:opacity .4s ease}
-.dmode::after{content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-2px) rotate(45deg); opacity:.7}
-.dmode select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
-.dmode.off{opacity:.45}
-body.desk:is([data-mode="groove"], [data-mode="noise"]) .dmore{display:block; position:relative}
-.dmorebtn{font-size:20px; line-height:1; letter-spacing:.05em}
-.dmenu{position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:grid; gap:4px; min-width:170px; padding:6px; background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:12px; box-shadow:var(--shadow-lg)}
-.dmenu[hidden]{display:none}
-.dmitem{min-height:44px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--text); font:inherit; font-weight:600; text-align:left}
+/* v150: no top row with the Desk on (David, "One button by your thumb"): the view button in the strip, and in Rest's
+   bar, opens this list upward. The Desk tabs, what plays, the chords, key, tempo and play are the strip's (v113). */
+body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(.nav, #modes){display:none}
+.dbtn.dview{position:relative; width:52px; flex:none; color:var(--primary-strong); border:1.5px solid var(--primary); display:inline-flex; align-items:center; justify-content:center; gap:5px}
+.dview i{width:6px; height:6px; border:solid currentColor; border-width:1.6px 0 0 1.6px; transform:translateY(2px) rotate(45deg)} .dview[aria-expanded="true"]{background:var(--primary-soft)}
+.dmenu{position:absolute; right:8px; bottom:calc(100% + 6px); z-index:20; display:grid; gap:2px; width:min(290px, 100% - 16px); overflow-y:auto; padding:6px; background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:14px; box-shadow:var(--shadow-lg)}
+.dmenu[hidden], .dmitem[hidden]{display:none}
+.dmenu hr{width:100%; margin:3px 0; border:0; border-top:var(--border-w) solid var(--border-color)}
+.dmitem{min-height:44px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--text); font:inherit; font-weight:600; text-align:left; display:flex; align-items:center; gap:12px; cursor:pointer}
+.dmitem svg{flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.dmitem small{margin-left:auto; font-size:13px; font-weight:400; color:var(--text-muted)}
 .dmitem[aria-pressed="true"]{background:var(--primary-soft); color:var(--primary-strong)}
-.dmitem[aria-pressed="true"]::after{content:" · on"; font-weight:400}
-body.desk:is([data-mode="groove"], [data-mode="noise"]) .nav{opacity:1}
-.homeapp .nav{padding-top:calc(env(safe-area-inset-top) + 14px)}   /* a home-screen app: iOS blurs a band just under the status bar */
 body[data-space="focus"] #dstrip > .dtabs{display:none}
 .dstrip > .dhead{font-size:13px; -webkit-line-clamp:1; padding:0 4px}
 .dstrip > .dprog{margin-bottom:2px}
@@ -890,7 +884,7 @@ body[data-space="focus"] .focus > .dhead, body[data-space="focus"] #focus-chords
 .dtabs{width:100%}
 .dpanel{background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:var(--radius-lg); padding:12px}
 .dpanel[hidden], .desk [hidden]{display:none}
-.dmix{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; padding:10px 6px}
+.dmix{display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px; padding:10px 6px}
 /* The Chords tab (cpad.js): steps, bars each, pads (or Guide's four columns), why, yours */
 .cpad{display:grid; gap:8px}
 body[data-dtab="chords"] #desk-chords{display:none}
@@ -1169,19 +1163,21 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .dval small{font-size:11px; font-weight:500; color:var(--text-muted)}
 .dkey{position:relative; display:grid; border-radius:8px} .dkey select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer}
 .dkey:focus-within{outline:2px solid var(--primary)} .dkey .dval{text-decoration:underline dotted var(--text-muted); text-underline-offset:4px}
-.dtune{flex:0 0 108px} .dsetup{width:auto; min-width:44px; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center; overflow:hidden; white-space:nowrap; justify-content:center}
-.dstrip .dgrp .dbtn{width:40px}
+.dtune{flex:0 0 108px} #dstrip .dsetup{font-size:0; gap:0; flex:0 0 40px; min-width:0; padding:0} .dsetup{width:auto; min-width:44px; padding:0 10px; font-size:14px; gap:5px; display:inline-flex; align-items:center; overflow:hidden; white-space:nowrap; justify-content:center}
+.dstrip .dgrp .dbtn{width:40px} #dstrip .dval{min-width:3ch}
 /* sized by the strip's own width, not the screen's: a home-screen shortcut can draw in the system font (wider than Inter) */
 @container dstrip (max-width:372px){ .drow{gap:4px} .dgrp .dbtn{width:36px} .dval{min-width:3ch} .dsetup{padding:0 8px} }
 @container dstrip (max-width:330px){ .drow > :is(.dref, .dsing, .dshuf){width:34px; min-width:34px; padding-inline:0} .drow{gap:5px} .dtune{flex-basis:82px} .dtune select{padding-left:6px; padding-right:16px; background-position:calc(100% - 10px) 55%, calc(100% - 5px) 55%} .dgrp .dbtn{width:34px} .dval{font-size:18px; min-width:3ch} .dsetup{font-size:0; gap:0; width:44px; padding:0} .dshuf{width:38px} .dgo{width:46px; height:46px}  .drow > .dsing{width:30px; min-width:30px} .dsetup{width:38px} }
+@container dstrip (max-width:372px){ .dstrip > .dtabs button{padding-inline:3px} }
+@container dstrip (max-width:330px){ .dstrip > .dtabs button{padding-inline:1px; font-size:12.5px} .dstrip .dbtn.dview{width:44px; gap:3px} }
 @media (max-width:384px){ .dmix{gap:2px; padding-inline:2px} } .dgenre{flex:1 1 auto; min-width:0}
 .dgo{flex:none; width:52px; height:52px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; cursor:pointer}
 .dgo svg{width:22px; height:22px; fill:currentColor}
 .dgo .st, .dgo[data-run="true"] .pl{display:none}
 .dgo[data-run="true"] .st{display:inline}
 body.desk[data-running="true"] .thumbs{opacity:1}
-/* ---- The Noise Desk (ndesk.js, v119): the Desk's shell for Noise. Sound | EQ | Mixer under the same one-line top, a
-   strip with the sound's name (the library opens from it), a heart, the timer, the drone and play. Teal is Noise's
+/* ---- The noise editor (ndesk.js): one card, in the Desk's Noise tab and in Rest. Its top is the sound's name (the library
+   opens from it), a heart and, under a groove, its switch; then Sound | EQ | Pace | (Rest: Mixer) | Timer. Teal is Noise's
    layer colour; a cover's colours are the noise colours (--nc-…), reds in Night. ---- */
 .ndesk{--primary-n:var(--ch-noise)}
 :root:not([data-turn]) body.desk[data-mode="noise"] .ndesk{flex:1 0 auto; align-content:start}
@@ -1218,8 +1214,12 @@ body.desk[data-running="true"] .thumbs{opacity:1}
 .nmixp .nhead{margin-top:10px; flex-wrap:nowrap} .nmixp .nhead .nkeysel{margin-left:auto; flex:0 0 70px}
 .nfeel{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr))}
 .ndesk .nfeel .dchip[aria-pressed="true"]{background:var(--ch-drone); border-color:var(--ch-drone)}
-/* the strip */
-.ngrp{flex:1 1 auto; min-width:0} .nstrip .ngrp .dbtn{width:38px; flex:none}
+/* the card's top, Pace and Timer */
+.ndesk .npanels > .dpanel{border:0; border-radius:0; padding:0; background:none}
+.ncard{display:grid; gap:10px} .ntop{gap:8px} .ncard .dtabs button{padding-inline:4px}
+.ncard .dtabs button[aria-pressed="true"], .nrow .seg button[aria-pressed="true"], .npacep > .seg button[aria-pressed="true"]{color:var(--ch-noise)}
+.dhn{color:var(--ch-noise) !important}
+.ngrp{flex:1 1 auto; min-width:0} .ngrp .dbtn{width:38px; flex:none}
 .nnameb{position:relative; flex:1 1 auto; min-width:0; height:44px; border:0; border-radius:10px; background:var(--bg-raised); color:var(--text); font:600 16px var(--font-body); padding:0 22px 0 10px; cursor:pointer; text-align:left}
 .nnameb::after{content:""; position:absolute; right:10px; top:50%; width:6px; height:6px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-70%) rotate(45deg); opacity:.7}
 .nnameb[aria-expanded="true"]{background:color-mix(in srgb, var(--ch-noise) 16%, var(--surface))}
@@ -1229,14 +1229,33 @@ body.desk[data-running="true"] .thumbs{opacity:1}
 .nheart svg{width:22px; height:22px}
 .nheart[aria-pressed="true"]{color:var(--ch-noise)}
 .nheart[aria-pressed="true"] svg{fill:currentColor}
-.nstrip .ntimer{flex:0 0 108px} .nstrip .ndsel{flex:1 1 auto} .nstrip .nkeysel{flex:0 0 66px}
-.nstrip .dsetup{flex:none; width:44px; padding:0; gap:0} .nstrip .dsetup svg{width:22px; height:22px; flex:none}
-.nstrip .dsel select{height:44px; padding-block:0}
-.nstrip .dgo{background:var(--ch-noise); color:var(--surface)}
-.nstrip .dtabs button[aria-pressed="true"]{color:var(--ch-noise)}
-@container dstrip (max-width:372px){ .nstrip .ntimer{flex-basis:102px} .nstrip .dsel select{padding-left:6px} .nstrip .ngrp .dbtn{width:34px} }
-@container dstrip (max-width:330px){ .nstrip .ntimer{flex-basis:104px} .nstrip .nkeysel{flex-basis:58px} .nstrip .ngrp .dbtn{display:none} .nstrip .dsetup{width:40px} }   /* a small phone: the name alone (the library browses), no ‹ › */
-body.desk[data-mode="noise"]:not(:has(dialog.sheet[open])) .toast{bottom:calc(212px + env(safe-area-inset-bottom))}   /* over the strip, not on its buttons */
+.nsw{flex:none; width:52px; height:44px; padding:0; border:0; background:none; cursor:pointer; display:grid; place-items:center; touch-action:manipulation}
+.nsw i{position:relative; width:50px; height:30px; border-radius:15px; background:var(--border-color); transition:background .15s}
+.nsw i::after{content:""; position:absolute; left:3px; top:3px; width:24px; height:24px; border-radius:50%; background:var(--surface); transition:transform .15s}
+.nsw[aria-checked="true"] i{background:var(--ch-noise)} .nsw[aria-checked="true"] i::after{transform:translateX(20px)}
+@media (prefers-reduced-motion: reduce){ .nsw i, .nsw i::after{transition:none} }
+.noff .npanels > :not(.nlibp){opacity:.72}
+.npacep, .ntimep{display:grid; gap:14px; align-content:start} .nrow{display:grid; gap:6px} .nrow .nhead{margin:0} .nrow .seg, .npacep > .seg{width:100%} .ntimep .nhead{margin:0}
+.ndepth{--primary:var(--ch-noise)} #desk .dnoise{height:clamp(150px, 30dvh, 340px)}
+.npacep .dvnote, .ntimep .dvnote{margin:0; min-height:2.7em}
+.nnums{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px} .nnums label{display:grid; gap:3px} .nnums input{width:100%; min-height:44px; font:600 16px var(--font-body); text-align:center; border:var(--border-w) solid var(--border-color); border-radius:10px; background:var(--bg-raised); color:var(--text)}
+.ntwo{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px} .nthree{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px}
+.npacep .dchips{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px} .npacep .dchip{padding-inline:4px; min-height:40px}
+/* ---- Rest: Noise with the Desk on (his night-time timer): the circle, and three pills by the thumb ---- */
+.restbar{position:sticky; bottom:0; z-index:5; display:flex; align-items:center; gap:8px; padding:10px 0 max(14px, env(safe-area-inset-bottom)); background:var(--bg)}
+.restbar .dmenu{right:0; width:min(290px, 100%)}
+.rpill{position:relative; flex:1 1 0; min-width:0; height:52px; display:flex; align-items:center; justify-content:center; gap:8px; padding:0 10px; border:var(--border-w) solid var(--border-color); border-radius:26px; background:var(--surface); color:var(--text); font:600 16px var(--font-body); cursor:pointer; white-space:nowrap; overflow:hidden}
+.rpill::after{content:""; flex:none; width:6px; height:6px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:translateY(-2px) rotate(45deg); opacity:.7}
+.rsound.on{background:var(--ch-noise); border-color:var(--ch-noise); color:var(--surface)} .rsound.on::after{display:none}
+.rtimer select{position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; cursor:pointer} .rtimer:focus-within{outline:2px solid var(--primary)}
+.rtimer span{overflow:hidden; text-overflow:ellipsis}
+.restbar .dbtn.dview{height:52px; width:60px; border-radius:26px}
+.restbar .rgo{display:none; background:var(--ch-noise); color:var(--surface)} body[data-redit] .rgo{display:grid} body[data-redit] .rsound{flex:0 1 88px}
+:root:not([data-turn]) body.desk[data-mode="noise"] .restbar{margin-top:auto}
+:root:not([data-turn]) body.desk[data-mode="noise"]:not([data-redit]) .stage{align-self:center; margin-top:auto}
+:root:not([data-turn]) body.desk[data-mode="noise"] .guide{margin-top:var(--sp-2)}
+@media (max-width:360px){ body[data-redit] .rpill{padding:0 6px; gap:5px; font-size:14px} body[data-redit] .rsound{flex:0 0 64px} body[data-redit] .rtimer::after{display:none} }
+body.desk[data-mode="noise"]:not(:has(dialog.sheet[open])) .toast{bottom:calc(92px + env(safe-area-inset-bottom))}   /* over the strip, not on its buttons */
 .nsort select{padding-block:6px}
 /* covers, the library, one favorite */
 .ncover{display:block; width:100%; height:100%; border-radius:inherit; background:color-mix(in srgb, var(--ci) 16%, var(--surface))}
@@ -1620,7 +1639,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
       <div class="schint" id="prognote" hidden></div>
       <button class="btn synthbtn" id="gchords" data-opens="chords" hidden></button>
       <div class="srow mrow"><label class="slider"><span>Drone</span><span class="track"><input type="range" id="wvol" min="0" max="1" step="0.05" value="0.6"></span><output id="wvolout">60</output></label><button class="btn fxbtn" id="gmo" data-opens="dmo"></button></div>
-      <div class="fields vrow"><div class="field"><div class="flab"><label for="gvowel">Vowel</label><span class="accsel"><span class="accshow" aria-hidden="true">bass</span><select id="gvoice" class="acc" aria-label="Voice"></select></span></div><select id="gvowel" aria-describedby="gvnote"></select></div><p class="schint" id="gvnote"></p><div class="field" id="gvpatf" hidden><div class="flab"><label for="gvpat">Syllables</label><span class="accsel"><span class="accshow" aria-hidden="true">a beat</span><select id="gvper" class="acc" aria-label="One syllable a beat"><option value="b">one a beat</option><option value="s">one a step</option></select></span></div><input id="gvpat" class="cname" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="done" aria-describedby="gvnote"></div><input type="hidden" id="vxy"><input type="hidden" id="nxy"><input type="hidden" id="nfavp"></div>
+      <div class="fields vrow"><div class="field"><div class="flab"><label for="gvowel">Vowel</label><span class="accsel"><span class="accshow" aria-hidden="true">bass</span><select id="gvoice" class="acc" aria-label="Voice"></select></span></div><select id="gvowel" aria-describedby="gvnote"></select></div><p class="schint" id="gvnote"></p><div class="field" id="gvpatf" hidden><div class="flab"><label for="gvpat">Syllables</label><span class="accsel"><span class="accshow" aria-hidden="true">a beat</span><select id="gvper" class="acc" aria-label="One syllable a beat"><option value="b">one a beat</option><option value="s">one a step</option></select></span></div><input id="gvpat" class="cname" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="done" aria-describedby="gvnote"></div><input type="hidden" id="vxy"><input type="hidden" id="nlay" value="0"><input type="hidden" id="nxy"><input type="hidden" id="nfavp"></div>
       <div class="dend">
         <button class="btn synthbtn" id="gsynth" data-opens="synth" hidden></button>
         <div class="tones" role="group" aria-label="Reference tones">

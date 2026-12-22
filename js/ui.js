@@ -2,7 +2,7 @@
 import { S, TEMPOS, KEYS, keyLabel, keyShort, pcName, ACCS, groove, presetString, deviceTokens, LAB, XRAY, TAP, STUDY, LAYERS, DESK, BREATHS, PHASES, durs, fmtN, breathLabel, patternLabel,
          isClick, meter, noteOf, termFor, PATTERNS, FEELS, patternOk, npace, noiseBreathLine, RAMPS, cells as cellsNow, ramp,
          describe, grooveHome, termLine, PROGS, progOf, progShort, progNote, progEvery, droneLine, chordSteps, stepsString, CHORDS, chordOf, chordSuffix, chordNames, chordNumerals, degName, numeral, hasThird, PMAX, keptList, keptFind, tuningTag, LSCALES, MODES as LMODES, ladderSpans, ladderFits, ladderWords, ladderEvery,
-         NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, noiseSlope, colorWords, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
+         NCOLORS, NNOTES, NDRONES, droneFollows, noiseDroneLine, TEXTURES, textureOf, noiseName, withLayer, noiseSlope, colorWords, GROOVES, lenLabel, arriveLine, noiseTo, FREQ, droneWord, notesName, toneName,
          programming, partAt, presetLabel, progCode } from './state.js';
 import { H, NOTES, TONES, notesPreset, tonePreset, levelsOf, hexOf, harmonicInfo } from './synth.js';
 import { cleanName } from './state.js';
@@ -229,7 +229,7 @@ export function render(){
   if(go.dataset.running !== 'true') go.setAttribute('aria-label', 'Start');
   // controls follow the state (links and restores change it without touching them)
   if(gi >= 0) tempo.value = gi; $('bpmfree').value = S.bpm;
-  for(const id of ['bars','countin','fine','dvol','key','wvol','drop','cvol','count','prog','pbars','nvol','ndvol','nwave','nswell','kstep','sync','snudge']) $(id).value = S[id];
+  for(const id of ['bars','countin','fine','dvol','key','wvol','drop','cvol','count','prog','pbars','nvol','ndvol','nlay','nwave','nswell','kstep','sync','snudge']) $(id).value = S[id];
   fillProg(); $('prog').value = S.prog === 'x' && S.pname && keptFind(S.pname) ? '~' + keptFind(S.pname).n : S.prog;   // (after the menu is rebuilt) one of yours shows by its name
   const synth = S.dsrc === 'synth';                                // Groove's Drone menu: Wash · Synth · Off
   $('wash').value = S.wash === 'off' ? 'off' : S.dsrc;
@@ -341,7 +341,7 @@ export function render(){
   } else {
     swap($('ptitle'), titleLine(S.bpm), 'fade');
     const [on, off] = S.drop.split('-').map(Number);
-    swap($('partist'), (S.wash === 'on' ? droneLine(S, k) + tuningTag() : click ? (d.silent ? 'Screen only' : 'Click only') : 'Drums only') + (on ? ` · ${on} on / ${off} off` : '') + (S.len !== '0' && arriveLine() ? ` · ${arriveLine()}` : ''), 'fade');
+    swap($('partist'), withLayer(S.wash === 'on' ? droneLine(S, k) + tuningTag() : click ? (d.silent ? 'Screen only' : 'Click only') : 'Drums only') + (on ? ` · ${on} on / ${off} off` : '') + (S.len !== '0' && arriveLine() ? ` · ${arriveLine()}` : ''), 'fade');
     setMeta(metaLine(S.bpm));
   }
   $('fineout').textContent = (S.fine > 0 ? '+' : '') + S.fine + '%';
@@ -600,7 +600,7 @@ const mbOf = bytes => `${Math.max(1, Math.round(bytes / 1048576))} MB`;
 function audible(){                                                // a silent setup makes no file
   if(S.mode === 'noise') return true;
   const st = setupOf(S);
-  return ((st.sound === 'drums' || st.beat) && +S.dvol > 0) || (S.wash === 'on' && +S.wvol > 0) || (S.bass !== 'off' && +S.bvol > 0) || (S.arp !== 'off' && +S.avol > 0) || (+S.cvol > 0 && Array.from(st.cells).some(c => c > 0));
+  return ((st.sound === 'drums' || st.beat) && +S.dvol > 0) || (S.wash === 'on' && +S.wvol > 0) || (S.bass !== 'off' && +S.bvol > 0) || (S.arp !== 'off' && +S.avol > 0) || (S.nlay === '1' && +S.nvol > 0) || (+S.cvol > 0 && Array.from(st.cells).some(c => c > 0));
 }
 function audWhat(){
   if(S.mode === 'noise'){ const to = noiseTo(); return to ? `A WAV moving to ${to.name || 'other waves'}` : S.nbr ? `A WAV breathing ${breathLabel(S.nbr)}` : 'A WAV that loops seamlessly'; }

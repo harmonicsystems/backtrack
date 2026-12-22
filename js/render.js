@@ -3,7 +3,7 @@
 // then written to a 16-bit WAV and shared or downloaded. (Noise renders in noise.js, with washVoices for its drone.)
 // It reads a setup-shaped object (export.js takeOf(): the fields a take stored when BackTrack recorded), with bar
 // `barIndex` placed at `alignSec` seconds into the render.
-import { droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec, chordOf, sylAt, sylsIn } from './state.js';
+import { droneAt, progCode, progEvery, progChord, synthVoicing, synthSpec, chordOf, sylAt, sylsIn, droneFollows, noiseTo } from './state.js';
 import { makeBank } from './synth.js';
 import { getBuf, getUrlBuf, clickAt, moveFade, moveStart } from './audio.js';
 import { firstHit } from './groove.js';
@@ -13,6 +13,7 @@ import { lineFor, scheduleBass, PC } from './bass.js';
 import { arpFor, scheduleArp } from './arp.js';
 import { makeFx, fxSpec, fxOn } from './fx.js';
 import { makeVowel, vowelSpec } from './vowel.js';
+import { layNoise, swellNodes } from './noise.js';
 
 const isIOS = 'standalone' in navigator;
 
@@ -153,14 +154,21 @@ export async function backing(oc, take, total){
       chordAt: b => ({ pc: PC[droneAt(b, take, tl.routine).note], iv: chordOf(progChord(b, take))[2] }),
       hz: m => 440 * Math.pow(2, (m - 69) / 12) * (take.washRate || 1) }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
   }
+  // the noise under the groove (noise.js), at its level of the day, dry, coming in over 2 s as live; a drone set to follow
+  // its waves or breath goes through the same swell
+  const nz = take.noise, D = nz && droneFollows(nz) && take.wash === 'on' ? swellNodes(oc, droneTo) : null, holdTo = D ? D.lp : droneTo;
+  if(nz){
+    const ng = oc.createGain(); ng.gain.setValueAtTime(0, 0); ng.gain.linearRampToValueAtTime(take.nvol, Math.min(2, total / 2)); ng.connect(oc.destination);
+    layNoise(oc, nz, { out: ng, P: .2, L: total - .2, to: noiseTo(nz), D });
+  }
   // the drone, crossfaded into itself like the live player
   if(take.wash === 'on' && take.wvol > 0){ const g = oc.createGain(); g.gain.value = take.wvol;
-    const vs = vowelSpec(take); if(vs){ const v = makeVowel(oc, false, .15 * take.wvol); v.set(vs, true); g.connect(v.input); v.out.connect(droneTo);   // the vowel, as live
+    const vs = vowelSpec(take); if(vs){ const v = makeVowel(oc, false, .15 * take.wvol); v.set(vs, true); g.connect(v.input); v.out.connect(holdTo);   // the vowel, as live
       if(vs.sol){                                                     // sung syllables (solfège or your own), as groove.js sings them live
         const b0 = Math.max(0, tl.at(-T0).bar); v.hold(sylAt(b0, take, tl.routine, b0), take.voice);
         for(let b = b0; T0 + tl.barStart(b) < total; b++)
           for(const x of sylsIn(b, take, tl.routine, b0, tl)) v.say(x.syl, T0 + tl.barStart(b) + x.at, x.room, take.voice); }
-    } else g.connect(droneTo);
+    } else g.connect(holdTo);
     await washVoices(oc, take, total, g, { tl, T0 }); }
 }
 // ---- export: 16-bit WAV files, built in parts (no single giant buffer), then shared or downloaded ----
