@@ -27,7 +27,9 @@ const VOL = { drone:'wvol', bass:'bvol', arp:'avol', beat:'dvol', click:'cvol' }
 const audible = l => +S[VOL[l]] > 0 && (l !== 'drone' || washWanted());
 const midiOf = hz => Math.round(69 + 12 * Math.log2(hz / 440));
 
-// Bar b as it's scheduled, whatever the levels: [{ l: layer, at, len (fractions of the bar), m (midi) | lane, lv }].
+// Bar b as it's scheduled, whatever the levels: [{ l: layer, at, len (fractions of the bar), m (midi) | lane, lv }]. The
+// bass and the arp also say where the note sits in its bar's chord: semi (half steps over the root), iv (the chord's
+// tones), ch (the bass line's own step, lines.js).
 export function notesIn(b, tl, R = null){
   const out = [], s = tl.setup, M = tl.meter, B = s.beat ? beatOf(s.beat) : null, sw = B ? B.swing : 50;
   const d = droneAt(b, S, R), q = progChord(b, S), id = d.key + '/' + d.rate.toFixed(4) + '/' + q;
@@ -35,23 +37,26 @@ export function notesIn(b, tl, R = null){
   for(const m of new Set(ms)) out.push({ l:'drone', at:0, len:1, m, lv:1, id });
   if(restIn(s.drop, b)) return out;                                   // a drop-out bar: the drone holds, the rest is silent
   const chord = x => ({ pc: PC[droneAt(x, S, R).note], iv: chordOf(progChord(x, S))[2] });
-  const L = lineFor(S), A = arpFor(S, M);
-  if(L) for(const n of barNotes(L, b, chord(b), chord(b + 1), M, sw)) out.push({ l:'bass', at:n.at, len:n.len, m:n.m, lv:n.lv });
-  if(A) for(const n of arpNotes(A, chord(b), M, sw)) out.push({ l:'arp', at:n.at, len:n.len, m:n.m, lv:n.lv });
+  const L = lineFor(S), A = arpFor(S, M), c = chord(b);
+  if(L) for(const n of barNotes(L, b, c, chord(b + 1), M, sw)) out.push({ l:'bass', at:n.at, len:n.len, m:n.m, lv:n.lv, ch:n.ch, semi:(n.m - c.pc + 120) % 12, iv:c.iv });
+  if(A) for(const n of arpNotes(A, c, M, sw)) out.push({ l:'arp', at:n.at, len:n.len, m:n.m, lv:n.lv, ch: n.semi && n.semi % 12 === 0 ? 'O' : '', semi:n.semi % 12, iv:c.iv });
   if(B){ const pads = kitOf(s.kit).pads; for(const [i, lane, lv] of B.hits) if(pads[lane]) out.push({ l:'beat', lane, at:(i + (i % 2 ? (sw - 50) / 50 : 0)) / 16, len:0, lv }); }
   s.cells.forEach((v, i) => { if(v) out.push({ l:'click', lane:'click', at:i / s.cells.length, len:0, lv: v === 3 ? 1 : v === 2 ? .7 : .3 }); });
   return out;
 }
 
-export function createRoll(){
+// only: the layers to keep, sounding or not (lines.js: a muted bass is still there to read and play); without it, every
+// layer you can hear.
+export function createRoll(only = null){
+  const heard = l => only ? only.includes(l) : audible(l);
   const kept = new Map();                                             // bar → { raw (as scheduled), shown (as heard) }
   let t0 = null, sig = '', tl0 = null, ver = 0, idle = null, idleKey = '', range = null;
   const st = { live:false, page:0, bars:4, bar:0, frac:0, ver:0, notes:[], rows:[], chords:[], lo:48, hi:72, loop:false, summary:{} };
   const mark = R => [S.key, S.prog, S.pbars, S.pcust, S.lscale, S.lspan, S.acc, S.a4, S.dsrc, S.snotes, S.soct, S.stemp, S.wash, S.bass, S.arp, S.arate, S.aoct,
-    ...Object.keys(VOL).map(audible), R ? [R.from, R.to, R.every] : ''].join('/');
+    ...Object.keys(VOL).map(heard), R ? [R.from, R.to, R.every] : ''].join('/');
   function bar(b, tl, R){
     let k = kept.get(b);
-    if(!k){ const raw = notesIn(b, tl, R); kept.set(b, k = { raw, shown: raw.filter(n => audible(n.l)) }); }
+    if(!k){ const raw = notesIn(b, tl, R); kept.set(b, k = { raw, shown: raw.filter(n => heard(n.l)) }); }
     return k;
   }
   // A setting changed while bar `b` was at `f`: what sounded before stays; the drone moves and a mute falls silent there
@@ -61,8 +66,8 @@ export function createRoll(){
     const k = kept.get(b); if(!k) return;
     const drone = notesIn(b, tl, R).filter(n => n.l === 'drone');
     k.raw = [...k.raw.filter(n => n.l !== 'drone'), ...drone];
-    const before = k.shown.filter(n => n.at < f).map(n => ({ ...n, len: n.l === 'drone' || !audible(n.l) ? Math.min(n.len, f - n.at) : n.len }));
-    const after = k.raw.filter(n => audible(n.l)).flatMap(n => n.l === 'drone' ? [{ ...n, at:f, len:1 - f }] : n.at >= f ? [n] : []);
+    const before = k.shown.filter(n => n.at < f).map(n => ({ ...n, len: n.l === 'drone' || !heard(n.l) ? Math.min(n.len, f - n.at) : n.len }));
+    const after = k.raw.filter(n => heard(n.l)).flatMap(n => n.l === 'drone' ? [{ ...n, at:f, len:1 - f }] : n.at >= f ? [n] : []);
     k.shown = [...before, ...after];
   }
   // w = clock.tl.at(heard position) while playing (session = clock.t0), or null: the settings' first page.
@@ -99,18 +104,19 @@ export function createRoll(){
     // the pitches of the whole round (so a page turn doesn't move the scale), widened if this page goes past them
     if(!range){
       range = [Infinity, -Infinity]; const round = progCode(S) === 'off' ? 2 : progOffs(S).length * progEvery(S);
-      for(let x = 0; x < Math.min(64, Math.max(2, round)); x++) for(const n of notesIn(x, tl, R)) if(n.m != null && audible(n.l)) range = [Math.min(range[0], n.m), Math.max(range[1], n.m)];
+      for(let x = 0; x < Math.min(64, Math.max(2, round)); x++) for(const n of notesIn(x, tl, R)) if(n.m != null && heard(n.l)) range = [Math.min(range[0], n.m), Math.max(range[1], n.m)];
     }
     for(const n of st.notes) if(n.m != null) range = [Math.min(range[0], n.m), Math.max(range[1], n.m)];
-    let [lo, hi] = range[1] < range[0] ? [48, 72] : range; const pad = Math.max(1, Math.ceil((24 - (hi - lo)) / 2)); st.lo = lo - pad; st.hi = hi + pad;
+    st.range = range[1] < range[0] ? null : range;                      // the pitches themselves (st.lo and st.hi leave room round them)
+    let [lo, hi] = st.range || [48, 72]; const pad = Math.max(1, Math.ceil((24 - (hi - lo)) / 2)); st.lo = lo - pad; st.hi = hi + pad;
     return true;
   }
   // What each layer plays in the bar sounding, in words: the pitches low to high, or the beat and its machine.
   function words(R){
     const k = kept.get(st.bar), name = noteNamer(st.bar, R), out = {};
     for(const [l] of LAYERS){
-      if(l === 'beat'){ const s = tl0 && tl0.setup, B = s && s.beat && beatOf(s.beat); out.beat = !audible('beat') ? 'off' : B ? `${B.name} · ${kitOf(s.kit).name}` : st.loop ? 'a recorded loop, no notes' : 'off'; continue; }
-      const on = audible(l) && (l === 'drone' || (l === 'bass' ? lineFor(S) : S.arp !== 'off' && S.arp));
+      if(l === 'beat'){ const s = tl0 && tl0.setup, B = s && s.beat && beatOf(s.beat); out.beat = !heard('beat') ? 'off' : B ? `${B.name} · ${kitOf(s.kit).name}` : st.loop ? 'a recorded loop, no notes' : 'off'; continue; }
+      const on = heard(l) && (l === 'drone' || (l === 'bass' ? lineFor(S) : S.arp !== 'off' && S.arp));
       const ms = k ? [...new Set(k.shown.filter(n => n.l === l).map(n => n.m))].sort((a, b) => a - b) : [];
       out[l] = !on && !ms.length ? 'off' : ms.length ? ms.map(name).join(' ') : 'rests';
     }
@@ -121,7 +127,7 @@ export function createRoll(){
 
 // ---- drawing ----
 let pal = null, palKey = '';
-function palette(){
+export function palette(){
   const k = (document.documentElement.dataset.theme || '') + matchMedia('(prefers-color-scheme: dark)').matches;
   if(pal && palKey === k) return pal;
   const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
@@ -177,11 +183,15 @@ export function drawRoll(cv, roll, { small = false } = {}){
   const x = st.live ? Math.round(K.x0 + (st.bar - st.page * st.bars + st.frac) / st.bars * K.w) : -1;   // whole pixels: no repaint in between
   const was = K.at; if(was === x) return; K.at = x;
   const fresh = cv.width !== W * dpr || cv.height !== H * dpr; if(fresh){ cv.width = W * dpr; cv.height = H * dpr; }
+  sweep(cv, K, x, was, fresh, { dpr, ink:P.ink, line: small ? 1 : 1.5 });
+}
+// The two still pictures K.played and K.coming either side of the playhead at x (css px; under 0: stopped, all of it as
+// played), from where it was. Only the strip the playhead crossed is painted again; all of it on a new page or a jump.
+export function sweep(cv, K, x, was, fresh, { dpr, ink, line:thick }){
   const g = cv.getContext('2d'), h = cv.height, end = cv.width; g.setTransform(1, 0, 0, 1, 0, 0);
   const copy = (from, a, b) => { if(b > a) g.drawImage(from, a, 0, b - a, h, a, 0, b - a, h); };
   if(x < 0){ g.clearRect(0, 0, end, h); copy(K.played, 0, end); return; }
-  // only the strip the playhead crossed is painted again (as the waveform does); all of it on a new page or a jump
   const cut = x * dpr, line = 2 * dpr, part = !fresh && was != null && was >= 0 && x > was && x - was < 40, a = part ? was * dpr : 0, b = part ? Math.min(end, cut + line) : end;
   g.clearRect(a, 0, b - a, h); copy(K.played, a, cut); copy(K.coming, cut, b);
-  g.fillStyle = P.ink; g.fillRect(Math.min(end - line, cut), K.top * dpr, (small ? 1 : 1.5) * dpr, h);
+  g.fillStyle = ink; g.fillRect(Math.min(end - line, cut), K.top * dpr, thick * dpr, h);
 }

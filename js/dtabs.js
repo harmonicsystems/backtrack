@@ -5,7 +5,9 @@
 export const DTABS = [
   ['chords', 'Chords', 'Progression pads'],
   ['drum', 'Drum', 'Beat and machine'],
+  ['bass', 'Bass', 'The line, note by note'],
   ['drone', 'Drone', 'The Synth’s sound'],
+  ['arp', 'Arp', 'The arpeggio, note by note'],
   ['vowel', 'Vowel', 'A mouth shape'],
   ['noise', 'Noise', 'Under the groove'],
   ['mix', 'Mixer', 'Layer levels'],

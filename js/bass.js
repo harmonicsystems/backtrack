@@ -62,14 +62,14 @@ function pitch(ch, chord, next){
 }
 const SOFT = { r:.6, o:.6 };
 
-// Bar b of the line as notes: [{ at, len, m (midi), lv }], at and len in fractions of the bar (swing included), from
+// Bar b of the line as notes: [{ at, len, m (midi), lv, ch (its step in the line, as above) }], at and len in fractions of the bar (swing included), from
 // the bar's chord { pc, iv } and the next bar's. In a meter other than 4/4 (M = the timeline's meter) the root on each
 // felt beat. Shared by the voice below (live and offline) and the MIDI file (midi.js).
 export function barNotes(L, b, chord, next, M, swing = 50){
   const out = [];
   if(!(M.top === 4 && !M.compound)){                                 // 3/4, 6/8, 7/8 …: the root on each felt beat
     let q = 0;
-    for(const n of M.beats){ out.push({ at: q / M.top, len: n * .85 / M.top, m: midiOf(chord.pc), lv: q ? .85 : 1 }); q += n; }
+    for(const n of M.beats){ out.push({ at: q / M.top, len: n * .85 / M.top, m: midiOf(chord.pc), lv: q ? .85 : 1, ch:'R' }); q += n; }
     return out;
   }
   const len = L.steps.length, off = len > 16 ? (b % 2) * 16 : 0, sw = (swing - 50) / 50;
@@ -77,7 +77,7 @@ export function barNotes(L, b, chord, next, M, swing = 50){
   for(let i = 0; i < 16; i++){
     const ch = L.steps[off + i], m = pitch(ch, chord, next); if(m == null) continue;
     let j = i + 1; while(j < 16 + len && L.steps[(off + j) % len] === '.') j++;   // the gap to the next note (into the next bar)
-    out.push({ at: at(i), len: (at(j) - at(i)) * L.gate, m, lv: SOFT[ch] || (i === 0 ? 1 : .85) });
+    out.push({ at: at(i), len: (at(j) - at(i)) * L.gate, m, lv: SOFT[ch] || (i === 0 ? 1 : .85), ch });
   }
   return out;
 }
