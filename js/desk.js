@@ -34,6 +34,7 @@ import { statusBar } from './fxbar.js';
 import { chordsPanel } from './cpad.js';
 import { drumPanel } from './drumtab.js';
 import { linePanel } from './lines.js';
+import { lift, corners } from './depth.js';
 import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab, withNoise } from './dtabs.js';
 import { createScope, drawScope, PAGE_BARS, PAGE_COLS } from './scope.js';
 import { createMeters, createKeys, drawMeters, drawLoud, drawKeys, noteName } from './meters.js';
@@ -1154,13 +1155,14 @@ const VICONS = {
 };
 const vicon = k => `<svg viewBox="0 0 20 20" aria-hidden="true">${VICONS[k]}</svg>`;
 function viewMenu(id){
-  const b = el('button', 'dbtn dview'), m = el('div', 'dmenu dvmenu');
+  const b = el('button', 'dbtn dview lift'), m = el('div', 'dmenu dvmenu lift');
   b.type = 'button'; b.id = id; b.setAttribute('aria-label', 'Desk, Focus, Rest, Night and more'); b.setAttribute('aria-expanded', 'false');
   m.hidden = true; m.id = id + '-menu'; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'Where to, and more'); b.setAttribute('aria-controls', m.id);
-  const open = on => { if(on) sync(); m.hidden = !on; b.setAttribute('aria-expanded', on); if(on) fit(); };
-  // it sits over its bar; on a screen too short for that it comes down over the bar rather than run off the top
-  const fit = () => { const vh = document.documentElement.hasAttribute('data-turn') && innerHeight > innerWidth ? innerWidth : innerHeight, bar = m.offsetParent.offsetHeight;
-    m.style.maxHeight = vh - 16 + 'px'; m.style.bottom = Math.min(bar + 6, vh - 8 - m.offsetHeight) + 'px'; };
+  const open = on => { if(on) sync(); m.hidden = !on; b.setAttribute('aria-expanded', on); lift(b.closest('.dstrip, .restbar'), on); if(on) fit(); else b.classList.remove('tied'); };
+  // it rises straight out of its button; on a screen too short for that it comes down over the button rather than run off the top
+  const fit = () => { const vh = document.documentElement.hasAttribute('data-turn') && innerHeight > innerWidth ? innerWidth : innerHeight, bar = m.offsetParent, up = bar.offsetHeight - b.offsetTop;
+    m.style.maxHeight = vh - 16 + 'px'; const room = vh - 8 - m.offsetHeight, tied = up <= room; m.style.bottom = Math.min(up, room) + 'px';
+    b.classList.toggle('tied', tied); corners(m, tied ? b.offsetLeft - m.offsetLeft : null, b.offsetWidth); };
   const item = (k, name, note, act) => { const x = el('button', 'dmitem'), n = el('small', null, note); x.type = 'button'; x.id = `${id}-${k}`; x.innerHTML = vicon(k); x.append(el('span', null, name), n);
     x.addEventListener('click', () => { open(false); act(); }); m.append(x); return { x, n, note }; };
   const places = [['desk', 'Desk', 'build it'], ['focus', 'Focus', 'chords, beat'], ['rest', 'Rest', 'noise only']].map(([k, n, w]) => [k, item(k, n, w, () => nav.go(k))]);

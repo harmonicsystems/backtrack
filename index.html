@@ -44,6 +44,7 @@ html.boot #app{opacity:0}
   --sp-1:4px; --sp-2:8px; --sp-3:16px; --sp-4:24px; --sp-5:40px;
   --shadow:0 1px 3px rgba(0,0,0,.07), 0 3px 10px rgba(0,0,0,.05);
   --shadow-lg:0 4px 12px rgba(0,0,0,.08), 0 12px 32px rgba(0,0,0,.08);
+  --lift:#FFFFFF; --lift-line:#D9DCE0; --lift-tint:0%; --veil:rgba(18,24,34,.30); --lift-shadow:0 2px 6px rgba(10,20,40,.10), 0 14px 36px rgba(10,20,40,.22);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -54,6 +55,7 @@ html.boot #app{opacity:0}
     --text:#E4E6EA; --text-muted:#9DA2AA; --border-color:#2C3036;
     --shadow:0 1px 3px rgba(0,0,0,.4), 0 3px 10px rgba(0,0,0,.3);
     --shadow-lg:0 4px 12px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.4);
+  --lift:#272B32; --lift-line:#3C424B; --lift-tint:5%; --veil:rgba(0,0,0,.42); --lift-shadow:0 2px 6px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.6);
   }
 }
 :root[data-theme="dark"]{
@@ -64,6 +66,7 @@ html.boot #app{opacity:0}
   --text:#E4E6EA; --text-muted:#9DA2AA; --border-color:#2C3036;
   --shadow:0 1px 3px rgba(0,0,0,.4), 0 3px 10px rgba(0,0,0,.3);
   --shadow-lg:0 4px 12px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.4);
+  --lift:#272B32; --lift-line:#3C424B; --lift-tint:5%; --veil:rgba(0,0,0,.42); --lift-shadow:0 2px 6px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.6);
 }
 /* Night: dim red on near-black; the layout turns 90° when the phone is held portrait. */
 :root[data-theme="night"]{
@@ -73,6 +76,7 @@ html.boot #app{opacity:0}
   --bg:#0A0000; --bg-raised:#140303; --surface:#120202;
   --text:#D9452F; --text-muted:#9A3327; --border-color:#3A0E0A;
   --shadow:none; --shadow-lg:none;
+  --lift:#230806; --lift-line:#4A140E; --lift-tint:0%; --veil:rgba(0,0,0,.5); --lift-shadow:0 14px 36px #000;
 }
 :root[data-turn] body{overflow:hidden}
 :root[data-turn] #app{position:fixed; inset:0; overflow:auto; -webkit-overflow-scrolling:touch}
@@ -173,13 +177,13 @@ body[data-running="true"] .thumbs .thumb{opacity:.55}
 /* Groove | Noise: a quiet segmented switch at the top; still while a session runs */
 .modes{justify-self:center; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; padding:3px; background:var(--bg-raised); border-radius:12px; width:min(340px, 100%); transition:opacity .4s ease}
 .modes button{min-width:0; border:0; background:transparent; padding:9px 2px; border-radius:9px; font:inherit; font-size:15px; font-weight:600; color:var(--text-muted); cursor:pointer}
-.modes button[aria-pressed="true"]{background:var(--surface); color:var(--text); box-shadow:var(--shadow)}
+.modes button[aria-pressed="true"]{background:var(--lift); color:var(--text); box-shadow:var(--shadow)}
 body[data-running="true"] .modes{opacity:.35; pointer-events:none}
 /* Sound: Drums | Click, the same quiet switch inside the sheet; rows that belong to one sound hide with the other */
 .seg{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; padding:3px; background:var(--bg-raised); border-radius:12px; width:min(240px, 100%)}
 #soundsw{width:min(300px, 100%)}
-.seg button{border:0; background:transparent; padding:7px 4px; border-radius:9px; font:inherit; font-size:15px; font-weight:600; color:var(--text-muted); cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--surface); color:var(--text); box-shadow:var(--shadow)}
+.seg button{border:0; background:transparent; padding:7px 4px; border-radius:9px; font:inherit; font-size:15px; font-weight:500; color:var(--text-muted); cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--lift); color:var(--text); font-weight:600; box-shadow:var(--shadow)}
 body[data-sound="click"] .drums-only,body[data-sound="drums"] .click-only{display:none}
 /* Machine: a drum machine's beat on the click's free tempo (4/4 only, so no meter), at the drums' level */
 body[data-sound="machine"] .drums-only:not(.machine-too),body[data-sound="machine"] .no-machine,body:not([data-sound="machine"]) .machine-only{display:none}
@@ -320,12 +324,27 @@ body[data-sound="machine"] .drums-only:not(.machine-too),body[data-sound="machin
 .hint{font-size:12px; color:var(--text-muted); opacity:0; transition:opacity .4s}
 body[data-running="true"] .hint{opacity:1}
 
+/* ---- Depth (v156, js/depth.js): every pop-up the same way. What is behind dims but stays live; the pop-up is a shade nearer,
+   tinted by what opened it (--src); and that button takes the same shade and joins it, one drawer pulled out of its bar.
+   Inside, --surface and the lines are the lifted ones, so chips, fields and wells sit right without rules of their own. ---- */
+.lift{--src:var(--primary); --surface:color-mix(in srgb, var(--src) var(--lift-tint), var(--lift)); --border-color:var(--lift-line); --primary-soft:color-mix(in srgb, var(--src) 20%, var(--lift))}
+:root[data-theme="night"] .lift:not(button){--text-muted:#B84535}
+body[data-mode="noise"] .lift{--src:var(--ch-noise)} body[data-mode="noise"] :is(.dmenu, .dview){--primary-strong:var(--ch-noise)}
+.veil{position:fixed; inset:0; z-index:6; background:var(--veil); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .18s ease, visibility .18s}
+.veil.on{opacity:1; visibility:visible}
+.lifted{z-index:6 !important}
+@keyframes liftdown{ from{opacity:0; transform:translateY(-10px)} }
+@keyframes liftup{ from{opacity:0; transform:translateY(12px)} }
+@keyframes liftfade{ from{opacity:0} }
+.fxbpop, .dmenu{animation:liftfade .16s ease-out}
+@media (prefers-reduced-motion:no-preference){ .fxbpop{animation:liftdown .2s cubic-bezier(.2,.8,.2,1)} .dmenu{animation:liftup .2s cubic-bezier(.2,.8,.2,1)} }
+
 /* ---- the Setup sheet: slides up from the bottom. position:fixed inside #app, so night mode's rotation carries it. ---- */
-.scrim{position:fixed; inset:0; z-index:20; background:rgba(0,0,0,.28); opacity:0; transition:opacity .28s ease}
+.scrim{position:fixed; inset:0; z-index:20; background:var(--veil); opacity:0; transition:opacity .28s ease}
 .scrim.on{opacity:1}
 .scrim[hidden]{display:none}
 dialog.sheet{position:fixed; inset:auto 0 0 0; z-index:21; margin:0 auto; width:100%; max-width:560px; max-height:86%; padding:0; border:0;
-  border-radius:18px 18px 0 0; background:var(--surface); color:var(--text); box-shadow:0 -8px 30px rgba(0,0,0,.18);
+  border-radius:18px 18px 0 0; background:var(--surface); color:var(--text); box-shadow:0 -10px 36px rgba(0,0,0,.28), inset 0 1px 0 var(--border-color);
   display:flex; flex-direction:column; transform:translateY(100%); transition:transform .32s cubic-bezier(.2,.8,.2,1)}
 dialog.sheet:not([open]){display:none}
 dialog.sheet.up{transform:none}
@@ -868,9 +887,11 @@ body:not([data-mode="noise"]) :is(#ndesk, #restbar){display:none}
 /* v150: no top row with the Desk on (David, "One button by your thumb"): the view button in the strip, and in Rest's
    bar, opens this list upward. The Desk tabs, what plays, the chords, key, tempo and play are the strip's (v113). */
 body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(.nav, #modes){display:none}
-.dbtn.dview{position:relative; width:52px; flex:none; color:var(--primary-strong); border:1.5px solid var(--primary); display:inline-flex; align-items:center; justify-content:center; gap:5px}
-.dview i{width:6px; height:6px; border:solid currentColor; border-width:1.6px 0 0 1.6px; transform:translateY(2px) rotate(45deg)} .dview[aria-expanded="true"]{background:var(--primary-soft)}
-.dmenu{position:absolute; right:8px; bottom:calc(100% + 6px); z-index:20; display:grid; gap:2px; width:min(290px, 100% - 16px); overflow-y:auto; padding:6px; background:var(--surface); border:var(--border-w) solid var(--border-color); border-radius:14px; box-shadow:var(--shadow-lg)}
+.dbtn.dview{position:relative; width:52px; flex:none; color:var(--primary-strong); display:inline-flex; align-items:center; justify-content:center; gap:5px}
+.dview i{width:6px; height:6px; border:solid currentColor; border-width:1.6px 0 0 1.6px; transform:translateY(2px) rotate(45deg)} .dview[aria-expanded="true"]{background:var(--surface)} .dview[aria-expanded="true"] i{transform:translateY(-1px) rotate(225deg)}
+.dbtn.dview.tied{z-index:20; border-radius:0 0 12px 12px} .restbar .dbtn.dview.tied{border-radius:0 0 26px 26px}
+.lifted:is(.dstrip, .restbar)::after{content:''; position:absolute; inset:0; z-index:19; border-radius:inherit; background:var(--veil); pointer-events:none}
+.dmenu{position:absolute; right:8px; bottom:calc(100% + 6px); z-index:20; display:grid; gap:2px; width:min(290px, 100% - 16px); overflow-y:auto; padding:6px; background:var(--surface); border-radius:14px 14px var(--rr, 14px) var(--rl, 14px); box-shadow:var(--lift-shadow)}
 .dmenu[hidden], .dmitem[hidden]{display:none}
 .dmenu hr{width:100%; margin:3px 0; border:0; border-top:var(--border-w) solid var(--border-color)}
 .dmitem{min-height:44px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--text); font:inherit; font-weight:600; text-align:left; display:flex; align-items:center; gap:12px; cursor:pointer}
@@ -972,7 +993,7 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .fxcell.drag, .fxcell[aria-checked="true"]{border-color:var(--lc)} .fxcell[aria-checked="true"]{background:color-mix(in srgb, var(--lc) 18%, var(--bg))}
 .fxcell:focus-visible{outline:2px solid var(--lc); outline-offset:1px}
 .dfx{display:grid; gap:10px} .dfx .dk{margin:0} .dfxsec{display:grid; gap:6px} .dfxth{display:flex; align-items:center; justify-content:space-between; gap:8px} .dfx .dtaperows{display:grid; gap:4px} .dfx .dtaperows .slider > span:first-child{flex:none; width:86px} .dfx .dpad{height:200px} .dfx .dread{margin:0}
-.fxbar{position:sticky; top:env(safe-area-inset-top); z-index:6; background:var(--bg); padding-block:2px}
+.fxbar{position:sticky; top:env(safe-area-inset-top); z-index:5; background:var(--bg); padding-block:2px}
 .homeapp .fxbar{top:calc(env(safe-area-inset-top) + 6px)}
 .fxbar[hidden], .fxbar [hidden]{display:none}
 .fxbv{overflow:clip; contain:inline-size} .fxbl + .fxbl{display:none}
@@ -980,14 +1001,16 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .fxbi{display:flex; align-items:center; gap:6px; min-width:0; min-height:40px; padding:0 8px; border:0; border-radius:10px; background:none; color:var(--text); font:inherit; font-size:14px; font-weight:600; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent}
 .fxbi svg{flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
 .fxbi span{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .fxbi small{display:block; font-size:12px; font-weight:400; line-height:1.3; color:var(--text-muted); white-space:normal}
-.fxbi.off{color:var(--text-muted); font-weight:400} .fxbi.off svg{opacity:.65} .fxbi[aria-expanded="true"]{background:var(--primary-soft)}
+.fxbi.off{color:var(--text-muted); font-weight:400} .fxbi.off svg{opacity:.65} .fxbi.src{background:var(--surface); color:var(--text)} .fxbi.src.tied{border-radius:12px 12px 0 0}
+.fxbi{transition:opacity .18s ease} .fxbar.lifted .fxbi:not(.src){opacity:.5} .fxbar.lifted::before{content:''; position:absolute; inset:0; z-index:-1; background:var(--veil)}
 .fxbar[data-show="icons"] .fxbi{min-width:52px; justify-content:center}
 .fxbar[data-show="full"] .fxbl{grid-template-columns:repeat(2, minmax(0, 1fr))} .fxbar[data-show="full"] .fxbi{align-items:flex-start; padding-block:4px} .fxbar[data-show="full"] .fxbi span{white-space:normal}
 .fxbar[data-line] .fxbt{display:flex; width:max-content} .fxbar[data-line] .fxbl:first-child, .fxbar[data-line="glides"] .fxbl{display:flex; flex:none; gap:0}
 .fxbar[data-line] .fxbi, .fxbar[data-line] .fxbi span, .fxbar[data-line] .fxbi small{white-space:nowrap} .fxbar[data-line] .fxbi{align-items:center; padding:0 12px} .fxbar[data-line] .fxbi small{display:inline; margin-left:6px; font-size:13px}
-.fxbpop{position:absolute; left:0; right:0; top:100%; display:grid; gap:10px; padding:12px; border:var(--border-w) solid var(--border-color); border-radius:14px; background:var(--surface); box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.fxbpop{position:absolute; left:0; right:0; top:100%; display:grid; gap:10px; padding:12px; border-radius:var(--rl, 14px) var(--rr, 14px) 14px 14px; background:var(--surface); box-shadow:var(--lift-shadow)}
+.fxbpop.tied::before{content:''; position:absolute; left:var(--sx); width:var(--sw); top:-3px; height:4px; background:var(--surface)}   /* the bar's 2 px between the button and its drawer */
 .fxbpop .dread{margin:0; min-height:0} .fxbpop .dk{margin:0} .fxbpop .linkbtn{justify-self:start} .fxbfoot{display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:var(--border-w) solid var(--border-color); padding-top:10px}
-.fxbfoot .dchips{flex-wrap:nowrap} .fxbfoot .dchip{min-height:34px; padding:0 10px}
+.fxbfoot .dchips{flex-wrap:nowrap} .fxbfoot .dchip{min-height:34px; padding:0 10px; border-color:transparent; color:var(--text-muted)} .fxbfoot .dchip[aria-pressed="true"]{background:none; border-color:var(--border-color); color:var(--text)}   /* how the bar looks, quieter than the setting over it */
 body:not([data-mode="groove"]) .fxbar{display:none}
 :root[data-turn] .fxbar{grid-column:2}
 @media (max-width:360px){ .fxbi{padding:0 4px; gap:4px; font-size:13px} .fxrow .dchip{padding:0 9px} }
@@ -1351,7 +1374,7 @@ body.desk[data-mode="groove"]:not(.lab) .beats .dstrip{display:grid}
 .beats .dstrip{position:static; margin:0 0 var(--sp-2); padding:10px; border-radius:18px; box-shadow:0 1px 10px rgba(0,0,0,.08); cursor:default}
 @media (max-width:340px){ .beats .dstrip{padding:6px; gap:6px} .beats .dstrip .dgrp .dbtn{width:30px} .beats .dtune{flex-basis:78px} .beats .dgo{width:44px; height:44px} }
 @media (min-width:640px){ body.desk[data-mode="groove"]:not(.lab) .beats .dstrip{display:flex; justify-content:space-between; align-items:center; gap:12px} .beats .dstrip .drow{gap:10px} .beats .dstrip .drow:last-child{flex:0 1 420px} }   /* wide or sideways: one line, so the picture keeps its height */
-@media (prefers-reduced-motion: reduce){ .pulse,.hint,.nav,.thumbs,.scrim,dialog.sheet,.toast,.modes{transition:none !important} .panel-in,.dot{animation:none !important} }
+@media (prefers-reduced-motion: reduce){ .pulse,.hint,.nav,.thumbs,dialog.sheet,.toast,.modes{transition:none !important} dialog.sheet[open]{animation:liftfade .16s ease-out} .panel-in,.dot{animation:none !important} }
 @media (max-width:380px){ .sheethead,.panel{padding-inline:var(--sp-3)} }
 /* Tap Clock (?tap): its own full screen inside #app (so Night and Turn apply), calm: no red, no score */
 body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="groove"]) #tapbtn, body[data-running="true"] #tapbtn{display:none}
@@ -1571,7 +1594,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="scrim" id="scrim" hidden></div>
-<dialog class="sheet" id="sheet" aria-label="Setup" data-mode="setup">
+<dialog class="sheet lift" id="sheet" aria-label="Setup" data-mode="setup">
   <div class="sheethead" id="sheethead">
     <span class="grab" aria-hidden="true"></span>
     <div class="sheetbar">

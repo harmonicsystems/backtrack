@@ -22,7 +22,8 @@ import { VOWELS, VOICES, voiceOf, vowelOf, vowelSpec, nearest, padOf, LANGS, lan
 import { grid, place } from './grid.js';
 
 export const $ = id => document.getElementById(id);
-export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export let reduced = calm.matches; calm.addEventListener('change', () => { reduced = calm.matches; });   // read live: it can be switched while the app is open
 
 const go = $('go'), word = $('word'), barno = $('barno'), dotsBox = $('dots'), beats = $('beats'), brow = $('brow'), hint = $('hint'), tempo = $('tempo');
 let dots = [], cells = [];   // the beats under the circle and the cells of the big view: rebuilt by layoutBeats()
