@@ -256,7 +256,7 @@ const ALL = [...VOWELS, ...LANGS.flatMap(L => L.vowels)];
 const bark = f => 26.81 * f / (1960 + f) - 0.53;
 export const SETS = [{ id:'en', name:'American English', src:'Michigan (Hillenbrand 1995)', vowels: VOWELS }, ...LANGS];
 export const setOf = id => SETS.find(L => L.id === id) || null;
-const hullOf = P => { const p = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+export const hullOf = P => { const p = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const lo = [], up = []; for(const q of p){ while(lo.length > 1 && cr(lo.at(-2), lo.at(-1), q) <= 0) lo.pop(); lo.push(q); }
   for(const q of p.reverse()){ while(up.length > 1 && cr(up.at(-2), up.at(-1), q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
 const barkOf = id => setOf(id).vowels.map(v => [bark(v[5]), bark(v[4])]);
@@ -315,12 +315,14 @@ export const voiceOf = id => VOICES.find(v => v[0] === id) || VOICES[0];
 // children sit from his women, formant by formant, on average over the eleven vowels.)
 const WOMENX = [0, 1, 2].map(i => VOWELS.reduce((a, v) => a + WOMEN[v[0]][i] / v[4 + i], 0) / VOWELS.length);
 const KIDS = [0, 1, 2].map(i => Object.keys(WOMEN).reduce((a, id) => a + CHILDREN[id][i] / WOMEN[id][i], 0) / Object.keys(WOMEN).length);
-export function formants(v, voice){
-  const [, , t, k] = voiceOf(voice);
+export function formants(v, voice){ const [, , t, k] = voiceOf(voice); return measured(v, t).map(x => Math.round(x * k)); }
+// The same for a man, a woman or a child as the study measured them (t: 'men' | 'women' | 'children'), before a voice type
+// scales it: what the vowel lab (vowel-lab.html) shows, where a number has to be the paper's own.
+export function measured(v, t){
   const w = v.lang && (v.length > 7 ? v.slice(7, 10) : v.slice(4, 7).map((x, i) => x * WOMENX[i]));   // (an accent has men's only)
   const f = v.lang ? (t === 'men' ? v.slice(4, 7) : t === 'women' ? w : w.map((x, i) => x * KIDS[i]))
     : t === 'women' ? WOMEN[v[0]] : t === 'children' ? CHILDREN[v[0]] : v.slice(4, 7);
-  return f.map(x => Math.round(x * k));
+  return f;
 }
 // The pad's space, as a vowel chart: front vowels (a high F2) on the left, back on the right; close (a low F1) at the top,
 // open at the bottom. Both axes are logarithmic, and span the chosen voice's vowels with the same margins whatever the
