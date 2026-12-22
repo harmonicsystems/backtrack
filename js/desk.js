@@ -13,7 +13,7 @@
 // As in Layers, every control mirrors a Setup control (sets its value or clicks it and fires the same event), so the
 // app's own handlers do the work and nothing here writes S. Mute and solo are the one thing of its own: they set a
 // level to 0 and remember what it was (kept on the phone, in `backtrack-desk`).
-import { $, fill, openSheet, openSub, vowelWords } from './ui.js';
+import { $, fill, openSheet, openSub, vowelWords, paintOutSpectrum } from './ui.js';
 import { NOTES, TONES, levelsOf, partialScale } from './synth.js';
 import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fromPad, nearest, F1R, F2R, mouthAt, sylParts, patOf, LANGS, langOf, showLangs, SETS, setOf, traits, nearSets, SORTS, shapeOf } from './vowel.js';
 
@@ -1291,13 +1291,27 @@ function tabEditor(list, change, done){
   return { node:box, open: () => { draw(); title.focus({ preventScroll:true }); } };
 }
 
+// The Mixer's meter, under its faders (2026-12-21, David: "The EQ meters are great! Can we add one to the mixer tab?"): the
+// spectrum of everything that leaves the app, low to high, so a fader's move shows where its layer sits. Read only; a tap
+// opens Output. Painted 15 times a second while the Mixer shows and the groove plays, once per change while stopped.
+function mixMeter(open){
+  const b = el('button', 'dmixeq'), cv = el('canvas'), cap = el('small', null, 'What you hear'); b.type = 'button'; b.append(cap, cv);
+  b.setAttribute('aria-label', 'What you hear, low to high. Opens Output'); b.addEventListener('click', open);
+  let last = 0, idle = '';
+  const frame = live => {
+    if(live){ const t = performance.now(); if(t - last < 62) return; last = t; idle = ''; paintOutSpectrum(cv, { plain:true }); return; }
+    const k = [cv.clientWidth, cv.clientHeight, document.documentElement.dataset.theme || '', matchMedia('(prefers-color-scheme: dark)').matches].join();
+    if(k !== idle){ idle = k; paintOutSpectrum(cv, { plain:true, live:false }); } };
+  return { node:b, frame };
+}
+
 export function initDesk(){
   document.body.classList.add('desk');
   const root = el('section', 'desk'); root.id = 'desk'; root.setAttribute('aria-label', 'Desk');
   const tabs = el('div', 'seg dtabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Desk');
   const panels = el('div', 'dpanels');
   const mix = el('div', 'dpanel dmix'); mix.dataset.pane = 'mix';
-  const chans = CHANNELS.map(channel); mix.append(...chans.map(c => c.node));
+  const chans = CHANNELS.map(channel); const meter = mixMeter(() => { track('desk', { what:'tab', tab:'out', via:'mixer' }); openOut(); }); mix.append(...chans.map(c => c.node), meter.node);
   const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel(), cpad = chordsPanel({ store, keepStore, track });
   const drum = drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode });
   const out = outputPanel(createScope(), createMeters(), createKeys(), createRoll());
@@ -1343,6 +1357,7 @@ export function initDesk(){
   const chords = () => { const { w, R, pos } = now(); if(store.space === 'desk' && store.tab === 'vowel') vowel.frame(w);
     if(store.space === 'desk' && store.tab === 'chords') cpad.frame(w);
     if(store.space === 'desk' && store.tab === 'drum') drum.frame(w);
+    if(store.space === 'desk' && store.tab === 'mix' && !editing) meter.frame(!!w);
     if(store.space === 'focus') focus.frame(w, R, pos);
     if(w) out.frame(w, R);
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };

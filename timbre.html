@@ -7,12 +7,15 @@
 <meta name="claude:search" content="Five moving sketches of musical timbre drawn in depth: harmonic ribbons receding in space, a waterfall of the waveform over time, a breathing orb, a vibrating string and a tilted ripple field. Drag sixteen harmonic bars or pick a tone and every picture follows, with an optional drone to hear it. Like an additive synthesizer's drawbars made visible.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch(e){}</script>
 <style>
 :root{color-scheme:light dark;
  --bg:light-dark(#FBFBFC,#121417);--raised:light-dark(#F3F4F6,#181B1F);--surface:light-dark(#FFFFFF,#1A1C20);
  --ink:light-dark(#212426,#E4E6EA);--muted:light-dark(#62676E,#9DA2AA);--line:light-dark(#E2E3E4,#2C3036);
- --primary:light-dark(#326AB2,#6F9BD6);--soft:light-dark(#EAF0F6,#1B2638)}
+ --primary:light-dark(#326AB2,#6F9BD6);--soft:light-dark(#EAF0F6,#1B2638);--on:light-dark(#fff,#0B1220)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Night: the app's red, a step brighter, because these pages are read (every text at least 4.5:1) */
+:root[data-theme=night]{color-scheme:dark;--bg:#0A0000;--raised:#140303;--surface:#120202;--ink:#F07A66;--muted:#DB5745;--line:#4A1712;--primary:#E0604D;--soft:#2A0806;--on:#1A0300}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 header{max-width:720px;margin:0 auto;padding:28px 16px 8px}
@@ -36,15 +39,15 @@ section{margin:22px 0 34px}
 #chips::-webkit-scrollbar{display:none}
 button{font:inherit;color:inherit;cursor:pointer}
 .chip{flex:none;min-height:36px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--surface);font-size:14px}
-.chip[aria-pressed=true]{background:var(--primary);color:light-dark(#fff,#0B1220);border-color:var(--primary)}
+.chip[aria-pressed=true]{background:var(--primary);color:var(--on);border-color:var(--primary)}
 .row{display:flex;gap:10px;align-items:stretch}
-#bars{flex:1;height:92px;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
-.bar{position:relative;background:var(--raised);border-radius:4px;overflow:hidden}
+#bars{flex:1;height:108px;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
+.bar{position:relative;background:var(--raised);border-radius:4px;margin-bottom:16px}
 .bar i{position:absolute;left:0;right:0;bottom:0;border-radius:4px 4px 0 0}
-.bar span{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;color:var(--muted);pointer-events:none}
+.bar span{position:absolute;left:-2px;right:-2px;bottom:-16px;line-height:14px;text-align:center;font-size:11px;color:var(--muted);pointer-events:none}
 #play{flex:none;width:64px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;gap:0;font-size:13px;padding:6px 0}
 #play svg{width:22px;height:22px;fill:currentColor}
-#play[aria-pressed=true]{background:var(--primary);color:light-dark(#fff,#0B1220);border-color:var(--primary)}
+#play[aria-pressed=true]{background:var(--primary);color:var(--on);border-color:var(--primary)}
 .strip{display:flex;align-items:center;gap:8px;height:56px;padding:0 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
 .strip .k{font-weight:600;font-size:15px;color:var(--muted)}
 .strip canvas{flex:1;height:44px;display:block}
@@ -160,9 +163,11 @@ const lv = h => Array.from({length:H}, (_, i) => (parseInt(h[i] || '0', 16) || 0
 const target = lv(TONES[2][1]);      // what the bars say
 const shown = target.slice();        // what the pictures show: glides toward target
 const $ = id => document.getElementById(id);
+const night = document.documentElement.dataset.theme === 'night';   // Night is red only: every hue moves into the reds
+const red = h => night ? 356 + (h - 152) / 245 * 26 : h;
 const hue = k => 215 + Math.min(1, k / (H - 1)) * 170;   // blue for the root, through violet and rose, toward amber up high
-const col = (k, a = 1) => `hsla(${hue(k)},62%,${dark() ? 66 : 46}%,${a})`;
-const dark = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+const col = (k, a = 1) => `hsla(${red(hue(k))},62%,${dark() ? 66 : 46}%,${a})`;
+const dark = () => night || matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
 const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
 const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };   // light-dark() resolved to a plain colour
 
@@ -181,7 +186,7 @@ chips.addEventListener('click', e => { const c = e.target.closest('.chip'); if(!
 let painting = false;
 function paintAt(e){ const r = bars.getBoundingClientRect();
   const k = Math.max(0, Math.min(H - 1, Math.floor((e.clientX - r.left) / r.width * H)));
-  const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+  const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / (r.height - 16)));
   target[k] = Math.round(v * 15) / 15; paintBars(); markChip(); sound(); }
 bars.addEventListener('pointerdown', e => { painting = true; bars.setPointerCapture(e.pointerId); paintAt(e); });
 bars.addEventListener('pointermove', e => painting && paintAt(e));
@@ -333,7 +338,7 @@ function rgb(v){ const t = document.createElement('canvas').getContext('2d'); t.
 let pal = null, palDark = null;
 function ripple(g){
   if(!img) img = g.createImageData(RN, RN);
-  if(palDark !== dark() || !pal){ palDark = dark(); pal = [rgb(css('--surface')), rgb(css('--primary')), rgb(`hsl(30,70%,${dark() ? 62 : 52}%)`)]; }
+  if(palDark !== dark() || !pal){ palDark = dark(); pal = [rgb(css('--surface')), rgb(css('--primary')), rgb(`hsl(${night ? 12 : 30},70%,${dark() ? 62 : 52}%)`)]; }
   const m = peak(), d = img.data, ph = T * 2 * Math.PI * SPEED * 1.4, K = 2 * Math.PI * 2.2;
   const a = shown.map(x => x);
   for(let i = 0; i < RN * RN; i++){ const r = rr[i], o = i * 4;
@@ -462,7 +467,7 @@ function fill(g, W, Hh, cv){
       for(const k of on){ const w = shown[k] * (.55 + .45 * Math.sin(t * .5 * fast * (1 + k * .15) + u * (2 + k * .6) + k)); hs += w * hue(k); ws += w; }
       let sm = 0; for(let d = -3; d <= 3; d++) sm += sumAt(2 * Math.PI * (u * 1.2 + d * .03 - t * SPEED));   // softened, so a sharp wave doesn't cut the colour
       const hh = ws ? hs / ws : 215, lit = .5 + .5 * sm / 7 / m;
-      gr.addColorStop(u, `hsla(${hh},65%,${dark() ? 46 + 16 * lit : 72 - 18 * lit}%,${(.35 + .55 * lit) * e})`); }
+      gr.addColorStop(u, `hsla(${red(hh)},65%,${dark() ? 46 + 16 * lit : 72 - 18 * lit}%,${(.35 + .55 * lit) * e})`); }
     g.fillStyle = gr; g.fillRect(2, 2, W - 4, Hh - 4);
     const v = g.createLinearGradient(0, 0, 0, Hh); v.addColorStop(0, css('--surface')); v.addColorStop(1, 'rgba(0,0,0,0)');
     g.globalAlpha = (blend ? .75 : .55) * e; g.fillStyle = v; g.fillRect(2, 2, W - 4, Hh - 4); g.globalAlpha = 1;
