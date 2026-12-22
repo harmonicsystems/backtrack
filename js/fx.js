@@ -300,7 +300,7 @@ export function makeFx(c, dest){
     set(recho.gain, e ? er / e : 0);
   }
   const fx = {
-    drums, bass:L.s.in, drone:L.d.in, arp:L.a.in, noise:L.n.in,
+    drums, beat:post, bass:L.s.in, drone:L.d.in, arp:L.a.in, noise:L.n.in,
     // Apply a spec (fxSpec; null = everything off). instant: before anything plays (an offline render, a fresh context).
     set(s, instant = false){
       spec = s;
