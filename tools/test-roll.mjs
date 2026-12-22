@@ -70,3 +70,22 @@ test('playing: a change shows from where it is heard, and played bars stay as pl
   S.bvol = .8; read(1, .5); assert.equal(bass(1).length, 4);
   assert.ok(read(4, 0)); assert.equal(st.page, 1);
 });
+
+// The Bass and Arp tabs (js/lines.js): one layer of the same notes, each with its place in the chord.
+globalThis.document ??= { documentElement:{ dataset:{} }, addEventListener(){}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+test('a note says what it is in its chord', async () => {
+  const { roleOf } = await import('../js/lines.js');
+  const roles = (link, l, b = 0) => { Object.assign(S, defaults); assert.ok(applyPreset(link)); return notesIn(b, makeTimeline(setupOf(S))).filter(n => n.l === l).map(n => roleOf(n, 'X')[0]).join(' '); };
+  assert.equal(roles('c100-C/lwalk', 'bass'), 'R 3 5 6'); assert.equal(roles('c100-C/lwalk', 'bass', 1), '8 6 5 3');
+  assert.equal(roles('c100-C/lwalk/px0m.1', 'bass'), 'R ♭3 5 ♭7');
+  assert.equal(roles('c100-C/ltumbao/p4.1', 'bass'), '5 →', 'beat 4 already plays the next chord'); assert.equal(roles('c100-C/ltumbao', 'bass'), '5 R', 'the same chord: just its root');
+  assert.equal(roles('c100-C/lfolk/p4.1', 'bass'), 'R 5 5 →'); assert.equal(roles('c100-C/lfolk', 'bass'), 'R 5 5 5');
+  assert.equal(roles('c100-C/arup/px0n.1', 'arp'), 'R ♭3 5 ♭7 8 R ♭3 5'); assert.equal(roles('c100-C/arup/px0v.1', 'arp'), 'R ♭3 ♭5 °7 8 R ♭3 ♭5');
+  assert.equal(roles('c100-C/arup/px0l.1', 'arp'), 'R 9 3 5 7 8 R 9');
+});
+test('one layer kept on its own, muted or not', () => {
+  applyPreset('c100-C/gfunk.909/lfunk/arup/ys'); S.bvol = 0;
+  const roll = createRoll(['bass', 'beat']); roll.read(null, null, null, null, 2);
+  assert.deepEqual([...new Set(roll.state().notes.map(n => n.l))].sort(), ['bass', 'beat']);
+  S.bass = 'off'; assert.ok(roll.read(null, null, null, null, 2)); assert.equal(roll.state().range, null);
+});
