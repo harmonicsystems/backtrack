@@ -7,7 +7,8 @@
 // the layer's widget (desk.js fxRow). Every control mirrors a Setup control, so nothing here writes S.
 import { S } from './state.js';
 import { ROOMS, DELAYS } from './fx.js';
-import { $, amountsLine, tapeWords } from './ui.js';
+import { $, amountsLine, tapeWords, turned } from './ui.js';
+import { lift, corners } from './depth.js';
 
 const ICON = {
   room:'<path d="M3 17V7l7-4 7 4v10z"/><path d="M8 17v-5h4v5"/>',
@@ -21,7 +22,7 @@ const SHOWS = [['icons', 'Icons'], ['simple', 'Simple'], ['full', 'Full']];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 export function statusBar({ el, mirrorChips, fire, store, keepStore, track, openFx }){
-  const bar = el('section', 'fxbar'), view = el('div', 'fxbv'), run = el('div', 'fxbt'), line = el('div', 'fxbl'), twin = el('div', 'fxbl'), pop = el('div', 'fxbpop'); bar.id = 'fxbar'; bar.setAttribute('aria-label', 'What every layer shares');
+  const bar = el('section', 'fxbar'), view = el('div', 'fxbv'), run = el('div', 'fxbt'), line = el('div', 'fxbl'), twin = el('div', 'fxbl'), pop = el('div', 'fxbpop lift'); bar.id = 'fxbar'; bar.setAttribute('aria-label', 'What every layer shares');
   pop.id = 'fxbpop'; pop.hidden = true; pop.setAttribute('role', 'group'); twin.setAttribute('aria-hidden', 'true'); run.append(line, twin); view.append(run);
   const word = (list, v) => (list.find(x => x[0] === v) || [, ''])[1];
   const ITEMS = [
@@ -47,11 +48,11 @@ export function statusBar({ el, mirrorChips, fire, store, keepStore, track, open
   foot.append(el('span', 'dk', 'This bar'), shows); pop.append(...Object.values(body), read, foot);
 
   let at = null;
-  const btns = ITEMS.map(it => { const b = el('button', 'fxbi'); b.type = 'button'; b.id = 'fxb-' + it.id; b.setAttribute('aria-controls', pop.id);
+  const btns = ITEMS.map(it => { const b = el('button', 'fxbi lift'); b.type = 'button'; b.id = 'fxb-' + it.id; b.setAttribute('aria-controls', pop.id);
     b.addEventListener('click', () => open(at === it.id ? null : it.id)); line.append(b); return b; });
   // the second copy, which follows the first round so the line has no end
-  const twins = ITEMS.map(it => { const b = el('button', 'fxbi'); b.type = 'button'; b.tabIndex = -1; b.addEventListener('click', () => open(at === it.id ? null : it.id)); twin.append(b); return b; });
-  function open(id){ if(id && id !== at) track('desk', { what:'fxbar', tab:id }); at = id; pop.hidden = !id; if(!id && !view.contains(document.activeElement)) keys = false; sync(); }
+  const twins = ITEMS.map(it => { const b = el('button', 'fxbi lift'); b.type = 'button'; b.tabIndex = -1; b.addEventListener('click', () => open(at === it.id ? null : it.id)); twin.append(b); return b; });
+  function open(id){ if(id && id !== at) track('desk', { what:'fxbar', tab:id }); at = id; pop.hidden = !id; lift(bar, !!id); if(!id && !view.contains(document.activeElement)) keys = false; sync(); }
   document.addEventListener('pointerdown', e => { if(at && !bar.contains(e.target)) open(null); }, true);
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && at){ e.stopPropagation(); const b = $('fxb-' + at); open(null); b.focus(); } }, true);
   bar.append(view, pop);
@@ -80,6 +81,17 @@ export function statusBar({ el, mirrorChips, fire, store, keepStore, track, open
   view.addEventListener('pointerenter', e => { if(e.pointerType === 'mouse') hold(true); }); view.addEventListener('pointerleave', e => { if(e.pointerType === 'mouse') hold(false); });
   view.addEventListener('focusin', e => { if(e.target.matches(':focus-visible')){ keys = true; motion(); } }); view.addEventListener('focusout', () => { if(keys && !at){ keys = false; motion(); } });   // (never while the settings are open: they would move under the finger)
 
+  // the button and its settings as one drawer: joined where the button sits right over them. (In Full's two columns the
+  // top row isn't, and there the shared shade alone says it. Gliding, the copy on screen is the one that was tapped.)
+  function tie(){
+    const side = turned(), box = e => { const r = e.getBoundingClientRect(); return side ? [r.top, r.bottom, -r.left] : [r.left, r.right, r.bottom]; };
+    const [l, r, foot] = box(view), i = ITEMS.findIndex(x => x.id === at), seen = b => { const q = box(b); return Math.min(q[1], r) - Math.max(q[0], l); };
+    const b = i < 0 ? null : bar.dataset.line === 'glides' && seen(twins[i]) > seen(btns[i]) ? twins[i] : btns[i], w = b ? seen(b) : 0, on = w > 0 && Math.abs(box(b)[2] - foot) < 3;
+    for(const x of [...btns, ...twins]){ x.classList.toggle('src', i >= 0 && (x === btns[i] || x === twins[i])); x.classList.toggle('tied', on && x === b); }
+    pop.classList.toggle('tied', on); const x = b ? Math.max(box(b)[0], l) - l : 0;
+    if(on){ pop.style.setProperty('--sx', x + 'px'); pop.style.setProperty('--sw', w + 'px'); }
+    corners(pop, on ? x : null, w);
+  }
   function sync(){
     const pick = SHOWS.some(s => s[0] === store.fxbar) ? store.fxbar : 'full';
     // Full with nothing on has nothing more to say than Simple, and turned on its side a phone has room for one line only
@@ -88,7 +100,7 @@ export function statusBar({ el, mirrorChips, fire, store, keepStore, track, open
       const html = `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[it.id]}${on ? '' : '<path d="M2.5 17.5l15-15"/>'}</svg>` + (show === 'icons' ? (it.id === 'tune' ? `<span>${S.a4}</span>` : '') : `<span>${show === 'full' && on && it.id !== 'tape' && it.id !== 'tune' ? `${w} ${it.name.toLowerCase()}` : w}${show === 'full' && on ? `<small>${d}</small>` : ''}</span>`);
       for(const x of [b, twins[i]]){ if(x.dataset.html !== html){ x.dataset.html = html; x.innerHTML = html; } x.classList.toggle('off', !on); }
       b.setAttribute('aria-expanded', at === it.id); b.setAttribute('aria-label', `${it.name}: ${on ? w + (d ? ', ' + d : '') : 'off'}`); });
-    motion();
+    motion(); tie();
     if(!at) return;
     for(const k in body) body[k].hidden = k !== at;
     const it = ITEMS.find(x => x.id === at); pop.setAttribute('aria-label', it.name);
