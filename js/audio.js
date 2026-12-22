@@ -47,10 +47,11 @@ export function unlock(){
 }
 // Sing's hush: the drone, the arpeggio and the bass fade out (and stay out, whatever starts) until it's lifted.
 let hushed = false;
+const hushes = () => [bus.hush, bus.hushA, bus.hushB, bus.hushN];   // the drone's, the arpeggio's, the bass's, the noise's
 export function hush(on, fade = .25){
   hushed = !!on;
   if(!ctx || !bus.hush) return;
-  for(const g of [bus.hush.gain, bus.hushB.gain]){ g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? 0 : 1, ctx.currentTime, fade / 3); }
+  for(const g of hushes().map(h => h.gain)){ g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? 0 : 1, ctx.currentTime, fade / 3); }
 }
 export const isHushed = () => hushed;
 // The context and its buses, without waking it (the mic's source node needs a context; decoding doesn't: see decoder()).
@@ -68,11 +69,11 @@ export function ensureCtx(){
     vow = makeVowel(ctx, true); vow.set(vowelSpec(S), true);
     vowTimer = setInterval(() => vow.match(), 250); vowKey = JSON.stringify(vowelSpec(S));
     // the hush (Sing): the pitched layers (drone, arpeggio, bass) and the noise rest while the mic listens, so its orb hears only you
-    bus.hush = ctx.createGain(); bus.hush.connect(fx.drone); bus.hushB = ctx.createGain(); bus.hushB.connect(bus.session);
-    bus.hush.gain.value = bus.hushB.gain.value = hushed ? 0 : 1;
-    for(const b of [bus.bass, bus.noise]){ b.disconnect(); b.connect(bus.hushB); }
+    // (each on its way into its own effects: its reverb, echo and tape amounts, fx.js)
+    for(const [h, to] of [['hush', fx.drone], ['hushA', fx.arp], ['hushB', fx.bass], ['hushN', fx.noise]]){ bus[h] = ctx.createGain(); bus[h].gain.value = hushed ? 0 : 1; bus[h].connect(to); }
+    bus.bass.disconnect(); bus.bass.connect(bus.hushB); bus.noise.disconnect(); bus.noise.connect(bus.hushN);
     bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(bus.hush);
-    bus.arp = ctx.createGain(); bus.arp.connect(bus.hush);          // the arpeggio (arp.js) shares the drone's space: its reverb, pan and tape
+    bus.arp = ctx.createGain(); bus.arp.connect(bus.hushA);         // the arpeggio (arp.js) shares the drone's pan
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
     bus.drums.gain.value = +S.dvol; bus.wash.gain.value = droneVol(); bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol; bus.bass.gain.value = +S.bvol; bus.arp.gain.value = +S.avol;
     // Lock screen / media widget / CarPlay Pause and Play go straight to the AudioContext in WebKit

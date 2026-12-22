@@ -28,6 +28,8 @@ const PHONE = { width:390, height:844 }, SIDE = { width:844, height:390 }, DESK 
 const SCENARIOS = [
   ['stopped main screen',        '?p=c96-C/ys',                     5],
   ['stopped desk',               '?p=c96-C/ys',                    10, { ls:DESK }],
+  ['stopped status bar',         '?p=c96-C/ys/eh.20/ed8d/ext',     45, { ls:DESK }],                    // Full glides (js/fxbar.js)
+  ['playing status bar',         '?p=c96-C/ys/eh.20/ed8d/ext',     75, { play:true, ls:DESK }],
   ['playing main screen',        '?p=c96-C/ys',                    35, { play:true }],
   ['playing wash',               '?p=c96-C',                       35, { play:true }],
   ['playing desk mixer',         '?p=c96-C/ys',                    40, { play:true, ls:DESK }],
@@ -37,7 +39,7 @@ const SCENARIOS = [
   ['playing desk meters',        '?p=c96-C/ys/pmi',                80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true,"scopeView":"meters"}' } }],
   ['playing desk keys',          '?p=c96-C/ys/pmi',                80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true,"scopeView":"keys"}' } }],
   ['playing tape grain',         '?p=c96-C/ys/ext',               100, { play:true }],
-  ['playing tape on the desk',   '?p=c96-C/ys/ext',                40, { play:true, ls:DESK }],
+  ['playing tape on the desk',   '?p=c96-C/ys/ext',                65, { play:true, ls:DESK }],
   ['playing everything',         '?p=c96-C/ys/pmi/eh/ext/vah/arup/lplain', 100, { play:true }],
   ['playing setup output eq',    '?p=c96-C/ys',                   100, { play:true, after:"document.getElementById('setupbtn').click(); setTimeout(() => document.querySelector('[data-tab=oeq]').click(), 300)" }],
   ['full screen grid',           '?p=c96-C/ys',                    50, { play:true, vp:SIDE }],

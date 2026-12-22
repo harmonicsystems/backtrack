@@ -1,5 +1,5 @@
 // Everything a preset is made of, plus the device-only mix. No DOM in here.
-import { FXDEFAULTS, COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
+import { FXDEFAULTS, COMPS, ROOMS, DELAYS, PANS, TAPE_KNOBS, LAYERS as FXLAYERS, oldReverb, tapeTidy } from './fx.js';
 import { METERS, meterOf, cellsOf, fitCells, maxSub, rampOf, rampString } from './timeline.js';
 import { BEATS, KITS, beatOf, kitOf } from './machine.js';
 import { lineOf } from './bass.js';
@@ -368,7 +368,7 @@ export function progNote(g = S){
   if(p[2].length === 12) return `${ns.slice(0, 4).join(', ')} … ${ns[11]}, then home${every}. Each note sits in the octave nearest ${ns[0]}.`;
   return `${(p[2].length === 2 ? [...ns, ...ns] : ns).join(' → ')}${NUMERALS[p[0]] ? ` (${NUMERALS[p[0]]})` : ''}${every}. Each note sits in the octave nearest ${ns[0]}.`;   // the menu says only the name
 }
-// fxc / fxr fxrl / fxd fxdl: the backing's effects (fx.js): compression, reverb room and level, echo length and level.
+// fxc / fxr / fxd: the backing's effects (fx.js): compression, the reverb's room, the echo's length; each layer's amounts are fx.js LAYERS.
 // sound: the drum loop, or the click alone at any tempo. meter/group: pulses per bar and their grouping (click only;
 // the loops are 4/4). click: the pattern code (see PATTERNS); csub/cells: the custom grid. ramp: 'step-every-cap'.
 // len: a session length ('0', minutes, 'l8' loops, 'c20' cycles). count: what the beats view writes in its cells.
@@ -850,8 +850,8 @@ export function conform(){
   if(!ROOMS.some(c => c[0] === S.fxr)) S.fxr = '0';
   if(!DELAYS.some(c => c[0] === S.fxd)) S.fxd = '0';
   if(!PANS.some(c => c[0] === S.fxp)) S.fxp = '0';
-  if(!TAPES.some(c => c[0] === S.fxt)) S.fxt = '0';
-  for(const k of ['fxrl', 'fxdl', 'fxpw', ...TAPE_KNOBS.map(t => t[0])]) S[k] = isFinite(+S[k]) && S[k] !== '' ? String(Math.max(0, Math.min(100, Math.round(+S[k])))) : FXDEFAULTS[k];
+  Object.assign(S, tapeTidy(S));
+  for(const k of [...FXLAYERS.flatMap(l => [l[3], l[4]]), 'fxpw', ...TAPE_KNOBS.map(t => t[0])]) S[k] = isFinite(+S[k]) && S[k] !== '' ? String(Math.max(0, Math.min(100, Math.round(+S[k])))) : FXDEFAULTS[k];
 }
 
 // ---- the preset lives in the URL: "72-Eb" plus only the settings that differ from the defaults,
@@ -911,28 +911,36 @@ function lastLayer(){
   delete n.len; delete n.key; return { ...n, tosound:'', towave:'', toswell:'', ndrone:'off' };
 }
 // The effects: ec1 / ec2 compression · er (Room) / eh (Hall) with .level when not 30 · ed8 / ed8d / ed4 echo, the same.
+// Those levels are the beat's. erl / edl carry every layer's (beat.bass.drone.arp.noise, erl.55.0.33.33.10) when they
+// aren't what the first form alone means: reverb on the drone and the arpeggio at .6 of the beat's, echo on the beat only.
 // The drone's motion: ep2 / ep1 / epb pan (a side per 2 bars, bar, beat) with .width when not 60. Tape: exd (the
-// drone) / ext (the whole track), then .hiss.wow.flutter.saturation.age when any isn't its default (exd.30.60.20.40.70).
+// drone and arpeggio) / ext (the whole track; exts, extn, extsn with bass, noise) / exl and the layers' letters
+// (exlbd: beat and drone; fx.js LAYERS), then .hiss.wow.flutter.saturation.age when any isn't its default (exd.30.60.20.40.70).
 // ets / etm / etf (Phase, a detuned twin, until 2026-12-04) are still read, and dropped.
 function fxTokens(){
   const t = [], lv = v => v === FXDEFAULTS.fxrl ? '' : '.' + v;
   if(S.fxc !== '0') t.push('ec' + S.fxc);
   if(S.fxr !== '0') t.push((S.fxr === 'hall' ? 'eh' : 'er') + lv(S.fxrl));
   if(S.fxd !== '0') t.push('ed' + S.fxd + lv(S.fxdl));
+  // (also while the room or the echo is off, once an amount was set, so turning it back on after a relaunch finds them)
+  const same = (o, i) => FXLAYERS.every(l => l[i] in o ? S[l[i]] === o[l[i]] : true), all = i => FXLAYERS.map(l => S[l[i]]).join('.');
+  if(!same({ fxrl: S.fxr !== '0' ? S.fxrl : FXDEFAULTS.fxrl, ...oldReverb(S.fxrl) }, 3)) t.push('erl.' + all(3));
+  if(!same({ fxdl: S.fxd !== '0' ? S.fxdl : FXDEFAULTS.fxdl, fxds:'0', fxdw:'0', fxda:'0', fxdn:'0' }, 4)) t.push('edl.' + all(4));
   if(S.fxp !== '0') t.push('ep' + S.fxp + (S.fxpw === FXDEFAULTS.fxpw ? '' : '.' + S.fxpw));
   // the amounts travel even with the tape off (ex0.…), so turning it off and on again, or a relaunch, keeps them
   { const v = TAPE_KNOBS.map(k => S[k[0]]), dflt = v.every((x, i) => x === FXDEFAULTS[TAPE_KNOBS[i][0]]);
-    if(S.fxt !== '0' || !dflt) t.push('ex' + S.fxt + (dflt ? '' : '.' + v.join('.'))); }
+    if(S.fxt !== '0' || !dflt) t.push('ex' + S.fxt + S.fxtl + (dflt ? '' : '.' + v.join('.'))); }
   return t;
 }
 function fxToken(t){
   let g;
   if((g = /^ec([12])$/.exec(t))) S.fxc = g[1];
-  else if((g = /^e([rh])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxr = g[1] === 'h' ? 'hall' : 'room'; if(g[2]) S.fxrl = g[2]; }
+  else if((g = /^e([rh])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxr = g[1] === 'h' ? 'hall' : 'room'; if(g[2]) S.fxrl = String(+g[2]); Object.assign(S, oldReverb(S.fxrl)); }
   else if((g = /^ed(8d|8|4)(?:\.(\d{1,3}))?$/.exec(t))){ S.fxd = g[1]; if(g[2]) S.fxdl = g[2]; }
+  else if((g = /^e([rd])l((?:\.\d{1,3}){5})$/.exec(t))) g[2].slice(1).split('.').forEach((v, i) => { S[FXLAYERS[i][g[1] === 'r' ? 3 : 4]] = String(+v); });
   else if((g = /^ep([12b])(?:\.(\d{1,3}))?$/.exec(t))){ S.fxp = g[1]; if(g[2]) S.fxpw = g[2]; }
   else if(/^et[smf](?:\.\d{1,3})?$/.test(t)){}                    // Phase: taken out, an old link still opens
-  else if((g = /^ex([0dt])((?:\.\d{1,3}){5})?$/.exec(t))){ S.fxt = g[1]; if(g[2]) g[2].slice(1).split('.').forEach((v, i) => { S[TAPE_KNOBS[i][0]] = v; }); }
+  else if((g = /^ex([0d]|t[sn]*|l[bsdan]+)((?:\.\d{1,3}){5})?$/.exec(t))){ S.fxt = g[1][0]; S.fxtl = g[1].slice(1); if(g[2]) g[2].slice(1).split('.').forEach((v, i) => { S[TAPE_KNOBS[i][0]] = v; }); }
   else return false;
   return true;
 }

@@ -960,6 +960,37 @@ body[data-dtab="chords"] #desk-chords{display:none}
 .ddstep.loud{background:var(--ch-beat)}
 .ddstep.now{outline:1.5px solid var(--text); outline-offset:0}
 .ddlevel.off{opacity:.6}
+/* A layer's own effect amounts, at the foot of its widget (desk.js fxRow), and the shared effects' status bar on top (fxbar.js) */
+.fxrow{border-top:var(--border-w) solid var(--border-color); padding-top:10px; margin-top:8px}
+.fxrh{display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:34px; margin-bottom:6px; font-size:13px; color:var(--text-muted)}
+.fxrh .dchips{flex-wrap:nowrap; gap:4px} .fxrh .dchip{min-height:34px} .fxrow .dchip[aria-pressed="true"]{background:var(--lc); border-color:var(--lc); color:var(--surface)}
+.fxcells{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px}
+.fxcell{position:relative; overflow:hidden; display:grid; align-content:center; gap:1px; min-width:0; height:52px; padding:0 10px 4px; border:var(--border-w) solid var(--border-color); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent}
+.fxcell[role="slider"]{touch-action:pan-y; cursor:ew-resize; user-select:none; -webkit-user-select:none}
+.fxcell small{font-size:12px; line-height:1.2; color:var(--text-muted)} .fxcell b{font-size:16px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums}
+.fxcell i{position:absolute; left:0; bottom:0; height:6px; width:0; background:var(--lc)}
+.fxcell.drag, .fxcell[aria-checked="true"]{border-color:var(--lc)} .fxcell[aria-checked="true"]{background:color-mix(in srgb, var(--lc) 18%, var(--bg))}
+.fxcell:focus-visible{outline:2px solid var(--lc); outline-offset:1px}
+.dfx{display:grid; gap:10px} .dfx .dk{margin:0} .dfxsec{display:grid; gap:6px} .dfxth{display:flex; align-items:center; justify-content:space-between; gap:8px} .dfx .dtaperows{display:grid; gap:4px} .dfx .dtaperows .slider > span:first-child{flex:none; width:86px} .dfx .dpad{height:200px} .dfx .dread{margin:0}
+.fxbar{position:sticky; top:env(safe-area-inset-top); z-index:6; background:var(--bg); padding-block:2px}
+.homeapp .fxbar{top:calc(env(safe-area-inset-top) + 6px)}
+.fxbar[hidden], .fxbar [hidden]{display:none}
+.fxbv{overflow:clip; contain:inline-size} .fxbl + .fxbl{display:none}
+.fxbl{display:grid; grid-template-columns:repeat(4, auto); justify-content:space-between; gap:4px}
+.fxbi{display:flex; align-items:center; gap:6px; min-width:0; min-height:40px; padding:0 8px; border:0; border-radius:10px; background:none; color:var(--text); font:inherit; font-size:14px; font-weight:600; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent}
+.fxbi svg{flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.fxbi span{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .fxbi small{display:block; font-size:12px; font-weight:400; line-height:1.3; color:var(--text-muted); white-space:normal}
+.fxbi.off{color:var(--text-muted); font-weight:400} .fxbi.off svg{opacity:.65} .fxbi[aria-expanded="true"]{background:var(--primary-soft)}
+.fxbar[data-show="icons"] .fxbi{min-width:52px; justify-content:center}
+.fxbar[data-show="full"] .fxbl{grid-template-columns:repeat(2, minmax(0, 1fr))} .fxbar[data-show="full"] .fxbi{align-items:flex-start; padding-block:4px} .fxbar[data-show="full"] .fxbi span{white-space:normal}
+.fxbar[data-line] .fxbt{display:flex; width:max-content} .fxbar[data-line] .fxbl:first-child, .fxbar[data-line="glides"] .fxbl{display:flex; flex:none; gap:0}
+.fxbar[data-line] .fxbi, .fxbar[data-line] .fxbi span, .fxbar[data-line] .fxbi small{white-space:nowrap} .fxbar[data-line] .fxbi{align-items:center; padding:0 12px} .fxbar[data-line] .fxbi small{display:inline; margin-left:6px; font-size:13px}
+.fxbpop{position:absolute; left:0; right:0; top:100%; display:grid; gap:10px; padding:12px; border:var(--border-w) solid var(--border-color); border-radius:14px; background:var(--surface); box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.fxbpop .dread{margin:0; min-height:0} .fxbpop .dk{margin:0} .fxbpop .linkbtn{justify-self:start} .fxbfoot{display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:var(--border-w) solid var(--border-color); padding-top:10px}
+.fxbfoot .dchips{flex-wrap:nowrap} .fxbfoot .dchip{min-height:34px; padding:0 10px}
+body:not([data-mode="groove"]) .fxbar{display:none}
+:root[data-turn] .fxbar{grid-column:2}
+@media (max-width:360px){ .fxbi{padding:0 4px; gap:4px; font-size:13px} .fxrow .dchip{padding:0 9px} }
 .dtedit .dphead{justify-content:space-between}
 /* Output (Desk ▸ Output and the strip's row): the waveform of what the speakers get, read only */
 .dout .dphead{justify-content:space-between}
@@ -1761,10 +1792,12 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
 
     <section class="panel" id="panel-fx" role="tabpanel" hidden>
       <div class="field"><span class="flabel">Compression <span class="fxon">on the drums</span></span><div class="chips" id="fxc" role="group" aria-label="Compression on the drums"></div></div>
-      <div class="field"><span class="flabel">Reverb <span class="fxon">on the drums and the drone</span></span><div class="chips" id="fxr" role="group" aria-label="Reverb on the drums and the drone"></div>
+      <div class="field"><span class="flabel">Levels for <span class="fxon">each layer has its own</span></span><div class="chips" id="fxly" role="group" aria-label="Whose reverb and echo levels"></div></div>
+      <div class="field"><span class="flabel">Reverb <span class="fxon">one room, shared</span></span><div class="chips" id="fxr" role="group" aria-label="Reverb, the room"></div>
         <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxrl" min="0" max="100" step="5" value="30" aria-label="Reverb level"></span><output id="fxrlout">30</output></label></div>
-      <div class="field"><span class="flabel">Delay <span class="fxon">on the drums, in time</span></span><div class="chips" id="fxd" role="group" aria-label="Delay on the drums"></div>
-        <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxdl" min="0" max="100" step="5" value="30" aria-label="Delay level"></span><output id="fxdlout">30</output></label></div>
+      <div class="field"><span class="flabel">Echo <span class="fxon">in time, shared</span></span><div class="chips" id="fxd" role="group" aria-label="Echo, its time"></div>
+        <label class="slider"><span>Level</span><span class="track"><input type="range" id="fxdl" min="0" max="100" step="5" value="30" aria-label="Echo level"></span><output id="fxdlout">30</output></label></div>
+      <input type="hidden" id="fxamt">
       <div class="fxlinks"><button class="linkbtn tapelink" data-opens="tape"></button><button class="linkbtn oeqlink" data-opens="oeq"></button></div>
     </section>
 

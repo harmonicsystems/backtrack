@@ -9,7 +9,7 @@ export const DTABS = [
   ['vowel', 'Vowel', 'A mouth shape'],
   ['noise', 'Noise', 'Under the groove'],
   ['mix', 'Mixer', 'Layer levels'],
-  ['tape', 'Tape', 'Wobble and wear'],
+  ['tape', 'FX', 'Room, echo and tape'],
   ['out', 'Output', 'What you hear, read only'],
 ];
 export const DEFAULT_TABS = ['chords', 'drum', 'drone', 'vowel', 'noise', 'mix'];   // (Noise since Dec 21, 2026: it moved off the top of the app)
