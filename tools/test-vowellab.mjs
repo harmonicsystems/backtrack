@@ -30,8 +30,8 @@ test('the voice: resonances climb, peaks sit on the formants, and vowels come ou
   const F = hz(vowelOf('ee'), 'm'); assert.ok(mouth(F, 'm', F[1]) > 4 * mouth(F, 'm', (F[0] + F[1]) / 2));
 });
 test('links: a view travels whole, and a broken one still opens', () => {
-  for(const st of [{ sets:['sv', 'fr'], v:'sv-uu', who:'w', one:'', c:'b' }, { sets:['en', 'sv'], v:'ja-u', who:'m', one:'ii', c:'' }, { sets:['gla'], v:'', who:'c', one:'', c:'sh' }]) assert.deepEqual(readLink(writeLink(st)), st);
-  assert.deepEqual(readLink('?s=xx.fr.fr&v=nope&w=q&one=z&c=constructor'), { sets:['fr'], v:'', who:'m', one:'', c:'' });
+  for(const st of [{ sets:['sv', 'fr'], off:['fr'], v:'sv-uu', who:'w', one:'', c:'b' }, { sets:['en', 'sv'], off:[], v:'ja-u', who:'m', one:'ii', c:'' }, { sets:['gla'], off:[], v:'', who:'c', one:'', c:'sh' }]) assert.deepEqual(readLink(writeLink(st)), st);
+  assert.deepEqual(readLink('?s=xx.fr.fr&v=nope&w=q&one=z&c=constructor&h=de'), { sets:['fr'], off:[], v:'', who:'m', one:'', c:'' });
   assert.deepEqual(readLink('?v=ko-ii').sets, ['ko']); assert.deepEqual(readLink('').sets, ['en', 'sv']);
   assert.equal(readLink('?s=en.sv.es.fr.de.nl').sets.length, 4); assert.equal(readLink('?s=en&v=sv-uu').v, '');
 });

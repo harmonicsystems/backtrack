@@ -71,18 +71,19 @@ export function notes(id){
 }
 export const estimated = (v, who) => who === 'c' ? !!v.lang : who === 'w' ? menOnly(setIdOf(v)) : false;
 
-// A link holds the whole view: ?s=sv.fr (the sets) · v=sv-uu (the vowel chosen) · w=w|c (the voice; a man if left out) · one=oo (one sound everywhere) · c=b (a consonant before every vowel).
+// A link holds the whole view: ?s=sv.fr (the sets) · v=sv-uu (the vowel chosen) · w=w|c (the voice; a man if left out) · one=oo (one sound everywhere) · c=b (a consonant before every vowel) · h=fr (sets kept but hidden from the chart).
 export function readLink(q){
   const p = new URLSearchParams(q), one = soundOf(p.get('one')) ? p.get('one') : '', who = WHO[p.get('w')] ? p.get('w') : 'm';
   let sets = [...new Set((p.get('s') || '').split('.'))].filter(setOf).slice(0, MAX), v = vowelOf(p.get('v') || '');
   if(!sets.length) sets = v && !one ? [setIdOf(v)] : ['en', 'sv'];
   if(v && !(one ? everywhere(one).includes(v) : sets.includes(setIdOf(v)))) v = null;
-  return { sets, v: v ? v[0] : '', who, one, c: consonantOf(p.get('c')) ? p.get('c') : '' };
+  return { sets, off:[...new Set((p.get('h') || '').split('.'))].filter(id => sets.includes(id)), v: v ? v[0] : '', who, one, c: consonantOf(p.get('c')) ? p.get('c') : '' };
 }
 export function writeLink(st){
   const q = [st.one ? 'one=' + st.one : 's=' + st.sets.join('.')];
   if(st.one && st.sets.join('.') !== 'en.sv') q.push('s=' + st.sets.join('.'));
-  if(st.v) q.push('v=' + st.v); if(st.who !== 'm') q.push('w=' + st.who); if(st.c) q.push('c=' + st.c);
+  if(st.v) q.push('v=' + st.v); if(st.who !== 'm') q.push('w=' + st.who); if(st.c) q.push('c=' + st.c); if(st.off.length) q.push('h=' + st.off.join('.'));
   return '?' + q.join('&');
 }
-export const titleOf = st => { const n = st.sets.map(id => setOf(id).name); return st.one ? `“${soundOf(st.one)[2].split(',')[0]}” in every language` : `${n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0]} vowels`; };
+export const onChart = st => st.sets.filter(id => !st.off.includes(id));
+export const titleOf = st => { const on = onChart(st), n = (on.length ? on : st.sets).map(id => setOf(id).name); return st.one ? `“${soundOf(st.one)[2].split(',')[0]}” in every language` : `${n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0]} vowels`; };
