@@ -1239,46 +1239,52 @@ function renderOutEq(){
   }
 }
 const OFREQS = Float32Array.from({ length:160 }, (_, i) => 20 * Math.pow(1000, i / 159));
-let outRaf = 0, outAt = 0, oBins = null;
-function outLevels(an){                                             // dBFS, a sixth of an octave around each point
-  if(!oBins || oBins.length !== an.frequencyBinCount) oBins = new Float32Array(an.frequencyBinCount);
+let outRaf = 0, outAt = 0, oBins = null, oSum = null;
+function outLevels(an){                                             // dBFS, a sixth of an octave around each point (a running sum of the bins' power, so wide bands cost no more)
+  const n = an.frequencyBinCount;
+  if(!oBins || oBins.length !== n){ oBins = new Float32Array(n); oSum = new Float64Array(n + 1); }
   an.getFloatFrequencyData(oBins);
+  for(let i = 0; i < n; i++) oSum[i + 1] = oSum[i] + (oBins[i] > -120 ? Math.exp(oBins[i] * .2302585093) : 0);
   const hz = an.context.sampleRate / an.fftSize, k6 = Math.pow(2, 1 / 12);
-  return Array.from(OFREQS, f => { const a = Math.max(1, Math.floor(f / k6 / hz)), b = Math.min(oBins.length - 1, Math.max(a, Math.ceil(f * k6 / hz)));
-    let p = 0; for(let i = a; i <= b; i++) p += Math.pow(10, oBins[i] / 10); return 10 * Math.log10(p / (b - a + 1) || 1e-12); });
+  return Array.from(OFREQS, f => { const a = Math.max(1, Math.floor(f / k6 / hz)), b = Math.min(n - 1, Math.max(a, Math.ceil(f * k6 / hz)));
+    return 10 * Math.log10(Math.max(1e-12, (oSum[b + 1] - oSum[a]) / (b - a + 1))); });
+}
+// One frame of the output's spectrum on any canvas: Setup's (with the EQ's curve and bands over it), and the Desk's Mixer
+// (`plain`: what leaves the app and nothing to edit; `live` false while stopped).
+export function paintOutSpectrum(cv, { plain = false, live = true } = {}){
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if(!w || !h) return;
+  if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const X = f => w * OX(f), Yc = db => h * OY(db), Ys = db => h * Math.min(1, Math.max(0, -db / 96));
+  const an = outAnalyser(), playing = live && an && an.context.state === 'running';
+  g.strokeStyle = col('--border-color'); g.lineWidth = 1; g.setLineDash([3, 3]);
+  for(const f of [100, 1000, 10000]){ g.beginPath(); g.moveTo(X(f), 0); g.lineTo(X(f), h); g.stroke(); }
+  if(!plain){ g.beginPath(); g.moveTo(0, Yc(0)); g.lineTo(w, Yc(0)); g.stroke(); }
+  g.setLineDash([]);
+  g.fillStyle = col('--text-muted'); g.font = (plain ? '12px ' : '10px ') + (col('--font-mono') || 'monospace');
+  if(playing){
+    const lv = outLevels(an), edge = () => OFREQS.forEach((f, i) => g.lineTo(X(f), Ys(lv[i])));
+    g.beginPath(); g.moveTo(0, h); edge();
+    g.lineTo(w, h); g.closePath(); g.globalAlpha = .28; g.fillStyle = col('--primary'); g.fill(); g.globalAlpha = 1;
+    if(plain){ g.beginPath(); edge(); g.strokeStyle = col('--primary'); g.lineWidth = 1.6; g.stroke(); }
+    g.fillStyle = col('--text-muted');
+  } else if(!plain) g.fillText('Start to see what’s playing', 6, h - 18);
+  if(!plain){
+    const cur = outCurve(), eq = responseOf(cur, OFREQS); g.textAlign = 'center';
+    OBANDS.forEach(([, , l], i) => g.fillText(`${l} ${dbText(cur[i])}`, Math.max(26, Math.min(w - 26, X(OSHOW[i]))), 12));
+    g.textAlign = 'left';
+    g.beginPath(); OFREQS.forEach((f, i) => { const y = Math.max(1, Math.min(h - 1, Yc(eq[i]))); i ? g.lineTo(X(f), y) : g.moveTo(X(f), y); });
+    g.strokeStyle = col('--primary'); g.lineWidth = 1.6; g.stroke();
+  }
+  [['100', 100], ['1k', 1000], ['10k', 10000]].forEach(([t, f]) => g.fillText(t, X(f) + 3, h - 4));
 }
 function drawOut(){
   outRaf = 0;
   if(!sheetOpen() || currentTab !== 'oeq' || document.hidden) return;
-  const now = performance.now(), cv = $('oeqspec');
-  if(now - outAt >= 33){
-    outAt = now;
-    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-    if(w && h){
-      if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-      const X = f => w * OX(f), Yc = db => h * OY(db), Ys = db => h * Math.min(1, Math.max(0, -db / 96));
-      const an = outAnalyser(), playing = an && an.context.state === 'running', eq = responseOf(outCurve(), OFREQS);
-      g.strokeStyle = col('--border-color'); g.lineWidth = 1; g.setLineDash([3, 3]);
-      for(const f of [100, 1000, 10000]){ g.beginPath(); g.moveTo(X(f), 0); g.lineTo(X(f), h); g.stroke(); }
-      g.beginPath(); g.moveTo(0, Yc(0)); g.lineTo(w, Yc(0)); g.stroke(); g.setLineDash([]);
-      g.fillStyle = col('--text-muted'); g.font = '10px ' + (col('--font-mono') || 'monospace');
-      if(playing){
-        const lv = outLevels(an);
-        g.beginPath(); g.moveTo(0, h);
-        OFREQS.forEach((f, i) => g.lineTo(X(f), Ys(lv[i])));
-        g.lineTo(w, h); g.closePath(); g.globalAlpha = .28; g.fillStyle = col('--primary'); g.fill(); g.globalAlpha = 1;
-        g.fillStyle = col('--text-muted');
-      } else g.fillText('Start to see what’s playing', 6, h - 18);
-      const cur = outCurve(); g.textAlign = 'center';
-      OBANDS.forEach(([, , l], i) => g.fillText(`${l} ${dbText(cur[i])}`, Math.max(26, Math.min(w - 26, X(OSHOW[i]))), 12));
-      g.textAlign = 'left';
-      g.beginPath(); OFREQS.forEach((f, i) => { const y = Math.max(1, Math.min(h - 1, Yc(eq[i]))); i ? g.lineTo(X(f), y) : g.moveTo(X(f), y); });
-      g.strokeStyle = col('--primary'); g.lineWidth = 1.6; g.stroke();
-      [['100', 100], ['1k', 1000], ['10k', 10000]].forEach(([t, f]) => g.fillText(t, X(f) + 3, h - 4));
-    }
-  }
+  const now = performance.now();
+  if(now - outAt >= 33){ outAt = now; paintOutSpectrum($('oeqspec')); }
   outRaf = requestAnimationFrame(drawOut);
 }
 function kickOut(){ if(!outRaf) outRaf = requestAnimationFrame(drawOut); }
