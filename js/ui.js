@@ -16,7 +16,7 @@ import { ARPS, ARATES, AOCTS, arpOf } from './arp.js';
 import { midiFile, midiParts } from './midi.js';
 import { renderRate, outEqApply, outAnalyser } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
-import { COMPS, ROOMS, DELAYS, PANS, TAPES, TAPE_KNOBS } from './fx.js';
+import { COMPS, ROOMS, DELAYS, PANS, LAYERS as FXLAYERS, TAPE_KNOBS, tapeOn, amountOf } from './fx.js';
 import { tapeGrain } from './tapegrain.js';
 import { VOWELS, VOICES, voiceOf, vowelOf, vowelSpec, nearest, padOf, LANGS, langOf } from './vowel.js';
 import { grid, place } from './grid.js';
@@ -53,7 +53,8 @@ export function initControls(){
   for(const id of ['lscale']) $(id).innerHTML = LSCALES.filter(x => !LMODES.includes(x[0])).map(opt).join('')
     + `<optgroup label="Modes">${LSCALES.filter(x => LMODES.includes(x[0])).map(opt).join('')}</optgroup>`;
   initSynth(); initChords(); initOutEq();
-  for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxt', TAPES, 'fxt']])
+  for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxly', FXLAYERS.map(l => [l[1], l[2]]), 'ly'],
+      ['fxt', [['0', 'Off'], ...FXLAYERS.map(l => [l[0], l[2]]), ['t', 'Whole track']], 'fxt']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
   const gopts = GENRES.map(g => `<option value="${g.id}">${g.name}</option>`).join('') + '<option value="">Off</option><option value="@">Shuffle settings…</option>';
   for(const id of ['shufsel', 'bshufsel']) $(id).innerHTML = gopts;
@@ -109,11 +110,24 @@ function renderShuffle(){
     : `<p><b>${B.name}</b> at ${S.bpm} on the ${kitOf(S.kit).name}. ${B.note}</p><p><b>${chords()}</b> ${I.prog}</p><p>${G.listen}</p>`;
   const el = $('shufnow'); if(el.dataset.html !== html){ el.dataset.html = html; el.innerHTML = html; }
 }
+// which layer's reverb and echo levels Setup ▸ Effects shows (the Desk's widgets each show their own)
+let fxly = 'beat';
+export const fxLayer = id => id ? (fxly = id) : fxly;
+// The layers that sound now, and what the tape is on, in words.
+const layerOn = l => ({ s: S.bass !== 'off', a: S.arp !== 'off', n: S.nlay === '1', d: S.wash === 'on' }[l] ?? true);
+export const amountsLine = k => FXLAYERS.filter(l => layerOn(l[0]) && amountOf(S, l[1], k) > 0).map(l => `${l[2]} ${amountOf(S, l[1], k)}`).join(' · ');
+export function tapeWords(){
+  if(S.fxt === '0') return '';
+  if(S.fxt === 't') return 'on the whole track' + (S.fxtl ? ' with ' + FXLAYERS.filter(l => S.fxtl.includes(l[0])).map(l => l[2].toLowerCase()).join(' and ') : '');
+  const on = FXLAYERS.filter(l => tapeOn(S).includes(l[0])), now = on.filter(l => layerOn(l[0])), w = (now.length ? now : on).map(l => l[2].toLowerCase());
+  return 'on the ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]);
+}
 function renderFx(){
+  document.querySelectorAll('#fxly [data-ly]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ly === fxly));
   for(const k of ['fxc', 'fxr', 'fxd']) document.querySelectorAll(`#${k} [data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === S[k]));
-  for(const k of ['fxrl', 'fxdl']){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
+  for(const [k, e] of [['fxrl', 'r'], ['fxdl', 'e']]){ const v = String(amountOf(S, fxly, e)); if($(k).value !== v) $(k).value = v; $(k + 'out').textContent = v; }
   const on = [S.fxc !== '0' && (COMPS.find(c => c[0] === S.fxc) || [])[1] + ' compression', S.fxr !== '0' && (S.fxr === 'hall' ? 'Hall' : 'Room') + ' reverb',
-              S.fxd !== '0' && (DELAYS.find(c => c[0] === S.fxd) || [])[1] + ' delay', S.fxt === 't' && 'tape on the whole track'].filter(Boolean);
+              S.fxd !== '0' && (DELAYS.find(c => c[0] === S.fxd) || [])[1] + ' echo', S.fxt !== '0' && 'tape ' + tapeWords()].filter(Boolean);
   const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}Effects <span aria-hidden="true">›</span>`;
   const b = $('gfx'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
   b.setAttribute('aria-label', 'Effects: ' + (on.length ? on.join(', ') : 'off'));
@@ -148,7 +162,7 @@ function renderMotion(){
   if($('avol').value !== S.avol) $('avol').value = S.avol; $('avolout').textContent = Math.round(S.avol * 100);
   const an = A ? A.note : 'Off: the drone holds its chord. An arpeggio plays the chord’s notes one by one over it, on the same chords as the bass.';
   if($('arpnote').textContent !== an) $('arpnote').textContent = an;
-  const on = [A && `arpeggio ${A.name.toLowerCase()}`, S.fxp !== '0' && `pan a side each ${pn.toLowerCase()}`, S.fxt === 'd' && 'tape'].filter(Boolean);
+  const on = [A && `arpeggio ${A.name.toLowerCase()}`, S.fxp !== '0' && `pan a side each ${pn.toLowerCase()}`, /[da]/.test(tapeOn(S)) && S.fxt !== 't' && 'tape'].filter(Boolean);
   const label = `${on.length ? '<span class="dot" aria-hidden="true"></span>' : ''}${A ? 'Arp · ' : ''}Motion <span aria-hidden="true">›</span>`;
   const b = $('gmo'); if(b.dataset.label !== label){ b.dataset.label = label; b.innerHTML = label; }
   b.setAttribute('aria-label', 'Drone motion: ' + (on.length ? on.join(', ') : 'off'));
@@ -156,25 +170,24 @@ function renderMotion(){
   if($('dmonote').textContent !== note) $('dmonote').textContent = note;
 }
 // Setup ▸ Tape (from Effects or Motion): where it's on, the five amounts, and the two buttons that open it.
-const TAPE_WHERE = { d:'on the drone', t:'on the whole track' };
 const TAPE_NOTE = { fxth:'Hiss: the tape’s own noise, under everything.', fxtw:'Wow: a slow wander in pitch, like a reel that isn’t quite round.',
   fxtf:'Flutter: a fast shimmer in pitch from the capstan and the rollers.', fxts:'Saturation: the peaks rounded off, with a little warmth added.',
   fxta:'Age: the highs worn away, and now and then a short dropout.' };
 let tapeTouched = 'fxth';
 export const tapeKnob = k => { tapeTouched = k; };
 function renderTape(){
-  document.querySelectorAll('#fxt [data-fxt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fxt === S.fxt));
+  document.querySelectorAll('#fxt [data-fxt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fxt === S.fxt && !'da'.includes(S.fxt) || '0t'.indexOf(b.dataset.fxt) < 0 && tapeOn(S).includes(b.dataset.fxt)));
   for(const [k] of TAPE_KNOBS){ if($(k).value !== S[k]) $(k).value = S[k]; $(k + 'out').textContent = S[k]; }
-  const where = TAPE_WHERE[S.fxt];
+  const where = tapeWords();
   const dot = '<span class="dot" aria-hidden="true"></span>';
   const link = where ? `${dot}Tape ${where} <span aria-hidden="true">›</span>` : 'Tape <span aria-hidden="true">›</span>';
   for(const b of document.querySelectorAll('[data-opens="tape"]')){
-    const l = b.classList.contains('tapebtn') ? `<span>${S.fxt === 'd' ? dot : ''}Tape${S.fxt === 'd' ? ' on the drone' : S.fxt === 't' ? ' on the whole track' : ''}</span><span aria-hidden="true">›</span>` : link;
+    const l = b.classList.contains('tapebtn') ? `<span>${where ? dot : ''}Tape${where ? ' ' + where : ''}</span><span aria-hidden="true">›</span>` : link;
     if(b.dataset.label !== l){ b.dataset.label = l; b.innerHTML = l; }
     b.setAttribute('aria-label', 'Tape: ' + (where || 'off'));
   }
-  const note = !where ? 'Hiss, wow, flutter, saturation and age, on the drone alone or on the whole track. The click stays clean.'
-    : TAPE_NOTE[tapeTouched] + (S.fxt === 't' ? ' On the drums and the drone; the click stays clean.' : '');
+  const note = !where ? 'Hiss, wow, flutter, saturation and age, on any layer or on the whole track. The click stays clean.'
+    : TAPE_NOTE[tapeTouched] + (S.fxt === 't' ? ' On the drums and the drone; bass and noise only when you add them.' : '');
   if($('tapenote').textContent !== note) $('tapenote').textContent = note;
   tapeGrain($('tapegrain'), S.mode === 'groove' && where ? { where: S.fxt, hiss: +S.fxth / 100, wow: +S.fxtw / 100, flut: +S.fxtf / 100, sat: +S.fxts / 100, age: +S.fxta / 100 } : null);
 }
@@ -424,7 +437,7 @@ function renderGlance(){
     gput('gv-groove', gcell(gnum(S.bpm) + (click ? '' : scale), `bpm · ${describe().long}`)
       + (S.beat ? gcell(gbar(+S.dvol), `${kitOf(S.kit).name} ${pct(+S.dvol)}`) : click ? '' : gcell(gbar(+S.dvol), `drums ${pct(+S.dvol)}`))
       + gtags([+S.fine && `fine ${+S.fine > 0 ? '+' : '−'}${Math.abs(+S.fine)}%`, S.fxc !== '0' && `comp ${COMPS.find(c => c[0] === S.fxc)[1].toLowerCase()}`,
-        S.fxr !== '0' && `${S.fxr}${lvl(S.fxrl)}`, S.fxd !== '0' && `delay ${DELAYS.find(d => d[0] === S.fxd)[1].toLowerCase()}${lvl(S.fxdl)}`, S.fxt === 't' && 'tape on the track', lineFor(S) && `bass ${lineFor(S).name.toLowerCase()}`, genreOf(S.shuf) && `shuffle ${genreOf(S.shuf).short.toLowerCase()}`]));
+        S.fxr !== '0' && `${S.fxr}${lvl(S.fxrl)}`, S.fxd !== '0' && `echo ${DELAYS.find(d => d[0] === S.fxd)[1].toLowerCase()}${lvl(S.fxdl)}`, S.fxt === 't' ? 'tape on the track' : /[bsn]/.test(tapeOn(S)) && 'tape ' + tapeWords(), lineFor(S) && `bass ${lineFor(S).name.toLowerCase()}`, genreOf(S.shuf) && `shuffle ${genreOf(S.shuf).short.toLowerCase()}`]));
     // Click: one bar of the pattern as dots (accent · beat · quiet subdivision · off), the click's level
     const c = cellsNow(), p = PATTERNS.find(x => x[0] === S.click) || PATTERNS[0], label = (M.compound && p[2]) || p[1];
     const dots = `<i class="gdots">${[...c.cells].map(v => `<i class="${['o', 'q', 'b', 'a'][v]}"></i>`).join('')}</i>`;

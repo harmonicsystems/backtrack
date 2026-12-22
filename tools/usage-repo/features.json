@@ -13,9 +13,9 @@
     {"id": "synth", "name": "Synth sound (notes, tone, octave)", "v": "v31", "shipped": "2026-10-01", "use": [{"change": ["snotes", "stone", "soct", "stemp", "dsrc"]}, {"panel": ["synth"]}], "on": {"p": "^ys$"}},
     {"id": "tuning", "name": "Tuning (A = …)", "v": "v25", "shipped": "2026-10-01", "use": [{"change": ["a4"]}], "on": {"since": "2026-12-20", "s": {"a4": "."}}},
     {"id": "tunea", "name": "Tune A to it", "v": "v81", "shipped": "2026-12-11", "use": [{"change": ["a4mine"]}]},
-    {"id": "fx", "name": "Compression, reverb, delay", "v": "v47", "shipped": "2026-12-01", "use": [{"change": ["fxc", "fxr", "fxrl", "fxd", "fxdl"]}, {"panel": ["fx"]}], "on": {"mode": "groove", "p": "^e(c[12]|[rh](\\.|$)|d(8d?|4))"}},
+    {"id": "fx", "name": "Compression, reverb, delay", "v": "v47", "shipped": "2026-12-01", "use": [{"change": ["fxc", "fxr", "fxrl", "fxrs", "fxrw", "fxra", "fxrn", "fxd", "fxdl", "fxds", "fxdw", "fxda", "fxdn"]}, {"panel": ["fx"]}], "on": {"mode": "groove", "p": "^e(c[12]|[rh](\\.|$)|d(8d?|4))"}},
     {"id": "pan", "name": "Drone pan", "v": "v63", "shipped": "2026-12-04", "use": [{"change": ["fxp", "fxpw"]}, {"panel": ["dmo"]}], "on": {"mode": "groove", "p": "^ep[21b]"}},
-    {"id": "tape", "name": "Tape", "v": "v67", "shipped": "2026-12-04", "use": [{"change": ["fxt", "fxth", "fxtw", "fxtf", "fxts", "fxta"]}, {"panel": ["tape"]}, {"e": "desk", "where": {"what": "^tab$", "tab": "^tape$"}}], "on": {"mode": "groove", "p": "^ex[dt]"}},
+    {"id": "tape", "name": "Tape", "v": "v67", "shipped": "2026-12-04", "use": [{"change": ["fxt", "fxtl", "fxth", "fxtw", "fxtf", "fxts", "fxta"]}, {"panel": ["tape"]}, {"e": "desk", "where": {"what": "^tab$", "tab": "^tape$"}}], "on": {"mode": "groove", "p": "^ex[dlt]"}},
     {"id": "outeq", "name": "Output EQ", "v": "v70", "shipped": "2026-12-05", "use": [{"panel": ["oeq"]}], "on": {"since": "2026-12-20", "s": {"eq": "."}}},
     {"id": "sync", "name": "Sync", "v": "v76", "shipped": "2026-12-06", "use": [{"change": ["sync", "snudge"]}]},
     {"id": "ndrone", "name": "Drone under the noise", "v": "v77", "shipped": "2026-12-07", "use": [{"change": ["ndrone", "ndvol"]}, {"panel": ["ndrone"]}], "on": {"mode": "noise", "s": {"drone": "^(on|with|gap)$"}}},
@@ -52,8 +52,8 @@
     {"id": "spondee", "name": "Desk ▸ Vowel ▸ Spondees (two-vowel words, closest to farthest)", "v": "v136", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^spondee$"}}]},
     {"id": "compare-stage", "name": "Desk ▸ Vowel as a Compare stage (swap, Near chips, one vowel·voice button, tool pills)", "v": "v144", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^vlang$", "via": "^(swap|chip)$"}}, {"e": "desk", "where": {"what": "^vmenu$"}}]},
     {"id": "output-scope", "name": "Desk ▸ Output (Waveform, Meters or Keys of what you hear, read only) and its strip row", "v": "v146", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^tab$", "tab": "^out$"}}, {"e": "desk", "where": {"what": "^scope$"}}, {"e": "desk", "where": {"what": "^scopeview$", "tab": "^(wave|meters|keys)$"}}]},
-    {"id": "midi-roll", "name": "Desk ▸ Output ▸ MIDI (the notes and drum hits, read only)", "v": "v152", "shipped": "2026-12-22", "use": [{"e": "desk", "where": {"what": "^scopeview$", "tab": "^midi$"}}, {"e": "desk", "where": {"what": "^rollbars$"}}]},
     {"id": "mixer", "name": "Desk ▸ Mixer (and its meter)", "v": "v96", "shipped": "2026-12-15", "use": [{"e": "desk", "where": {"what": "^tab$", "tab": "^mix$"}}, {"e": "desk", "where": {"via": "^mixer$"}}]},
+    {"id": "midi-roll", "name": "Desk ▸ Output ▸ MIDI (the notes and drum hits, read only)", "v": "v152", "shipped": "2026-12-22", "use": [{"e": "desk", "where": {"what": "^scopeview$", "tab": "^midi$"}}, {"e": "desk", "where": {"what": "^rollbars$"}}]},
     {"id": "chord-browse", "name": "Desk ▸ Chords ▸ Progressions (a list of yours and the built-in ones)", "v": "v141", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^(cbrowse|cload)$"}}]},
     {"id": "noise", "name": "Noise sound, EQ, waves, timer", "v": "v29", "shipped": "2026-10-01", "use": [{"change": ["ncolor", "neq", "nwave", "nswell", "tosound", "towave", "toswell", "nvol"]}, {"panel": ["nsound", "neq", "nwave", "ntimer"]}]},
     {"id": "sing", "name": "Sing", "v": "v50", "shipped": "2026-12-01", "use": [{"e": "sing"}]},
@@ -64,6 +64,8 @@
     {"id": "labs", "name": "Labs list (Setup ▸ Save ▸ Labs, the view button ▸ Labs)", "v": "v147", "shipped": "2026-12-21", "use": [{"panel": ["labs"]}, {"e": "tap", "where": {"what": "^lab-"}}]},
     {"id": "about", "name": "About BackTrack page (Labs)", "v": "v149", "shipped": "2026-12-21", "use": [{"e": "tap", "where": {"what": "^lab-about$"}}]},
     {"id": "noise-layer", "name": "Noise under a groove (Desk ▸ Noise tab)", "v": "v150", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^nlay$"}}, {"e": "desk", "where": {"what": "^tab$", "tab": "^noise$"}}], "on": {"since": "2026-12-21", "p": "^z"}},
-    {"id": "rest", "name": "Rest (noise alone, from the view button)", "v": "v150", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^space$", "tab": "^rest$"}}], "on": {"since": "2026-12-21", "s": {"ui": "^rest$"}}}
+    {"id": "rest", "name": "Rest (noise alone, from the view button)", "v": "v150", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^space$", "tab": "^rest$"}}], "on": {"since": "2026-12-21", "s": {"ui": "^rest$"}}},
+    {"id": "layer-fx", "name": "Reverb, echo and tape per layer (the row on each Desk widget)", "v": "v153", "shipped": "2026-12-22", "use": [{"change": ["fxrs", "fxrw", "fxra", "fxrn", "fxds", "fxdw", "fxda", "fxdn", "fxtl"]}], "on": {"mode": "groove", "p": "^e(rl|dl|xl)"}},
+    {"id": "status-bar", "name": "Effects status bar on the Desk and Focus", "v": "v153", "shipped": "2026-12-22", "use": [{"e": "desk", "where": {"what": "^fxbar$"}}]}
   ]
 }

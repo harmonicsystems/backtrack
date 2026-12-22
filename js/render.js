@@ -88,10 +88,10 @@ async function washSteps(oc, take, total, out, { tl, T0 }){
 export async function backing(oc, take, total){
   const tl = makeTimeline(setupOf(take)), s = tl.setup, A = take.alignSec, B = take.barIndex, T0 = A - tl.barStart(B), tAt = b => T0 + tl.barStart(b);
   const lastBar = tl.at(Math.max(0, total - T0)).bar + 1;
-  // the effects (fx.js), as live: the drums and a machine's beat through compression, echo and reverb, the drone through
-  // its tape, pan and reverb, tape on the whole track over both; the click and the bass stay dry. Groove only (fxSpec).
+  // the effects (fx.js), as live: every layer by its own amounts of reverb, echo and tape, compression on the drums and
+  // the pan on the drone; the click stays dry. Groove only (fxSpec).
   const spec = fxSpec(take), fx = fxOn(spec) || (spec && spec.pan !== '0') ? makeFx(oc, oc.destination) : null;
-  const drumsTo = fx ? fx.drums : oc.destination, droneTo = fx ? fx.drone : oc.destination;
+  const drumsTo = fx ? fx.drums : oc.destination, droneTo = fx ? fx.drone : oc.destination, to = id => fx ? fx[id] : oc.destination;
   if(fx){
     const quarterOf = b => tl.pulseSecOf(b) * (tl.meter.compound ? 2 : 1);   // (groove.js's: the echo's time)
     fx.set(spec, true); fx.tempo(quarterOf(0), 0, true); fx.run(true, true);
@@ -140,25 +140,25 @@ export async function backing(oc, take, total){
   // the bass line (bass.js), on the chords of the take's progression, at the bass level of the day
   const L = lineFor(take);
   if(L && take.bvol > 0){
-    const bg = oc.createGain(); bg.gain.value = take.bvol; bg.connect(oc.destination);
+    const bg = oc.createGain(); bg.gain.value = take.bvol; bg.connect(to('bass'));
     scheduleBass({ c:oc, dest:bg, t0:T0, line:L, swing: s.beat ? beatOf(s.beat).swing : 50, rest: b => restIn(s.drop, b), min:0, max:total,
       chordAt: b => ({ pc: PC[droneAt(b, take, tl.routine).note], iv: chordOf(progChord(b, take))[2] }),
       hz: m => 440 * Math.pow(2, (m - 69) / 12) * (take.washRate || 1) }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
   }
-  // the arpeggio (arp.js), on the same chords, through the drone's effects as live, at its level of the day
+  // the arpeggio (arp.js), on the same chords, through its effects as live, at its level of the day
   const AR = arpFor(take, tl.meter);
   if(AR && take.avol > 0){
-    const ag = oc.createGain(); ag.gain.value = take.avol; ag.connect(droneTo);
+    const ag = oc.createGain(); ag.gain.value = take.avol; ag.connect(to('arp'));
     scheduleArp({ c:oc, dest:ag, t0:T0, arp:AR, swing: s.beat ? beatOf(s.beat).swing : 50, rest: b => restIn(s.drop, b), min:0, max:total,
       pure: take.wash === 'on' && take.dsrc === 'synth' && take.stemp !== 'even',
       chordAt: b => ({ pc: PC[droneAt(b, take, tl.routine).note], iv: chordOf(progChord(b, take))[2] }),
       hz: m => 440 * Math.pow(2, (m - 69) / 12) * (take.washRate || 1) }, tl, Math.max(0, tl.at(-T0).bar), lastBar + 1);
   }
-  // the noise under the groove (noise.js), at its level of the day, dry, coming in over 2 s as live; a drone set to follow
+  // the noise under the groove (noise.js), at its level of the day, coming in over 2 s as live; a drone set to follow
   // its waves or breath goes through the same swell
   const nz = take.noise, D = nz && droneFollows(nz) && take.wash === 'on' ? swellNodes(oc, droneTo) : null, holdTo = D ? D.lp : droneTo;
   if(nz){
-    const ng = oc.createGain(); ng.gain.setValueAtTime(0, 0); ng.gain.linearRampToValueAtTime(take.nvol, Math.min(2, total / 2)); ng.connect(oc.destination);
+    const ng = oc.createGain(); ng.gain.setValueAtTime(0, 0); ng.gain.linearRampToValueAtTime(take.nvol, Math.min(2, total / 2)); ng.connect(to('noise'));
     layNoise(oc, nz, { out: ng, P: .2, L: total - .2, to: noiseTo(nz), D });
   }
   // the drone, crossfaded into itself like the live player

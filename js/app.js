@@ -8,8 +8,8 @@ import { where } from './breath.js';
 import { clock, barIsRest, grooveStart, grooveStop, rescheduleFromNextBar, droneRefresh, bassRefresh, arpRefresh, walk, machineChange, sylRefresh } from './groove.js';
 import { loadKit, kitOf, beatOf } from './machine.js';
 import { deal, genreOf } from './shuffle.js';
-import { $, reduced, render, tapeKnob, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow, openSub } from './ui.js';
-import { TAPE_KNOBS } from './fx.js';
+import { $, reduced, render, tapeKnob, fxLayer, face, faceReset, initControls, initSheet, openSheet, closeSheet, sheetOpen, initNight, initShortcutCard, initAudioFile, setSynthHooks, setChordHooks, chordNow, toast, homeInfo, setGlanceHooks, setArriveOpen, partName, partText, renderProg, viewTokensNow, openSub } from './ui.js';
+import { TAPE_KNOBS, amountTo, choose, tapeOn, tapeWith, tapeTidy } from './fx.js';
 import { clockUpdate, heardPos, clockReset, keep, pct } from './clock.js';
 import { micActive, setMicHooks } from './mic.js';
 import { logSession, listSessions } from './history.js';
@@ -663,16 +663,21 @@ bind('dvol', 'input', () => { if(ctx) fadeTo(bus.drums.gain, +S.dvol, .05); });
 // where the session arrives (Tempo ramp ▸ Over the session): a tempo, a key, or both; a change restarts the move
 for(const id of ['tobpm', 'tokey']) $(id).addEventListener('change', () => { S[id] = $(id).value; conform(); update(); prefetchDrones(); prefetchLoops(); restart(); });
 // Setup ▸ Groove ▸ Effects: heard at once, nothing restarts
-for(const k of ['fxc', 'fxr', 'fxd']) $(k).addEventListener('click', e => { const b = e.target.closest(`[data-${k}]`); if(!b) return; S[k] = b.dataset[k]; update(); });
-// a level moved while its effect is off turns it on (a Room reverb, a dotted-8th delay)
-$('fxrl').addEventListener('input', () => { S.fxrl = $('fxrl').value; if(S.fxr === '0' && +S.fxrl > 0) S.fxr = 'room'; update(); });
-$('fxdl').addEventListener('input', () => { S.fxdl = $('fxdl').value; if(S.fxd === '0' && +S.fxdl > 0) S.fxd = '8d'; update(); });
+for(const k of ['fxc', 'fxr', 'fxd']) $(k).addEventListener('click', e => { const b = e.target.closest(`[data-${k}]`); if(!b) return; Object.assign(S, k === 'fxc' ? { fxc:b.dataset.fxc } : choose(S, k, b.dataset[k])); update(); });
+// a layer's amount moved while its effect is off turns it on for that layer (a Room, a dotted-8th echo)
+const fxAmount = (id, k, v) => { Object.assign(S, amountTo(S, id, k, v)); conform(); update(); };
+$('fxly').addEventListener('click', e => { const b = e.target.closest('[data-ly]'); if(b){ fxLayer(b.dataset.ly); update(); } });
+$('fxrl').addEventListener('input', () => fxAmount(fxLayer(), 'r', $('fxrl').value));
+$('fxdl').addEventListener('input', () => fxAmount(fxLayer(), 'e', $('fxdl').value));
+// the Desk's widgets, each for its own layer: "drone.r.35" (r reverb, e echo)
+$('fxamt').addEventListener('input', () => { const [id, k, v] = $('fxamt').value.split('.'); fxAmount(id, k, v); });
 // Setup ▸ Drone ▸ Motion. The pan follows S through update() (fx.js: a new rate starts on the next bar line).
 $('fxp').addEventListener('click', e => { const b = e.target.closest('[data-fxp]'); if(!b) return; S.fxp = b.dataset.fxp; update(); });
 $('fxpw').addEventListener('input', () => { S.fxpw = $('fxpw').value; if(S.fxp === '0') S.fxp = '1'; update(); });
 // Setup ▸ Tape: heard at once (fx.js glides every amount), nothing restarts. An amount moved while tape is off turns it
 // on the drone (the texture David asked for first).
-$('fxt').addEventListener('click', e => { const b = e.target.closest('[data-fxt]'); if(!b) return; S.fxt = b.dataset.fxt; update(); });
+$('fxt').addEventListener('click', e => { const b = e.target.closest('[data-fxt]'); if(!b) return; const x = b.dataset.fxt;
+  Object.assign(S, '0t'.includes(x) ? tapeTidy({ fxt: x === 't' && S.fxt === 't' ? '0' : x, fxtl:'' }) : tapeWith(S, x, !tapeOn(S).includes(x))); conform(); update(); });
 for(const [k] of TAPE_KNOBS) $(k).addEventListener('input', () => { S[k] = $(k).value; tapeKnob(k); if(S.fxt === '0') S.fxt = 'd'; update(); });
 bind('wvol', 'input', () => { if(ctx) fadeTo(bus.wash.gain, +S.wvol, .05); });
 // Setup ▸ Bass: a new line plays from the next bar line (the groove goes on); the level glides.

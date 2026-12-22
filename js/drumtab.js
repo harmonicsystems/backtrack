@@ -5,7 +5,8 @@
 //     "Could we make the Drum machine patterns editable?"): rest → hit → loud → soft → rest. The edit is a beat of its
 //     own (machine.js beatId), written through Setup's hidden #mpat, so it plays from the next bar line and travels in
 //     the link. Add a drum gives a row to a lane the beat doesn't use; Original puts the beat back;
-//   · the click pattern on top, and the Drums and Click levels.
+//   · the click pattern on top, and the Drums and Click levels;
+//   · how much reverb, echo and tape the beat and the bass each get (desk.js fxRow).
 // Like the rest of the Desk it mirrors Setup's controls and never writes S. Built with desk.js's helpers.
 import { S } from './state.js';
 import { LANES, beatOf, beatId, stepAt } from './machine.js';
@@ -13,7 +14,7 @@ import { LANES, beatOf, beatId, stepAt } from './machine.js';
 const NAMES = { kick:'Kick', snare:'Snare', clap:'Clap', rim:'Rim', chh:'Hat', ohh:'Open hat', tom1:'Tom', cym:'Ride', perc1:'Shaker', perc2:'Cowbell' };
 const HIT = { g:'soft', x:'hit', X:'loud' };
 
-export function drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode }){
+export function drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode, fxRow }){
   const box = el('div', 'dpanel ddrum'); box.dataset.pane = 'drum';
   const sound = mirrorChips('soundsw', 'Sound');
   const beat = mirrorSel('mbeat', 'Beat'), kit = mirrorSel('mkit', 'Machine'), pat = mirrorSel('cpat', 'Click on top');
@@ -22,8 +23,8 @@ export function drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, click
   const tools = el('div', 'ddtools'), add = el('select', 'ddadd'), orig = el('button', 'dchip ddorig', 'Original');
   add.setAttribute('aria-label', 'Add a drum'); orig.type = 'button'; tools.append(add, orig);
   const note = el('p', 'dread');
-  const drums = levelRow('beat', 'Drums'), click = levelRow('click', 'Click');
-  box.append(sound.node, pick, grid, tools, note, pat.node, drums.node, click.node);
+  const drums = levelRow('beat', 'Drums'), click = levelRow('click', 'Click'), fx = fxRow(['beat', 'bass']);
+  box.append(sound.node, pick, grid, tools, note, pat.node, drums.node, click.node, fx.node);
 
   // the rows: the lanes the beat plays, and any lane shown while editing this beat (a cleared row stays until another beat)
   let base = null, shown = [], rowsKey = '', lit = -1, cols = [], cells = {};
@@ -66,7 +67,7 @@ export function drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, click
   orig.addEventListener('click', () => { const B = beatOf(S.beat); if(B) write(B, beatOf(B.base).lanes); });
   const sync = () => {
     const on = machine(), B = on && beatOf(S.beat);
-    sound.sync(); beat.sync(); kit.sync(); pat.sync(); drums.sync(); click.sync();
+    sound.sync(); beat.sync(); kit.sync(); pat.sync(); drums.sync(); click.sync(); fx.sync();
     pick.hidden = grid.hidden = tools.hidden = !B; drums.node.hidden = clickMode();
     if(B) draw(B);
     const txt = B ? (B.edited ? B.note : B.note + ' Tap a step to change it: hit, loud, soft, rest.') : clickMode() ? 'The click on its own.' : 'A recorded loop, chosen by the tempo. Machine lets you pick the beat and its sounds.';

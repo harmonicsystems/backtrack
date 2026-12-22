@@ -6,7 +6,9 @@
 //   · a transport strip pinned to the bottom: ‹ key ›, Setup, − bpm +, then Tuning, Shuffle and its genre, play/stop
 //     (it takes the place of the quick row and the thumb row);
 //   · Mixer: a channel strip per layer (Click, Beat, Bass, Drone, Arp), a fader with mute and solo, and the layer's menu;
-//   · two XY pads: Tape (across = wow + flutter, up = hiss + saturation + age) and the Drone's sound (across = the
+//   · FX: the room, the echo's time and the tape every layer shares (its XY pad: across = wow + flutter, up = hiss +
+//     saturation + age), with each layer's own amounts at the foot of its widget (fxRow) and a status bar on top that
+//     always says what's on (fxbar.js); and an XY pad for the Drone's sound (across = the
 //     Synth's Notes, fuller to the right; up = its Tone, brighter to the top);
 //   · the Vowel pad (2026-12-16): a vowel chart that puts formants on the drone (vowel.js), with the drone's harmonics
 //     under the mouth's curve.
@@ -27,6 +29,8 @@ import { meterOf } from './timeline.js';
 import { focusPicture, observeCanvas } from './viewer.js';
 import { initNoiseDesk } from './ndesk.js';
 import { SPONDEES, WIDEST, kindOf, walk, patternOf, wordsIn, spondeeOf } from './spondee.js';
+import { TAPE_KNOBS, layerFx, amountOf, tapeOn } from './fx.js';
+import { statusBar } from './fxbar.js';
 import { chordsPanel } from './cpad.js';
 import { drumPanel } from './drumtab.js';
 import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab, withNoise } from './dtabs.js';
@@ -111,12 +115,12 @@ function strip(id = 'dstrip', setupId = 'setupbtn', goId = 'go', view = null){
   const setup = proxy(setupId, 'dbtn dsetup', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h3M9 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="7.5" cy="14" r="1.8"/></svg>Setup', 'Open Setup');
   const sing = proxy('qsing', 'dbtn dsing', '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 10a5.5 5.5 0 0 0 11 0M10 15.5V18"/></svg>', 'Sing: your voice as an orb');
   r1.append(g1, sing, setup, ...(view ? [view.node] : []), g2); if(view) s.append(view.menu);
-  const a4 = mirrorSel('ga4', '', 'dsel dtune');
+  const a4 = mirrorSel('ga4', '', 'dsel dtune');                    // (the main screen has it on the status bar, fxbar.js)
   const shuf = proxy('shufbtn', 'dbtn dshuf', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3.5c3 0 5 8 8 8H17"/><path d="M2 14h3.5c3 0 5-8 8-8H17"/><path d="M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"/></svg>', 'Shuffle: deal');
   const genre = mirrorSel('shufsel', '', 'dsel dgenre');
   const go = proxy(goId, 'dgo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l11-6.5z"/><rect class="st" x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>', 'Start');
   const ref = proxy('qref', 'dbtn dref', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5v7a3 3 0 0 0 6 0v-7M10 12.5v5"/></svg><span></span>', 'Play the root of the chord sounding');
-  r2.append(a4.node, ref, shuf, genre.node, go);
+  r2.append(...(view ? [] : [a4.node]), ref, shuf, genre.node, go);
   s.append(r1, r2);
   const sync = () => {
     kv.textContent = $('qkey').textContent; ksync();
@@ -243,12 +247,51 @@ function pad(label, cls, onAt, dot){
   return { node:p, sync };
 }
 
+// A layer's own effects, at the foot of its widget (2026-12-21, David: "can we have each widget have the appropriate
+// settings for adjusting those particular effects?"): how much of the shared reverb and echo it gets, and the tape on or
+// off. ids: the layers this widget stands for (a switch when there are two). wake() runs before a change.
+function fxRow(ids, wake = () => {}){
+  const box = el('div', 'fxrow'), head = el('div', 'fxrh'), cells = el('div', 'fxcells'), pick = el('div', 'dchips');
+  let id = ids[0];
+  head.append(el('span', null, 'How much of each effect'));
+  if(ids.length > 1){ pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', 'Which layer');
+    for(const x of ids){ const b = el('button', 'dchip', layerFx(x)[2]); b.type = 'button'; b.dataset.ly = x; b.addEventListener('click', () => { id = x; sync(); }); pick.append(b); }
+    head.append(pick); }
+  const send = (k, v) => { wake(); const f = $('fxamt'); f.value = `${id}.${k}.${v}`; fire(f, 'input'); };
+  const amount = (k, name) => {
+    const c = el('div', 'fxcell'), v = el('b'), bar = el('i'); c.tabIndex = 0; c.dataset.fx = k; c.setAttribute('role', 'slider'); c.setAttribute('aria-valuemin', 0); c.setAttribute('aria-valuemax', 100);
+    c.append(el('small', null, name), v, bar);
+    const set = n => { n = clamp(Math.round(n / 5) * 5, 0, 100); if(n !== amountOf(S, id, k)) send(k, n); sync(); };
+    const at = e => { const r = c.getBoundingClientRect(), turned = r.height > r.width; return 100 * (turned ? (e.clientY - r.top - 6) / (r.height - 12) : (e.clientX - r.left - 6) / (r.width - 12)); };
+    // the value waits for a sideways move or the finger's lift, so scrolling the page past it changes nothing
+    let from = null;
+    c.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', e => { if(from && (c.classList.contains('drag') || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5)){ c.classList.add('drag'); set(at(e)); } });
+    c.addEventListener('pointerup', e => { if(from) set(at(e)); from = null; c.classList.remove('drag'); });
+    c.addEventListener('pointercancel', () => { from = null; c.classList.remove('drag'); });
+    c.addEventListener('keydown', e => { const now = amountOf(S, id, k), n = { ArrowUp:now + 5, ArrowRight:now + 5, ArrowDown:now - 5, ArrowLeft:now - 5, PageUp:now + 20, PageDown:now - 20, Home:0, End:100 }[e.key]; if(n != null){ e.preventDefault(); set(n); } });
+    return { node:c, sync(){ const n = amountOf(S, id, k); v.textContent = n; bar.style.width = n + '%'; c.setAttribute('aria-valuenow', n); c.setAttribute('aria-label', `${layerFx(id)[2]}: ${name.toLowerCase()}`); } };
+  };
+  const rev = amount('r', 'Reverb'), echo = amount('e', 'Echo');
+  const tape = el('button', 'fxcell'), tv = el('b'); tape.type = 'button'; tape.dataset.fx = 't'; tape.setAttribute('role', 'switch'); tape.append(el('small', null, 'Tape'), tv);
+  tape.addEventListener('click', () => { wake(); document.querySelector(`#fxt [data-fxt="${layerFx(id)[0]}"]`).click(); sync(); });
+  cells.append(rev.node, echo.node, tape); box.append(head, cells);
+  function sync(){
+    box.style.setProperty('--lc', `var(--ch-${id})`); for(const b of pick.children) b.setAttribute('aria-pressed', b.dataset.ly === id);
+    rev.sync(); echo.sync(); const on = tapeOn(S).includes(layerFx(id)[0]); tv.textContent = on ? 'On' : 'Off'; tape.setAttribute('aria-checked', on); tape.setAttribute('aria-label', layerFx(id)[2] + ': tape');
+  }
+  sync();
+  return { node:box, sync };
+}
+
+// FX (the Tape tab until v153): what every layer shares. The room, the echo's time, what the tape is on, and the tape
+// itself, as five dials or as the XY pad.
 const TX = ['fxtw', 'fxtf'], TY = ['fxth', 'fxts', 'fxta'];
 const avg = ids => ids.reduce((a, k) => a + +$(k).value, 0) / ids.length / 100;
-function tapePanel(){
-  const box = el('div', 'dpanel'); box.dataset.pane = 'tape';
-  const on = mirrorChips('fxt', 'Tape on');
-  const head = el('div', 'dphead'); head.append(el('span', 'dk', 'Tape on'), on.node);
+function fxPanel(){
+  const box = el('div', 'dpanel dfx'); box.dataset.pane = 'tape';
+  const sec = (name, m) => { const d = el('div', 'dfxsec'); d.append(el('span', 'dk', name), m.node); return d; };
+  const room = mirrorChips('fxr', 'Reverb: the room'), echo = mirrorChips('fxd', 'Echo: its time'), on = mirrorChips('fxt', 'Tape on');
   // A drag moves the knobs together and keeps their differences: each knob moves by how far the finger is from where the
   // group sat when the drag began (so Saturation 100 with Hiss 5 stays apart as the dot goes up).
   let base = null;
@@ -262,11 +305,18 @@ function tapePanel(){
   }, () => [avg(TX), avg(TY)]);
   xy.node.append(el('span', 'dax dax-x0', 'steady'), el('span', 'dax dax-x1', 'wobbly →'), el('span', 'dax dax-y1', '↑ worn'), el('span', 'dax dax-y0', 'clean'));
   const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
-  const more = el('button', 'linkbtn dmore', 'Each dial in Setup ›'); more.type = 'button';
-  more.addEventListener('click', () => { openSheet('setup'); openSub('tape'); });
-  box.append(head, xy.node, read, more);
-  const sync = () => { on.sync(); xy.sync();
-    read.textContent = `Wow ${$('fxtw').value} · Flutter ${$('fxtf').value} · Hiss ${$('fxth').value} · Saturation ${$('fxts').value} · Age ${$('fxta').value}`; };
+  const rows = el('div', 'dtaperows'), dials = TAPE_KNOBS.map(([k, name]) => {
+    const row = el('label', 'slider'), tr = el('span', 'track'), i = el('input'), o = el('output'); i.type = 'range'; i.min = 0; i.max = 100; i.step = 5; i.dataset.for = k; i.setAttribute('aria-label', 'Tape: ' + name.toLowerCase());
+    tr.append(i); row.append(el('span', null, name), tr, o); rows.append(row);
+    i.addEventListener('input', () => setK(k, +i.value)); i.addEventListener('change', () => setK(k, +i.value, true));
+    return () => { if(i.value !== $(k).value) i.value = $(k).value; fill(i); o.textContent = $(k).value; }; });
+  const how = el('div', 'dchips'); how.setAttribute('role', 'group'); how.setAttribute('aria-label', 'Shape the tape with');
+  for(const [k, n] of [['dials', 'Dials'], ['pad', 'Pad']]){ const b = el('button', 'dchip', n); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', () => { store.tapeas = k; keepStore(); sync(); }); how.append(b); }
+  const th = el('div', 'dfxth'); th.append(el('span', 'dk', 'Tape: the machine'), how);
+  box.append(sec('Reverb: the room', room), sec('Echo: its time', echo), sec('Tape on', on), th, rows, xy.node, read);
+  function sync(){ room.sync(); echo.sync(); on.sync(); xy.sync(); for(const d of dials) d();
+    const pad = store.tapeas === 'pad'; rows.hidden = pad; xy.node.hidden = read.hidden = !pad; for(const b of how.children) b.setAttribute('aria-pressed', (b.dataset.k === 'pad') === pad);
+    read.textContent = `Wow ${$('fxtw').value} · Flutter ${$('fxtf').value} · Hiss ${$('fxth').value} · Saturation ${$('fxts').value} · Age ${$('fxta').value}`; }
   return { node:box, sync };
 }
 
@@ -315,9 +365,10 @@ function dronePanel(){
   const read = el('p', 'dread'); read.setAttribute('aria-live', 'polite');
   const more = el('button', 'linkbtn dmore', 'Synth in Setup ›'); more.type = 'button';
   more.addEventListener('click', () => { openSheet('setup'); openSub('synth'); });
-  box.append(head, wrapPad, read, more);
+  const fx = fxRow(['drone', 'arp']);
+  box.append(head, wrapPad, read, more, fx.node);
   const name = (rows, id) => (rows.find(r => r[0] === id) || [, id])[1];
-  const sync = () => { src.sync(); xy.sync();
+  const sync = () => { src.sync(); xy.sync(); fx.sync();
     const syn = $('wash').value === 'synth', p = syn ? place() : null;
     [...gx.children].forEach((e, k) => { e.classList.toggle('on', !!p && k === p.i); e.classList.toggle('near', !!p && k === p.i && p.ni); });
     [...gy.children].forEach((e, k) => { const j = TYS.length - 1 - k; e.classList.toggle('on', !!p && j === p.j); e.classList.toggle('near', !!p && j === p.j && p.nj); });
@@ -1312,8 +1363,8 @@ export function initDesk(){
   const panels = el('div', 'dpanels');
   const mix = el('div', 'dpanel dmix'); mix.dataset.pane = 'mix';
   const chans = CHANNELS.map(channel); const meter = mixMeter(() => { track('desk', { what:'tab', tab:'out', via:'mixer' }); openOut(); }); mix.append(...chans.map(c => c.node), meter.node);
-  const tape = tapePanel(), drone = dronePanel(), vowel = vowelPanel(), cpad = chordsPanel({ store, keepStore, track });
-  const drum = drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode });
+  const tape = fxPanel(), drone = dronePanel(), vowel = vowelPanel(), cpad = chordsPanel({ store, keepStore, track });
+  const drum = drumPanel({ el, mirrorSel, mirrorChips, levelRow, machine, clickMode, fxRow });
   const out = outputPanel(createScope(), createMeters(), createKeys(), createRoll());
   panels.append(cpad.node, drum.node, mix, tape.node, drone.node, vowel.node, out.node);
   if(!store.nseen){ store.tabs = withNoise(store.tabs); store.nseen = 1; }   // tabs chosen before there was a Noise tab get it once
@@ -1342,9 +1393,10 @@ export function initDesk(){
   const view = viewMenu('dview'), st = strip('dstrip', 'setupbtn', 'go', view), full = strip('dfull', 'bsetup', 'beats');   // the full screen's play is a tap on the picture: a stop keeps it (still)
   st.node.prepend(tabs, head.node, dline.node, out.mini);
   // the noise editor (ndesk.js), built with these helpers: the Desk's Noise tab, and Rest (Noise alone) with its bar
-  const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track, fill, viewMenu });
+  const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track, fill, viewMenu, fxRow });
   panels.insertBefore(noise.tab, mix);
-  $('thumbs').before(root, focus.node, noise.root);
+  const status = statusBar({ el, mirrorChips, fire, store, keepStore, track, openFx: () => { if(store.space !== 'desk') setSpace('desk'); showTab('tape'); } });
+  $('thumbs').before(root, focus.node, noise.root); document.querySelector('.wrap').prepend(status.node);
   $('thumbs').after(st.node, noise.bar);
   $('bquick').after(full.node);
   out.onOpen(openOut);
@@ -1363,7 +1415,7 @@ export function initDesk(){
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, out.sync, head.sync, fhead.sync, chords, loop, noise.sync];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, out.sync, status.sync, head.sync, fhead.sync, chords, loop, noise.sync];
   let raf = 0;
   // Rest has no solo and the noise is all there is: arriving there, nothing of the Mixer's keeps it silent
   let was = '';

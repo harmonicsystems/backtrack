@@ -27,7 +27,7 @@ const LAYERS = [
            ['more', [['Synth', 'synth'], ['Chords', 'chords'], ['Key, Sing', 'drone']]]] },
   { id:'fx', name:'Effects', color:'var(--accent)',
     sum: () => fxSum(),
-    body: [['chips', 'fxc', 'Compression'], ['chips', 'fxr', 'Reverb'], ['chips', 'fxd', 'Delay'], ['dials', [['fxrl', 'Reverb'], ['fxdl', 'Delay']]]] },
+    body: [['chips', 'fxc', 'Compression'], ['chips', 'fxr', 'Reverb'], ['chips', 'fxd', 'Echo'], ['chips', 'fxly', 'Levels for'], ['dials', [['fxrl', 'Reverb'], ['fxdl', 'Echo']]]] },
   { id:'tape', name:'Tape', color:'#9A6B2E',
     sum: () => pressed('fxt'),
     body: [['chips', 'fxt', 'Tape on'], ['dials', [['fxth', 'Hiss'], ['fxtw', 'Wow'], ['fxtf', 'Flutter'], ['fxts', 'Saturation'], ['fxta', 'Age']]]] },
@@ -39,9 +39,9 @@ const LAYERS = [
 const opt = id => { const s = $(id); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].textContent.trim() : ''; };
 const pressed = id => { const b = document.querySelector(`#${id} [aria-pressed="true"]`); return b ? b.textContent.trim() : ''; };
 const fxSum = () => {
-  const on = [['fxc', 'Comp'], ['fxr', ''], ['fxd', 'Delay']].map(([id, w]) => {
+  const on = [['fxc', 'Comp'], ['fxr', ''], ['fxd', 'Echo']].map(([id, w]) => {
     const b = document.querySelector(`#${id} [aria-pressed="true"]`); if(!b || b.textContent.trim() === 'Off') return '';
-    return w === 'Delay' ? b.textContent.trim() + ' delay' : w ? w + ' ' + b.textContent.trim().toLowerCase() : b.textContent.trim(); }).filter(Boolean);
+    return w === 'Echo' ? b.textContent.trim() + ' echo' : w ? w + ' ' + b.textContent.trim().toLowerCase() : b.textContent.trim(); }).filter(Boolean);
   return on.length ? on.join(' · ') : 'Off';
 };
 

@@ -66,7 +66,7 @@ export function cover(g, seed = ''){
 // ---- the editor and Rest's bar ----
 // H: desk.js's own helpers (el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track)
 export function initNoiseDesk(H){
-  const { el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track, fill, viewMenu } = H;
+  const { el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track, fill, viewMenu, fxRow } = H;
   const root = el('section', 'desk ndesk'); root.id = 'ndesk'; root.setAttribute('aria-label', 'Noise');
   const tab = el('div', 'nhost'); tab.dataset.pane = 'noise';                // the Desk's Noise tab
   const card = el('div', 'dpanel ndesk ncard'), panels = el('div', 'npanels');
@@ -332,7 +332,8 @@ export function initNoiseDesk(H){
   const sw = el('button', 'nsw'); sw.type = 'button'; sw.id = 'nswitch'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-label', 'Noise under the groove'); sw.append(el('i'));
   sw.addEventListener('click', () => { const on = S.nlay !== '1'; send('nlay', on ? '1' : '0'); track('desk', { what:'nlay', on }); });
   const top = el('div', 'drow ntop'); top.append(g1, heart, sw);
-  card.append(top, tabs, panels);
+  const fx = fxRow(['noise'], rouse);                       // under a groove: the noise's own reverb, echo and tape
+  card.append(top, tabs, panels, fx.node);
 
   // ---- Rest's bar: Sound (the card, in place of the circle), the timer, the view button ----
   const bar = el('section', 'restbar'); bar.id = 'restbar'; bar.setAttribute('aria-label', 'Rest');
@@ -353,7 +354,7 @@ export function initNoiseDesk(H){
     const to = rest() ? root : tab; if(card.parentNode !== to) to.append(card);
     if(!rest()) editing = false;
     if(editing) document.body.dataset.redit = '1'; else delete document.body.dataset.redit;
-    root.hidden = !editing; sw.hidden = rest();
+    root.hidden = !editing; sw.hidden = fx.node.hidden = rest();
     tabs.querySelector('[data-t="mix"]').hidden = !rest();
     if(!rest() && store.ntab === 'mix') show('sound');
   }
@@ -389,7 +390,7 @@ export function initNoiseDesk(H){
   function refresh(){
     raf = 0; place(); if(rest()) syncBar();
     if(!showing()) return;
-    syncTop();
+    syncTop(); fx.sync();
     const t = store.ntab;
     (t === 'pace' ? pace : t === 'time' ? timer : t === 'eq' ? eq : t === 'mix' ? mix : t === 'lib' ? lib : t === 'fav' ? detail : sound).sync();
     loop();
