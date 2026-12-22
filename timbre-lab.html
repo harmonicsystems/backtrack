@@ -7,11 +7,14 @@
 <meta name="description" content="Play with timbre: sixteen harmonic bars and seven tones, seen as an orb, ribbons in depth and a waterfall, heard as a low drone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch(e){}</script>
 <style>
 :root{color-scheme:light dark;
  --bg:light-dark(#F6F5F1,#121417);--raised:light-dark(#ECEBE6,#181B1F);--surface:light-dark(#FDFDFB,#1A1C20);
  --ink:light-dark(#212426,#E4E6EA);--muted:light-dark(#62676E,#9DA2AA);--line:light-dark(#DDDCD6,#2C3036);
  --primary:light-dark(#326AB2,#6F9BD6);--soft:light-dark(#EAF0F6,#1B2638);--tone:#326AB2}
+/* Night: the app's red, a step brighter, because these pages are read (every text at least 4.5:1) */
+:root[data-theme=night]{color-scheme:dark;--bg:#0A0000;--raised:#140303;--surface:#120202;--ink:#F07A66;--muted:#DB5745;--line:#4A1712;--primary:#E0604D;--soft:#2A0806;--on:#1A0300}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -30,21 +33,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px #0000001a}
 .stage{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.stage .hint{position:absolute;left:12px;bottom:9px;font-size:12px;color:var(--muted);pointer-events:none}
+.stage .hint{position:absolute;left:12px;bottom:9px;font-size:12px;color:var(--muted);pointer-events:none;background:color-mix(in srgb,var(--surface) 82%,transparent);border-radius:4px;padding:0 3px;margin-left:-3px}
 .strip{display:flex;align-items:center;gap:10px;height:60px;padding:0 6px 0 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
 .strip canvas{flex:1;height:46px;display:block}
 #play{flex:none;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--tone);background:var(--surface);color:var(--tone);display:grid;place-items:center;padding:0;transition:background .2s,color .2s}
 #play svg{width:20px;height:20px;fill:currentColor}
 #play[aria-pressed=true]{background:var(--tone);color:var(--surface)}
 #chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.chip{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:11.5px;color:var(--muted)}
+.chip{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:12px;color:var(--muted)}
 .chip canvas{width:30px;height:30px;display:block}
 .chip[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:600}
-#bars{height:88px;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
-.bar{position:relative;background:var(--raised);border-radius:4px;overflow:hidden}
+#bars{height:104px;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
+.bar{position:relative;background:var(--raised);border-radius:4px;margin-bottom:16px}
 .bar i{position:absolute;left:0;right:0;bottom:0;border-radius:4px 4px 0 0}
-.bar span{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;color:var(--muted);pointer-events:none;font-family:'IBM Plex Mono',monospace}
-@media (max-height:700px){ #bars{height:72px} .strip{height:52px} .strip canvas{height:40px} #play{width:42px;height:42px} .chip canvas{width:26px;height:26px} }
+.bar span{position:absolute;left:-2px;right:-2px;bottom:-16px;line-height:14px;text-align:center;font-size:11px;color:var(--muted);pointer-events:none;font-family:'IBM Plex Mono',monospace}
+@media (max-height:700px){ #bars{height:88px} .strip{height:52px} .strip canvas{height:40px} #play{width:42px;height:42px} .chip canvas{width:26px;height:26px} }
 .bk{color:var(--primary,#326AB2);text-decoration:none;font-weight:500;letter-spacing:0;text-transform:none;display:inline-block;padding:4px 0}
 </style>
 </head>
@@ -75,7 +78,9 @@ const lv = h => Array.from({length:H}, (_, i) => (parseInt(h[i] || '0', 16) || 0
 const TLV = TONES.map(t => lv(t[1]));
 const target = TLV[2].slice(), shown = target.slice();
 const $ = id => document.getElementById(id);
-const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const night = document.documentElement.dataset.theme === 'night';   // Night is red only: every hue moves into the reds
+const red = h => night ? 356 + (h - 152) / 245 * 26 : h;
+const dark = () => night || matchMedia('(prefers-color-scheme: dark)').matches;
 const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
 const cssCache = {}; let cssDark = null;
 const css = n => { if(cssDark !== dark()){ cssDark = dark(); for(const k in cssCache) delete cssCache[k]; }
@@ -95,9 +100,9 @@ function toneHue(f){ let h = 222 + Math.min(1, Math.log(f.c) / Math.log(7)) * 17
   if(f.cnt > 1){ h -= 70 * Math.max(0, (.5 - f.even) * 2);                             // odd harmonics only: toward violet
     h += (192 - h) * .85 * Math.max(0, (f.even - .5) * 2); }                            // even ones lead: toward ice blue
   return h; }
-function toneCol(f, a = 1, dl = 0){ const sat = 64 - f.gaps * 22, l = (dark() ? 64 : 46) + f.gaps * 10 + dl; return `hsla(${toneHue(f)},${sat}%,${l}%,${a})`; }
+function toneCol(f, a = 1, dl = 0){ const sat = 64 - f.gaps * 22, l = (dark() ? 64 : 46) + f.gaps * 10 + dl; return `hsla(${red(toneHue(f))},${sat}%,${l}%,${a})`; }
 const kHue = k => 222 + Math.min(1, Math.log(k + 1) / Math.log(7)) * 175;
-const kCol = (k, a = 1) => `hsla(${kHue(k)},60%,${dark() ? 64 : 46}%,${a})`;
+const kCol = (k, a = 1) => `hsla(${red(kHue(k))},60%,${dark() ? 64 : 46}%,${a})`;
 const TF = TLV.map(feats);
 
 // ---- controls
@@ -125,7 +130,7 @@ chips.addEventListener('click', e => { const c = e.target.closest('.chip'); if(!
 let painting = false, hot = -1, hotT = -9;
 function paintAt(e){ const r = bars.getBoundingClientRect();
   const k = Math.max(0, Math.min(H - 1, Math.floor((e.clientX - r.left) / r.width * H)));
-  const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+  const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / (r.height - 16)));
   target[k] = Math.round(v * 15) / 15; hot = k; hotT = T; paintBars(); readout(); sound(); }
 bars.addEventListener('pointerdown', e => { painting = true; bars.setPointerCapture(e.pointerId); paintAt(e); });
 bars.addEventListener('pointermove', e => painting && paintAt(e));
@@ -210,7 +215,7 @@ function drawOrb(g, cx, cy, R, a, t, live, small){
   const tot = a.reduce((s, x) => s + x, 0) || 1, share = a[0] / tot;
   const cr = R * (.16 + .3 * share) * (1 + e * .08 * Math.sin(T * 2 * Math.PI * 1.1));
   const cg = g.createRadialGradient(cx, cy, 0, cx, cy, cr * (1.6 + e));
-  cg.addColorStop(0, `hsla(${toneHue(f)},90%,${dark() ? 88 : 97}%,${.55 + .4 * e})`); cg.addColorStop(1, `hsla(${toneHue(f)},90%,90%,0)`);
+  cg.addColorStop(0, `hsla(${red(toneHue(f))},90%,${night ? 76 : dark() ? 88 : 97}%,${.55 + .4 * e})`); cg.addColorStop(1, `hsla(${red(toneHue(f))},90%,90%,0)`);
   g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, cr * (1.6 + e), 0, 7); g.fill();
 }
 let orbT = 0;
@@ -281,11 +286,11 @@ function fall(g, W, Hh){
   const depth = z => { const s = 1 - z * .6; return { s, w: W * .84 * s, y0: Hh * .82 - z * Hh * .6, amp: Hh * .14 * s }; };
   const zOf = j => calm ? j / 8 : Math.min(1, (CLK - hist[j].t) / SPAN);
   // faint time markers, one a second (fixed: the rows travel past them)
-  g.font = '10px "IBM Plex Mono", monospace'; g.fillStyle = css('--muted');
+  g.font = '12px "IBM Plex Mono", monospace'; g.fillStyle = css('--muted');
   if(!calm) for(let sec = 1; sec <= SPAN; sec++){ const d = depth(sec / SPAN), y = d.y0 + d.amp * .15;
     g.strokeStyle = css('--line'); g.globalAlpha = .9; g.lineWidth = 1; g.setLineDash([2, 4]);
     g.beginPath(); g.moveTo(W / 2 - d.w / 2, y); g.lineTo(W / 2 + d.w / 2, y); g.stroke(); g.setLineDash([]);
-    g.globalAlpha = .7; g.fillText(sec + ' s', W / 2 + d.w / 2 + 4, y + 3); g.globalAlpha = 1; }
+    g.globalAlpha = 1; g.fillText(sec + ' s', W / 2 + d.w / 2 + 4, y + 3); g.globalAlpha = 1; }
   for(let j = hist.length - 1; j >= 0; j--){
     if(calm && j > 8) continue;
     const z = zOf(j), { w, y0, amp } = depth(z), r = hist[j].row, cx = W / 2;
@@ -321,7 +326,7 @@ function wavestrip(g, W, Hh){
     for(const k of on){ const w = shown[k] * (.55 + .45 * Math.sin(t * 1.6 * (1 + k * .15) + u * (2 + k * .6) + k)); hs += w * kHue(k); ws += w; }
     let sm = 0; for(let d = -3; d <= 3; d++) sm += sumAt(2 * Math.PI * (u * 1.2 + d * .03 - t * SPEED));
     const hh = ws ? hs / ws : 222, lit = .5 + .5 * sm / 7 / m;
-    gr.addColorStop(u, `hsla(${hh},65%,${dark() ? 46 + 16 * lit : 72 - 18 * lit}%,${(.35 + .55 * lit) * e})`); }
+    gr.addColorStop(u, `hsla(${red(hh)},65%,${dark() ? 46 + 16 * lit : 72 - 18 * lit}%,${(.35 + .55 * lit) * e})`); }
   g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
   const v = g.createLinearGradient(0, 0, 0, Hh); v.addColorStop(0, css('--surface')); v.addColorStop(1, 'rgba(0,0,0,0)');
   g.globalAlpha = .75 * e; g.fillStyle = v; g.fillRect(0, 0, W, Hh); g.globalAlpha = 1;

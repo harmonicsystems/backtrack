@@ -591,7 +591,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .badge[hidden],.slider[hidden]{display:none}
 /* Horizontal (night mode, or a phone held in landscape) while playing: the whole screen is the four beats.
    position:fixed resolves against #app when it is rotated, so it fills the turned screen too. */
-.beats{display:none; position:fixed; inset:0; z-index:5; background:var(--bg); cursor:pointer; -webkit-tap-highlight-color:transparent;
+.beats{display:none; position:fixed; inset:0; z-index:7; background:var(--bg); cursor:pointer; -webkit-tap-highlight-color:transparent;
   grid-template-rows:auto 1fr auto; padding:max(var(--sp-3), env(safe-area-inset-top)) max(var(--sp-4), env(safe-area-inset-right)) max(var(--sp-3), env(safe-area-inset-bottom)) max(var(--sp-4), env(safe-area-inset-left))}
 :root[data-turn] body[data-running="true"] .beats{display:grid}
 @media (orientation: landscape) and (max-height: 520px){ body[data-running="true"] .beats{display:grid} }
@@ -1012,6 +1012,12 @@ body:not([data-mode="groove"]) .fxbar{display:none}
 .dsbal div{display:grid; grid-template-columns:1fr auto; gap:2px 6px; padding:7px 9px; border:var(--border-w) solid var(--border-color); border-radius:10px}
 .dsbal small{font-size:12px; color:var(--text-muted)} .dsbal b{font:600 15px/1.2 'IBM Plex Mono', ui-monospace, monospace}
 .dsbar{grid-column:1 / -1; height:5px; border-radius:3px; background:var(--bg-raised); overflow:hidden} .dsbar i{display:block; height:100%; width:0}
+.droll{height:290px}
+.drbars{margin-top:8px}
+.drlist{display:grid; grid-template-columns:auto minmax(0, 1fr); gap:4px 12px; margin:10px 0 0; font-size:14px; line-height:1.35}
+.drlist dt{display:flex; align-items:center; gap:6px; color:var(--text-muted)} .drlist dt i{width:12px; height:8px; border-radius:2px}
+.drlist dd{margin:0; min-width:0; overflow-wrap:anywhere} .drlist dd.off{color:var(--text-muted)}
+.sr-drone{background:var(--ch-drone)} .sr-bass{background:var(--ch-bass)} .sr-arp{background:var(--ch-arp)} .sr-beat{background:var(--ch-beat)}
 .dscopes{display:flex; align-items:center; gap:8px; cursor:pointer}
 .dscopes[hidden]{display:none}
 .dscopem{flex:1 1 0; min-width:0; height:34px; border-radius:8px}
@@ -1033,13 +1039,16 @@ body:not([data-mode="groove"]) .fxbar{display:none}
 .dchsub{font-size:11px; color:var(--text-muted); width:100%; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-3px}
 .dchv{font-family:var(--font-mono); font-size:12px; color:var(--text-muted)}
 .dticks{position:absolute; left:2px; width:9px; top:2px; bottom:2px; background:repeating-linear-gradient(to top, var(--border-color) 0 1px, transparent 1px 10%); opacity:.9}
-.dfader{position:relative; width:44px; height:min(17dvh, 150px); min-height:100px; touch-action:none; cursor:ns-resize; -webkit-tap-highlight-color:transparent; border-radius:10px}
+.dfader{position:relative; width:44px; margin-block:9px 11px;   /* the cap's half: at 0 and 100 it stays off M and the number */ height:min(17dvh, 150px); min-height:100px; touch-action:none; cursor:ns-resize; -webkit-tap-highlight-color:transparent; border-radius:10px}
 .dfader::before{content:''; position:absolute; left:19px; top:0; bottom:0; width:6px; border-radius:3px; background:var(--border-color)}
 .dfill{position:absolute; left:19px; bottom:0; width:6px; border-radius:3px; background:var(--lc)}
 .dcap{position:absolute; left:4px; width:36px; height:20px; border-radius:6px; background:var(--surface); border:1.5px solid var(--lc); box-shadow:var(--shadow)}
 .dfader:focus-visible{outline:2px solid var(--primary); outline-offset:2px}
 .dfader.on{background:var(--bg-raised)}
 .dch.off .dfill{opacity:.3} .dch.off .dcap{border-style:dashed} .dch.off .dchn{color:var(--text-muted)}
+.dmixeq{grid-column:1 / -1; display:block; margin:8px 4px 0; padding:0; border:0; background:none; font:inherit; color:inherit; text-align:left; cursor:pointer; border-radius:10px}
+.dmixeq small{display:block; margin:0 0 4px 2px; font-size:12px; color:var(--text-muted)}
+.dmixeq canvas{display:block; width:100%; height:clamp(72px, 12dvh, 120px); border:var(--border-w) solid var(--border-color); border-radius:10px; background:var(--bg)}
 .dms{display:grid; gap:4px; width:100%; padding-inline:2px}
 .dms button{width:100%; min-width:0; height:34px; border-radius:7px; border:var(--border-w) solid var(--border-color); background:var(--bg); font:600 12px var(--font-body); color:var(--text); padding:0; cursor:pointer}
 .dms .dm[aria-pressed="true"]{background:var(--rec); border-color:var(--rec); color:#fff}

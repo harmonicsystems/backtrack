@@ -78,6 +78,13 @@ export function chordNow(bar, R = null){
   const id = CHROMA[(home - modeShift(S) + 12) % 12], K = { id, ...keyWritten(id) };
   return chordAt(bar, R, K, home);
 }
+// A pitch's name with its octave ("B♭2") as bar `bar`'s chord and key spell it: midi → text.
+export function noteNamer(bar, R = null){
+  const home = (CHROMA.indexOf(S.key) + walkOff(bar, R) + 120) % 12;
+  const id = CHROMA[(home - modeShift(S) + 12) % 12], K = { id, ...keyWritten(id) }, d = droneAt(bar, S, R);
+  const root = midiOf(FREQ[d.key] * d.rate), rn = spell(root, K).name, q = progChord(bar, S);
+  return m => { const n = spellChord(m, K, pcOf(root), rn, q); return n.name + Math.floor(n.pos / 7); };
+}
 
 // ---- drawing ----
 // Smooth path through points (Catmull-Rom as Béziers), in staff spaces: x right, y up from (ox, oy).
