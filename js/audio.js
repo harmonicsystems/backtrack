@@ -123,7 +123,7 @@ export function closeCtx(why){
   if(!ctx || hooks.running() || hooks.busy()) return false;
   const old = ctx;
   clearTimeout(idleTimer); idleTimer = 0; washGen++; for(const c of chains){ c.done = true; clearTimeout(c.timer); } chains = []; bank = null;
-  clickBus = null; machBus = null; dying.clear(); fx = null; oeq = null;
+  clickBus = null; machBus = null; dying.clear(); fx = null; oeq = null; taps = null;
   clearInterval(vowTimer); vowTimer = 0; vow = null; det = null; swp = null; oldDet = []; beat = null;
   old.onstatechange = null; ctx = null;
   if(old.sampleRate >= 44100) lastRate = old.sampleRate;             // (a call-quality 16/24 kHz engine mustn't set what renders decode at)
@@ -167,6 +167,18 @@ export function fxRun(on){ if(fx) fx.run(on); }   // the tape's hiss plays while
 let oeq = null;
 export function outEqApply(){ if(oeq) oeq.apply(); }
 export const outAnalyser = () => oeq && oeq.analyser;
+// The Mixer's meter: each channel on its own, after its fader (the beat after its compression), before the shared room, echo
+// and tape. Six analysers read like the output's, so their levels compare with it; built while the Mixer asks, unplugged after.
+let taps = null;
+export function layerTaps(on){
+  if(!on || !ctx || !fx){ if(taps) for(const [src, a] of Object.values(taps)) try{ src.disconnect(a); }catch(e){} return taps = null; }
+  if(taps) return taps;
+  taps = {};
+  for(const [id, src] of [['click', bus.click], ['beat', fx.beat], ['bass', bus.hushB], ['drone', bus.hush], ['arp', bus.hushA], ['noise', bus.hushN]]){
+    const a = ctx.createAnalyser(); a.fftSize = 8192; a.smoothingTimeConstant = .75; a.minDecibels = -110; a.maxDecibels = 0; src.connect(a); taps[id] = [src, a];
+  }
+  return taps;
+}
 export const outStereo = on => oeq ? oeq.stereo(on) : null;   // the meters' left and right (outeq.js), built on asking
 export const fxReduction = () => fx ? fx.reduction() : 0;
 

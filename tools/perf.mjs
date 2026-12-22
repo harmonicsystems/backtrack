@@ -33,6 +33,7 @@ const SCENARIOS = [
   ['playing main screen',        '?p=c96-C/ys',                    35, { play:true }],
   ['playing wash',               '?p=c96-C',                       35, { play:true }],
   ['playing desk mixer',         '?p=c96-C/ys',                    70, { play:true, ls:DESK }],
+  ['playing desk mixer, all six', '?p=c96-C/ys/arup/lplain/k1/zbrown', 130, { play:true, ls:DESK }],
   ['playing focus clock',        '?p=c96-C/ys/pmi',                60, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"space":"focus"}' } }],
   ['playing focus piano',        '?p=c96-C/ys/pmi',                60, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"space":"focus","fpick":"chords","fpic":{"chords":"keys"}}' } }],
   ['playing desk output',        '?p=c96-C/ys/pmi',                70, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true}' } }],

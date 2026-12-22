@@ -14,7 +14,7 @@ import { GENRES, EVERY, genreOf, dealInfo } from './shuffle.js';
 import { LINES as BASSLINES, BEAT_LINE, lineOf, lineFor } from './bass.js';
 import { ARPS, ARATES, AOCTS, arpOf } from './arp.js';
 import { midiFile, midiParts } from './midi.js';
-import { renderRate, outEqApply, outAnalyser } from './audio.js';
+import { renderRate, outEqApply, outAnalyser, layerTaps } from './audio.js';
 import { OBANDS, OUTS, outEq, outCurve, setOut, setBand, flatten, responseOf, headroom } from './outeq.js';
 import { COMPS, ROOMS, DELAYS, PANS, LAYERS as FXLAYERS, TAPE_KNOBS, tapeOn, amountOf } from './fx.js';
 import { tapeGrain } from './tapegrain.js';
@@ -1262,26 +1262,47 @@ function outLevels(an){                                             // dBFS, a s
   return Array.from(OFREQS, f => { const a = Math.max(1, Math.floor(f / k6 / hz)), b = Math.min(n - 1, Math.max(a, Math.ceil(f * k6 / hz)));
     return 10 * Math.log10(Math.max(1e-12, (oSum[b + 1] - oSum[a]) / (b - a + 1))); });
 }
+// The Mixer's channels (audio.js layerTaps), each as it reaches the speakers: its own spectrum plus the output EQ's curve.
+// A channel silent for a second costs nothing (no spectrum is asked of it) and isn't drawn.
+let lEq = null, lKey = '', lWave = null; const lHeard = new WeakMap();
+function channelLevels(){
+  const T = layerTaps(true), cur = outCurve(), now = performance.now(), res = {}; if(!T) return res;
+  if(lKey !== cur.join()){ lKey = cur.join(); const hr = headroom(cur); lEq = responseOf(cur, OFREQS).map(v => v - hr); }
+  for(const id in T){
+    const an = T[id][1]; lWave = lWave || new Float32Array(an.fftSize); an.getFloatTimeDomainData(lWave);
+    for(let i = 0; i < lWave.length; i += 7) if(Math.abs(lWave[i]) > 1e-5){ lHeard.set(an, now); break; }
+    if(now - (lHeard.get(an) || -1e9) < 1000) res[id] = outLevels(an).map((v, i) => v + lEq[i]);
+  }
+  return res;
+}
 // One frame of the output's spectrum on any canvas: Setup's (with the EQ's curve and bands over it), and the Desk's Mixer
-// (`plain`: what leaves the app and nothing to edit; `live` false while stopped).
-export function paintOutSpectrum(cv, { plain = false, live = true } = {}){
+// (`plain`: what leaves the app and nothing to edit; `channels`: [id, colour token] each drawn in its own colour, over the
+// whole mix in grey; `live` false while stopped).
+export function paintOutSpectrum(cv, { plain = false, live = true, channels = null } = {}){
   const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
   if(!w || !h) return;
   if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  const X = f => w * OX(f), Yc = db => h * OY(db), Ys = db => h * Math.min(1, Math.max(0, -db / 96));
+  // the Mixer's: the numbers keep a row of their own under the picture, and it spans −12…−90 dBFS, where a mix sits
+  const ph = plain ? h - 17 : h, top = plain ? 12 : 0, span = plain ? 78 : 96;
+  const X = f => w * OX(f), Yc = db => h * OY(db), Ys = db => ph * Math.min(1.05, Math.max(0, (-db - top) / span));
   const an = outAnalyser(), playing = live && an && an.context.state === 'running';
   g.strokeStyle = col('--border-color'); g.lineWidth = 1; g.setLineDash([3, 3]);
-  for(const f of [100, 1000, 10000]){ g.beginPath(); g.moveTo(X(f), 0); g.lineTo(X(f), h); g.stroke(); }
+  for(const f of [100, 1000, 10000]){ g.beginPath(); g.moveTo(X(f), 0); g.lineTo(X(f), ph); g.stroke(); }
   if(!plain){ g.beginPath(); g.moveTo(0, Yc(0)); g.lineTo(w, Yc(0)); g.stroke(); }
   g.setLineDash([]);
   g.fillStyle = col('--text-muted'); g.font = (plain ? '12px ' : '10px ') + (col('--font-mono') || 'monospace');
   if(playing){
-    const lv = outLevels(an), edge = () => OFREQS.forEach((f, i) => g.lineTo(X(f), Ys(lv[i])));
-    g.beginPath(); g.moveTo(0, h); edge();
-    g.lineTo(w, h); g.closePath(); g.globalAlpha = .28; g.fillStyle = col('--primary'); g.fill(); g.globalAlpha = 1;
-    if(plain){ g.beginPath(); edge(); g.strokeStyle = col('--primary'); g.lineWidth = 1.6; g.stroke(); }
+    const area = (lv, color, fill, line) => {
+      const edge = () => OFREQS.forEach((f, i) => g.lineTo(X(f), Ys(lv[i])));
+      g.beginPath(); g.moveTo(0, ph * 1.05); edge(); g.lineTo(w, ph * 1.05); g.closePath(); g.globalAlpha = fill; g.fillStyle = color; g.fill(); g.globalAlpha = 1;
+      if(line){ g.beginPath(); edge(); g.strokeStyle = color; g.lineWidth = line; g.stroke(); }
+    };
+    g.save(); g.beginPath(); g.rect(0, 0, w, ph); g.clip();
+    area(outLevels(an), col(channels ? '--text-muted' : '--primary'), channels ? .22 : .28, plain && !channels ? 1.6 : 0);
+    if(channels){ const ls = channelLevels(); for(const [id, c] of channels) if(ls[id]) area(ls[id], col(c), .13, 1.6); }
+    g.restore();
     g.fillStyle = col('--text-muted');
   } else if(!plain) g.fillText('Start to see what’s playing', 6, h - 18);
   if(!plain){
@@ -1291,7 +1312,9 @@ export function paintOutSpectrum(cv, { plain = false, live = true } = {}){
     g.beginPath(); OFREQS.forEach((f, i) => { const y = Math.max(1, Math.min(h - 1, Yc(eq[i]))); i ? g.lineTo(X(f), y) : g.moveTo(X(f), y); });
     g.strokeStyle = col('--primary'); g.lineWidth = 1.6; g.stroke();
   }
-  [['100', 100], ['1k', 1000], ['10k', 10000]].forEach(([t, f]) => g.fillText(t, X(f) + 3, h - 4));
+  if(plain){ g.strokeStyle = col('--border-color'); g.lineWidth = 1; g.beginPath(); g.moveTo(0, ph + .5); g.lineTo(w, ph + .5); g.stroke(); g.textAlign = 'center'; }
+  [['100', 100], ['1k', 1000], ['10k', 10000]].forEach(([t, f]) => g.fillText(t, X(f) + (plain ? 0 : 3), h - 4));
+  g.textAlign = 'left';
 }
 function drawOut(){
   outRaf = 0;

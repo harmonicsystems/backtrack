@@ -21,7 +21,7 @@ import { VOWELS, voiceOf, formants, vowelOf, vowelSpec, vowelResponse, padOf, fr
 
 import { track } from './usage.js';
 import { LINK_MIX, S, sylsIn, sylAt, describe, progOffs, progEvery, progCode, droneAt, synthF, FREQ, tuning, playedNotes, synthVoicing, synthSpec, pcName, noiseName } from './state.js';
-import { sweepRun, sweepHold, sweepOff, sweepNow, sweepKeep, droneSounding, beatSet, beatOff, ctx as actx } from './audio.js';
+import { sweepRun, sweepHold, sweepOff, sweepNow, sweepKeep, droneSounding, beatSet, beatOff, layerTaps, ctx as actx } from './audio.js';
 import { chordNow } from './staff.js';
 import { clock } from './groove.js';
 import { heardPos } from './clock.js';
@@ -1344,16 +1344,21 @@ function tabEditor(list, change, done){
 
 // The Mixer's meter, under its faders (2026-12-21, David: "The EQ meters are great! Can we add one to the mixer tab?"): the
 // spectrum of everything that leaves the app, low to high, so a fader's move shows where its layer sits. Read only; a tap
-// opens Output. Painted 15 times a second while the Mixer shows and the groove plays, once per change while stopped.
+// opens Output. Each channel is drawn in its fader's colour over the whole mix in grey (2026-12-21, David: "Could we somehow
+// color coordinate the mixer EQ to the different channels???"). Painted 12 times a second while the Mixer shows and the groove plays, once per change while stopped.
 function mixMeter(open){
   const b = el('button', 'dmixeq'), cv = el('canvas'), cap = el('small', null, 'What you hear'); b.type = 'button'; b.append(cap, cv);
-  b.setAttribute('aria-label', 'What you hear, low to high. Opens Output'); b.addEventListener('click', open);
-  let last = 0, idle = '';
+  b.setAttribute('aria-label', 'What you hear, low to high, each channel in its colour. Opens Output'); b.addEventListener('click', open);
+  // the steady layers first, the short hits over them
+  const channels = ['noise', 'drone', 'arp', 'bass', 'beat', 'click'].map(id => [id, '--ch-' + id]);
+  let last = 0, idle = '', tapped = false;
+  const rest = () => { if(tapped){ tapped = false; layerTaps(false); } };
   const frame = live => {
-    if(live){ const t = performance.now(); if(t - last < 62) return; last = t; idle = ''; paintOutSpectrum(cv, { plain:true }); return; }
+    if(live){ const t = performance.now(); if(t - last < 79) return; last = t; idle = ''; tapped = true; paintOutSpectrum(cv, { plain:true, channels }); return; }
+    rest();
     const k = [cv.clientWidth, cv.clientHeight, document.documentElement.dataset.theme || '', matchMedia('(prefers-color-scheme: dark)').matches].join();
     if(k !== idle){ idle = k; paintOutSpectrum(cv, { plain:true, live:false }); } };
-  return { node:b, frame };
+  return { node:b, frame, rest };
 }
 
 export function initDesk(){
@@ -1409,7 +1414,7 @@ export function initDesk(){
   const chords = () => { const { w, R, pos } = now(); if(store.space === 'desk' && store.tab === 'vowel') vowel.frame(w);
     if(store.space === 'desk' && store.tab === 'chords') cpad.frame(w);
     if(store.space === 'desk' && store.tab === 'drum') drum.frame(w);
-    if(store.space === 'desk' && store.tab === 'mix' && !editing) meter.frame(!!w);
+    if(store.space === 'desk' && store.tab === 'mix' && !editing) meter.frame(!!w); else meter.rest();
     if(store.space === 'focus') focus.frame(w, R, pos);
     if(w) out.frame(w, R);
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
