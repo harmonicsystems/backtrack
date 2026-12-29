@@ -255,6 +255,7 @@ body[data-sound="machine"] .drums-only:not(.machine-too),body[data-sound="machin
 .labrow small{display:block; font-size:12px; line-height:1.25; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .labrow i{font-style:normal; font-size:12px; font-weight:600; color:var(--primary-strong); white-space:nowrap}
 .labrow i:empty{display:none}
+button.labrow{text-align:left; cursor:pointer}
 .alinks{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px 12px}
 .oeqlink .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
 .tapelink .dot,.tapebtn .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--primary); margin-right:6px; vertical-align:1px}
@@ -309,6 +310,11 @@ body[data-sound="machine"] .drums-only:not(.machine-too),body[data-sound="machin
 .urow .btn{white-space:normal; padding:8px 4px}
 .urow .btn.primary{padding:8px 4px; font-size:inherit; white-space:nowrap}
 .uprow{display:grid; grid-template-columns:auto 1fr; gap:var(--sp-2); align-items:center}
+.uprow[hidden]{display:none}
+#cardat{overflow-wrap:anywhere}
+#cardsay{margin-top:var(--sp-2)}
+#cardforget[hidden]{display:block; visibility:hidden}
+.utext[aria-invalid="true"] + .schint{color:var(--text)}
 #panel-upload .seg{width:min(240px, 100%)}
 .sharerow{display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2)}
 .sharerow:has(#copylink[hidden]){grid-template-columns:1fr}
@@ -477,6 +483,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--pr
 .slider .track{flex:1}
 .slider .track.center::after{content:''; position:absolute; left:50%; top:18px; width:2px; height:8px; margin-left:-1px; background:var(--bg); opacity:.9; pointer-events:none}
 .btn{font-size:var(--fs-sm); font-weight:600; padding:10px var(--sp-2); border-radius:var(--radius); border:var(--border-w) solid var(--border-color); background:transparent; cursor:pointer; white-space:nowrap}
+a.btn{display:block; color:var(--text); text-align:center; text-decoration:none}
 .btn:hover{background:var(--bg-raised)}
 .btn[aria-pressed="true"]{background:var(--primary); border-color:var(--primary); color:var(--on-primary); box-shadow:var(--shadow)}
 .fields{display:grid; gap:var(--sp-2)}
@@ -1626,6 +1633,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <button class="grow sub" data-tab="usage" data-modes="groove noise" aria-controls="panel-usage"><span class="gk">Usage log</span></button>
         <button class="grow sub" data-tab="upload" data-modes="groove noise" aria-controls="panel-upload"><span class="gk">Upload</span></button>
         <button class="grow sub" data-tab="labs" data-modes="groove noise" aria-controls="panel-labs"><span class="gk">Labs</span></button>
+        <button class="grow sub" data-tab="cardputer" data-modes="groove noise" aria-controls="panel-cardputer"><span class="gk">Cardputer</span></button>
         <button class="grow" data-tab="nsound" data-modes="noise" aria-controls="panel-nsound"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l1-4 2 9 2-12 2 14 2-10 2 7 2-5 1 1h2"/></svg><span class="gk">Sound</span><span class="gv" id="gv-nsound"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="ndrone" data-modes="noise" aria-controls="panel-ndrone"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-4 6-4 9 0s6 4 9 0"/><path d="M3 18h18"/></svg><span class="gk">Drone</span><span class="gv" id="gv-ndrone"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="grow" data-tab="neq" data-modes="noise" data-rare aria-controls="panel-neq"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M3 15h4M10 8h4M17 13h4"/></svg><span class="gk">EQ</span><span class="gv" id="gv-neq"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -1958,6 +1966,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <div class="sharerow"><button class="btn" id="sharelink">Share this setup</button><button class="btn" id="copylink" hidden>Copy link</button></div>
         <div class="schint">Sends a link, with your tuning, volumes and View.</div>
       </div>
+      <div class="uprow" id="cardrow" hidden><a class="btn" id="cardsend" target="_blank" rel="noopener" aria-label="Send to Cardputer: opens its page in a new tab">Send to Cardputer</a><div class="schint"><span id="cardat"></span> <button class="linkbtn" id="cardchange" data-opens="cardputer" aria-label="Change your Cardputer’s address">Change ›</button></div></div>
       <div class="field sblock">
         <div class="filerow"><select id="audlen" aria-label="Length of the audio file"><option value="1">1 min</option><option value="3">3 min</option><option value="5" selected>5 min</option><option value="10">10 min</option></select><button class="btn" id="audsave">Save as audio</button><button class="btn" id="midisave" aria-label="Save as MIDI: drums, bass and chords as notes">MIDI</button></div>
         <div class="schint" id="audhint" aria-live="polite"></div>
@@ -1996,6 +2005,7 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <a class="labrow" href="timbre.html" data-lab="sketches"><b>Timbre sketches<i></i></b><small>First timbre pictures</small></a>
         <a class="labrow" href="orb-lab.html" data-lab="orb"><b>Orb lab<i></i></b><small>Pitch orb sketches</small></a>
         <a class="labrow" href="sound.html" data-lab="sound"><b>How sound moves<i></i></b><small>Waves and beating</small></a>
+        <button class="labrow" id="cardopen" data-opens="cardputer"><b>Cardputer</b><small>Send it your groove</small></button>
         <div class="labh">Switches for this app</div>
         <a class="labrow" href="?tap" data-lab="tap" data-flag="tap"><b>Tap Clock<i></i></b><small>Time on the keys</small></a>
         <a class="labrow" href="?feel" data-lab="feel" data-flag="feel"><b>Voice study<i></i></b><small>Rated vowel trials</small></a>
@@ -2003,6 +2013,11 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
         <a class="labrow" href="?xray" data-lab="xray" data-flag="xray"><b>Audio x-ray<i></i></b><small>Output and clocks</small></a>
       </div>
       <div class="schint">Experiments: they may change or go. A switch reloads the app with it on, until you turn it off here.</div>
+    </section>
+    <section class="panel" id="panel-cardputer" role="tabpanel" hidden>
+      <div class="field"><div class="flab"><label class="flabel" for="cardaddr">Your Cardputer’s address</label><button class="linkbtn" id="cardforget" aria-label="Remove the address" hidden>Remove</button></div><input id="cardaddr" class="utext" type="text" inputmode="url" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="cardsay"><div class="schint" id="cardsay" aria-live="polite"></div></div>
+      <div class="schint">For sending your groove to an M5 Cardputer, a pocket computer. If its page no longer opens, the router may have handed out a new address: look on the Cardputer again and change it here.</div>
+      <div class="schint">The address stays in this browser, never in a link or the usage log. Each home-screen shortcut needs it once.</div>
     </section>
 
     <section class="panel" id="panel-view" role="tabpanel" hidden>

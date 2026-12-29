@@ -20,6 +20,7 @@ import { COMPS, ROOMS, DELAYS, PANS, LAYERS as FXLAYERS, TAPE_KNOBS, tapeOn, amo
 import { tapeGrain } from './tapegrain.js';
 import { VOWELS, VOICES, voiceOf, vowelOf, vowelSpec, nearest, padOf, LANGS, langOf } from './vowel.js';
 import { grid, place } from './grid.js';
+import { HINT as CARDHINT, readAddress, cardAddress, keepAddress, cardLink } from './cardputer.js';
 
 export const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -53,7 +54,7 @@ export function initControls(){
   const opt = ([c, l]) => `<option value="${c}">${l}</option>`;
   for(const id of ['lscale']) $(id).innerHTML = LSCALES.filter(x => !LMODES.includes(x[0])).map(opt).join('')
     + `<optgroup label="Modes">${LSCALES.filter(x => LMODES.includes(x[0])).map(opt).join('')}</optgroup>`;
-  initSynth(); initChords(); initOutEq();
+  initSynth(); initChords(); initOutEq(); initCardputer();
   for(const [id, list, key] of [['fxc', COMPS, 'fxc'], ['fxr', ROOMS, 'fxr'], ['fxd', DELAYS, 'fxd'], ['fxp', PANS, 'fxp'], ['fxly', FXLAYERS.map(l => [l[1], l[2]]), 'ly'],
       ['fxt', [['0', 'Off'], ...FXLAYERS.map(l => [l[0], l[2]]), ['t', 'Whole track']], 'fxt']])
     $(id).innerHTML = list.map(([v, l]) => `<button class="btn" data-${key}="${v}">${l}</button>`).join('');
@@ -340,7 +341,7 @@ export function render(){
   $('countwrap').hidden = noise;
   const preset = presetString();
   $('hashview').textContent = '?p=' + preset;
-  audSync();
+  audSync(); cardSync(preset);
   clearTimeout(urlTimer); urlTimer = setTimeout(writeUrl, 250);   // (a volume slider updates many times a second; Safari limits replaceState)
   homeScreen(preset);
   renderGlance(); renderProg();
@@ -845,7 +846,7 @@ function selectTab(name){
 // ---- Setup ▸ Synth, a panel opened from the Drone (Groove) or Sound (Breathe) panel rather than the list: its
 //      back button returns there. Notes | Tone views: the preset menus and chips, Octave, Pure | Even, and the two
 //      16-bar harmonic editors. Edits go to app.js (setSynthHooks), which writes S and tells the drone. ----
-const SUBS = ['glib', 'synth', 'chords', 'shuf', 'bass', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload', 'labs'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log and Labs from Save; Upload from the Usage log)
+const SUBS = ['glib', 'synth', 'chords', 'shuf', 'bass', 'fx', 'dmo', 'tape', 'oeq', 'usage', 'upload', 'labs', 'cardputer'];   // panels opened from another panel (Chords: below; Effects from Groove; Tape from Effects or Motion; Usage log and Labs from Save; Upload from the Usage log; Cardputer from Labs or Save)
 // the panels that opened the one showing, innermost last (Groove ▸ Effects ▸ Tape: back goes to Effects, then Groove)
 let subBack = [], sview = 'tone', nread = null, tread = null, noteBars = null, toneBars = null, synthHooks = { edit(){} };
 export const setSynthHooks = h => { Object.assign(synthHooks, h); };
@@ -1399,6 +1400,39 @@ export function toast(text, { action, onAction, ms = 3500 } = {}){
   if(action){ const b = document.createElement('button'); b.textContent = action; b.addEventListener('click', () => { toastEl.classList.remove('on'); onAction && onAction(); }); toastEl.append(b); }
   toastEl.classList.add('on');
   toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms);
+}
+
+// ---- Setup ▸ Save ▸ Send to Cardputer: a link to the Cardputer's own page with the setup behind its # (cardputer.js).
+//      render() keeps it on the setup showing. It's there only in Groove, the one mode the Cardputer reads, and only once
+//      an address is kept (Labs ▸ Cardputer, or Change beside it), so nobody without a Cardputer meets it. ----
+function cardSync(preset = presetString()){
+  const at = cardAddress(), a = $('cardsend');
+  $('cardrow').hidden = !at || S.mode !== 'groove'; $('cardat').textContent = at;
+  if(at) a.href = cardLink(at, preset); else a.removeAttribute('href');
+}
+function initCardputer(){
+  const field = $('cardaddr'), forget = $('cardforget');
+  const show = why => {   // why: what's wrong with what was typed, which then stays to be put right
+    const at = cardAddress(); if(!why) field.value = at;
+    field.setAttribute('aria-invalid', !!why); forget.hidden = !at;
+    $('cardsay').textContent = why ? why + (at ? ` For now it stays ${at}.` : '')
+      : at ? 'Kept. In Groove, Send to Cardputer is on Save, under Share this setup.' : CARDHINT;
+    cardSync();
+  };
+  const remove = () => {
+    const at = cardAddress(); keepAddress(''); show();
+    if(at) toast('Address removed', { action:'Keep it', ms:6000, onAction:() => { keepAddress(at); show(); } });
+  };
+  field.addEventListener('change', () => {
+    const { address, why } = readAddress(field.value);
+    if(why) show(why); else if(!address) remove(); else show(keepAddress(address) ? '' : 'This browser keeps no settings, so the address can’t stay here.');
+  });
+  field.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); field.blur(); }        // Return keeps it (the change follows the blur)
+    else if(e.key === 'Escape'){ e.stopPropagation(); show(); field.blur(); }   // Esc puts the kept one back; the sheet stays
+  });
+  forget.addEventListener('click', e => { remove(); if(!e.detail) field.focus(); });   // (from the keyboard: the button has just gone)
+  show();
 }
 
 // Setup ▸ Save ▸ Labs (2026-12-21, David: "For each of these labs and any other experimental features, can we have an easy

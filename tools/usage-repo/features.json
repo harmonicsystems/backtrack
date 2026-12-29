@@ -68,6 +68,7 @@
     {"id": "noise-layer", "name": "Noise under a groove (Desk ▸ Noise tab)", "v": "v150", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^nlay$"}}, {"e": "desk", "where": {"what": "^tab$", "tab": "^noise$"}}], "on": {"since": "2026-12-21", "p": "^z"}},
     {"id": "rest", "name": "Rest (noise alone, from the view button)", "v": "v150", "shipped": "2026-12-21", "use": [{"e": "desk", "where": {"what": "^space$", "tab": "^rest$"}}], "on": {"since": "2026-12-21", "s": {"ui": "^rest$"}}},
     {"id": "layer-fx", "name": "Reverb, echo and tape per layer (the row on each Desk widget)", "v": "v153", "shipped": "2026-12-22", "use": [{"change": ["fxrs", "fxrw", "fxra", "fxrn", "fxds", "fxdw", "fxda", "fxdn", "fxtl"]}], "on": {"mode": "groove", "p": "^e(rl|dl|xl)"}},
-    {"id": "status-bar", "name": "Effects status bar on the Desk and Focus", "v": "v153", "shipped": "2026-12-22", "use": [{"e": "desk", "where": {"what": "^fxbar$"}}]}
+    {"id": "status-bar", "name": "Effects status bar on the Desk and Focus", "v": "v153", "shipped": "2026-12-22", "use": [{"e": "desk", "where": {"what": "^fxbar$"}}]},
+    {"id": "cardputer", "name": "Send to Cardputer (Setup ▸ Save; its address in Labs ▸ Cardputer)", "v": "v159", "shipped": "2026-12-28", "use": [{"e": "tap", "where": {"what": "^cardsend$"}}, {"panel": ["cardputer"]}]}
   ]
 }
