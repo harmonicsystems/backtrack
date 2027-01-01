@@ -332,7 +332,7 @@ function drop(){ for(const t of steps) clearTimeout(t); steps = []; hang = 0; }
 function leave(){ stop(); drop(); hang = 1; ['G', 'C', 'D7'].forEach((c, i) => { const now = () => { if(c === 'D7') hang = 2; set({ c }, true); }; i ? steps.push(setTimeout(now, i * 1200)) : now(); }); }
 function chord(c){ const home = hang === 2 && c === 'G'; stop(); drop(); if(home) hang = 3; set({ c }, true); }
 const PULL = ['Home, away, pull. Stop there, and hear what’s missing.', 'Home, away, pull…', 'It’s waiting. Bring it home.', 'Home. Both fingers lift: C falls to B, and A falls to G.'];
-const HOW = { smooth:['smooth', 'They land together again and again, so the pair sounds smooth. That’s consonance.'], sweet:['sweet', 'They land together often enough to agree. Sweet, and still consonance.'], rub:['rubs', 'They hardly ever land together, so the pair rubs. That’s dissonance, and it’s why D7 leans toward home.'] };
+const HOW = { smooth:['smooth', 'They land together again and again, so the pair sounds smooth. That’s consonance.'], sweet:['sweet', 'They land together often enough to agree. Sweet, and still consonance.'], rub:['rubs', 'They land together far less often, so the pair rubs. That’s dissonance, and it’s part of why D7 leans home.'] };
 function two(c, i){ stop(); drop(); last = [c, i]; heard.add(c + i); set({ c }); const [a, b] = PAIRS[i], r = pairOf(c, PAIRS[i]); play([{ s:a, midi:r.lo }, { s:b, midi:r.hi, dt:.012 }], 1); }
 function pairs(){
   const d = el('div', 'pairs'); d.append(el('span'), ...PAIRS.map(p => el('span', '', p.join(' + '))));
