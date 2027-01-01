@@ -250,6 +250,7 @@ body[data-sound="machine"] .drums-only:not(.machine-too),body[data-sound="machin
 .labs{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px}
 .labh{grid-column:1 / -1; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); padding:6px 0 0}
 .labs .labh:first-child{padding-top:0}
+.labh span{margin-left:6px; font-weight:400; letter-spacing:0; text-transform:none}
 .labrow{display:block; padding:6px 9px; border:1px solid var(--border-color); border-radius:10px; background:var(--surface); color:var(--text); text-decoration:none}
 .labrow b{display:flex; justify-content:space-between; gap:6px; font-size:14px; font-weight:600; line-height:1.25}
 .labrow small{display:block; font-size:12px; line-height:1.25; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -1997,22 +1998,22 @@ body:not([data-mode="groove"]) #shufbtn, #tapbtn[hidden], body:not([data-mode="g
     </section>
     <section class="panel" id="panel-labs" role="tabpanel" hidden>
       <div class="labs">
-        <div class="labh">Pages beside the app</div>
+        <div class="labh">Pages <span>Experiments: they may change or go.</span></div>
         <a class="labrow" href="about.html" data-lab="about"><b>About BackTrack<i></i></b><small>Sounds and words</small></a>
         <a class="labrow" href="vowel-lab.html" data-lab="vowel"><b>Vowel lab<i></i></b><small>Compare languages</small></a>
+        <a class="labrow" href="banjo-lab.html" data-lab="banjo"><b>Banjo lab<i></i></b><small>First three chords</small></a>
         <a class="labrow" href="formant-lab.html" data-lab="formant"><b>Formant lab<i></i></b><small>Your vowel, live</small></a>
         <a class="labrow" href="timbre-lab.html" data-lab="timbre"><b>Timbre lab<i></i></b><small>Orbs from harmonics</small></a>
         <a class="labrow" href="timbre.html" data-lab="sketches"><b>Timbre sketches<i></i></b><small>First timbre pictures</small></a>
         <a class="labrow" href="orb-lab.html" data-lab="orb"><b>Orb lab<i></i></b><small>Pitch orb sketches</small></a>
         <a class="labrow" href="sound.html" data-lab="sound"><b>How sound moves<i></i></b><small>Waves and beating</small></a>
         <button class="labrow" id="cardopen" data-opens="cardputer"><b>Cardputer</b><small>Send it your groove</small></button>
-        <div class="labh">Switches for this app</div>
+        <div class="labh">Switches <span>Each reloads the app, and stays on.</span></div>
         <a class="labrow" href="?tap" data-lab="tap" data-flag="tap"><b>Tap Clock<i></i></b><small>Time on the keys</small></a>
         <a class="labrow" href="?feel" data-lab="feel" data-flag="feel"><b>Voice study<i></i></b><small>Rated vowel trials</small></a>
         <a class="labrow" href="?lab" data-lab="beatlab" data-flag="lab"><b>Beat view lab<i></i></b><small>Every beat picture</small></a>
         <a class="labrow" href="?xray" data-lab="xray" data-flag="xray"><b>Audio x-ray<i></i></b><small>Output and clocks</small></a>
       </div>
-      <div class="schint">Experiments: they may change or go. A switch reloads the app with it on, until you turn it off here.</div>
     </section>
     <section class="panel" id="panel-cardputer" role="tabpanel" hidden>
       <div class="field"><div class="flab"><label class="flabel" for="cardaddr">Your Cardputer’s address</label><button class="linkbtn" id="cardforget" aria-label="Remove the address" hidden>Remove</button></div><input id="cardaddr" class="utext" type="text" inputmode="url" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="cardsay"><div class="schint" id="cardsay" aria-live="polite"></div></div>

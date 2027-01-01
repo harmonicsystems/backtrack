@@ -19,14 +19,24 @@ export const TUNES = {
   bass: ['Bass', [28, 33, 38, 43]],
   mando: ['Mandolin', [55, 62, 69, 76]],
   uke: ['Ukulele', [67, 60, 64, 69]],
+  banjo: ['Banjo', [67, 50, 55, 59, 62]],
 };
+// a five-string banjo: its first string is the short one by the thumb, higher than the rest (gDGBD). It starts at the 5th
+// fret and is never held: it rings whatever the chord, so the other four make the shape
+export const isBanjo = a => a.length === 5 && a[0] > a[4];
 const LETTER = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
 // "Db Ab Db Gb Ab Db", "DADGAD", "E2 A2 D3 G3 B3 E4", "d# g# c# f#": a letter, a sharp or flat (#, ♯, b, ♭) and an
 // optional octave. Without an octave the first string sits in octave 2 (C2–B2) and each next string is the next one up
-// (1–12 half steps above the last), as on a guitar. 3–8 strings, else null.
+// (1–12 half steps above the last), as on a guitar. 3–8 strings, else null. Five strings with only the first in lower
+// case (gDGBD, as players write it) are a banjo's: the next one in octave 3, and the short one above the last.
 export function parseStrings(txt){
   const out = [], re = /([A-Ga-g])\s*([#♯b♭]?)\s*(\d?)/g; let m, prev = null;
   const t = String(txt || '').replace(/[,·/|-]/g, ' ');
+  const all = [...t.matchAll(re)];
+  if(all.length === 5 && all.every((x, i) => x[3] === '' && (x[1] === x[1].toLowerCase()) === !i)){
+    const pc = all.map(x => (LETTER[x[1].toUpperCase()] + (x[2] === '#' || x[2] === '♯' ? 1 : x[2] ? -1 : 0) + 12) % 12), up = (pc, over) => over + 1 + ((pc - over - 1) % 12 + 12) % 12;
+    const a = [0, 48 + pc[1]]; for(let i = 2; i < 5; i++) a.push(up(pc[i], a[i - 1])); a[0] = up(pc[0], a[4]); return a;
+  }
   while((m = re.exec(t))){
     let pc = LETTER[m[1].toUpperCase()] + (m[2] === '#' || m[2] === '♯' ? 1 : m[2] ? -1 : 0);
     pc = (pc + 12) % 12;
@@ -38,7 +48,7 @@ export function parseStrings(txt){
   }
   return out.length >= 3 && out.length <= 8 && out.every(n => n >= 16 && n <= 96) ? out : null;
 }
-export const stringsText = mids => mids.map(m => pcName(m)).join(' ');
+export const stringsText = mids => mids.map((m, i) => !i && isBanjo(mids) ? pcName(m).replace(/[A-G]/g, c => c.toLowerCase()) : pcName(m)).join(' ');
 
 const DEF = TUNES.std[1];
 let ST = DEF.slice();
@@ -93,6 +103,8 @@ const _ = null, FORMS = {
   h: [[0,_,0,0,-1,_], [_,0,1,0,1,_]],       v: [[0,_,-1,0,-1,_], [_,0,1,-1,1,_]], x: [[0,_,-1,1,0,_], [_,0,2,2,2,2]],
   k: [[0,_,0,1,0,2], [_,0,-1,0,0,0]],         l: [_, [_,0,-1,1,0,_]],              p: [[0,_,0,0,0,2], [_,0,-2,0,0,_]],
 };
+// a banjo's first three, as its teachers show them (the banjo lab's, js/banjo.js): the open D7 has no 3rd in it
+const BANJO = '50.55.59.62', BSHAPES = { '7/':'0000', '0/':'2012', '2/d':'0210' };
 function taught(root, q){                                            // root: relative to the capo
   if(q === '' || q === 'm') return STDSHAPES[q === 'm' ? 1 : 0][root];
   if(OPENS[q] && OPENS[q][root]) return OPENS[q][root];
@@ -108,11 +120,12 @@ export function shapes(base, root, q, power = false, cp = 0){
   q = qualOf(q);
   // with a capo the capo is the nut: shapes on the strings cp frets up, frets counted from it
   const key = `${base.join('.')}/${root}/${q}/${power}/${cp}`; if(cache.has(key)) return cache.get(key);
+  const bj = isBanjo(base); if(bj) base = base.slice(1);              // (the short string is put back at the end, open)
   const tun = base.map(t => t + cp);
-  const reentrant = tun.some((t, i) => i && t < tun[i - 1]);
+  const reentrant = bj || tun.some((t, i) => i && t < tun[i - 1]);    // (a banjo's shapes start on any note of the chord, as a ukulele's do)
   const n = tun.length, pcs = chordPcs(root, q), iv = chordOf(q)[2], fifth = power ? (root + 7) % 12 : pcs[2];
   // what the shape must hold besides the root: the 3rd (or sus), a 7th or 6th, a 9th; the 5th when altered or in a triad
-  const need = power ? [fifth] : [pcs[1], ...pcs.slice(3), ...(iv[2] !== 7 || (iv.length === 3 && n >= 5) ? [fifth] : [])];
+  const need = power ? [fifth] : [pcs[1], ...pcs.slice(3), ...(iv[2] !== 7 || (iv.length === 3 && (n >= 5 || bj)) ? [fifth] : [])];
   // a power chord: the root and the 5th only, on as few as two strings (the top ones muted)
   const ok = pc => pc === root || pc === fifth || (!power && pcs.includes(pc));
   const minSound = power ? Math.min(n, 2) : n <= 4 ? (Math.min(...tun) < 36 ? 3 : 4) : n - 2, seen = new Set(), all = [];
@@ -158,14 +171,15 @@ export function shapes(base, root, q, power = false, cp = 0){
   }
   all.sort((x, y) => x.cost - y.cost);
   // standard tuning: the shape every teacher teaches comes first (open where the key has one, else the E- or A-form barre)
-  const conv = !power && base.join('.') === STD && taught((root - cp + 12) % 12, q);
+  const from = (root - cp + 12) % 12, conv = power ? '' : bj ? base.join('.') === BANJO && BSHAPES[`${from}/${q}`] : base.join('.') === STD && taught(from, q);
   if(conv){ const fr = conv.split('').map(c => c === 'x' ? -1 : parseInt(c, 36)), i = all.findIndex(x => x.fr.join() === fr.join());
     const it = i >= 0 ? all.splice(i, 1)[0] : (() => { const f = fr.filter(v => v > 0), lo = f.length ? Math.min(...f) : 0;
       const at = fr.map((v, j) => v === lo ? j : -1).filter(j => j >= 0);
       const barre = at.length > 1 && fr.slice(at[0], at[at.length - 1] + 1).every(v => v >= lo) ? lo : 0;
       return { fr, cost: 0, lo, hi: f.length ? Math.max(...f) : 0, barre }; })();
     all.unshift(it); }
-  const top = all.slice(0, 6); cache.set(key, top); return top;
+  const top = all.slice(0, 6); if(bj) for(const x of top) x.fr = [0, ...x.fr];
+  cache.set(key, top); return top;
 }
 
 // ---- what the view shows in bar `bar` (R: a routine's walk) ----
@@ -236,13 +250,15 @@ function drawBox(g, B, x, y, cw, rows, P, a, labels){
   const n = ST.length, sw = cw / (n - 1), rh = Math.min(sw * 1.25, rows.h / rows.n), gh = rh * rows.n, sh = B.sh;
   const ink = P.strong || P.text, line = P.muted || P.text, r = Math.max(3, Math.min(sw * .36, rh * .36));
   const lo = sh ? sh.lo : 0, hi = sh ? sh.hi : 0, base = hi <= rows.n ? 1 : lo;
+  // a banjo's short string stands beside the neck, from its peg at the 5th fret (or the box's last row) down
+  const bj = isBanjo(ST), x0 = bj ? x + sw : x, y5 = y + Math.max(0, Math.min(rows.n - .45, 5.8 - base)) * rh;
   g.globalAlpha = .55 * a; g.strokeStyle = line; g.lineWidth = 1;
   g.beginPath();
-  for(let f = 0; f <= rows.n; f++){ g.moveTo(x, y + f * rh); g.lineTo(x + cw, y + f * rh); }
-  for(let i = 0; i < n; i++){ g.moveTo(x + i * sw, y); g.lineTo(x + i * sw, y + gh); }
+  for(let f = 0; f <= rows.n; f++){ g.moveTo(x0, y + f * rh); g.lineTo(x + cw, y + f * rh); }
+  for(let i = 0; i < n; i++){ g.moveTo(x + i * sw, bj && !i ? y5 : y); g.lineTo(x + i * sw, y + gh); }
   g.stroke();
   g.globalAlpha = a; g.fillStyle = ink;
-  if(base === 1) g.fillRect(x - 1, y - Math.max(3, rh * .09), cw + 2, Math.max(3, rh * .09));
+  if(base === 1) g.fillRect(x0 - 1, y - Math.max(3, rh * .09), x + cw - x0 + 2, Math.max(3, rh * .09));
   else { g.font = font(500, Math.max(10, r * 1.1)); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = P.muted; g.fillText(`${base}fr`, x - r * 1.25 - 4, y + rh / 2); }
   if(!sh){ g.font = font(500, Math.max(11, r)); g.textAlign = 'center'; g.fillStyle = P.muted; g.fillText('no shape in reach', x + cw / 2, y + gh / 2); return; }
   // a barre: one bar across the strings it holds
@@ -257,12 +273,13 @@ function drawBox(g, B, x, y, cw, rows, P, a, labels){
     g.globalAlpha = a;
     if(f < 0){ g.strokeStyle = P.muted; g.lineWidth = Math.max(1.5, r * .18); const s = r * .5, yy = y - r * 1.25;
       g.beginPath(); g.moveTo(cx - s, yy - s); g.lineTo(cx + s, yy + s); g.moveTo(cx + s, yy - s); g.lineTo(cx - s, yy + s); g.stroke(); continue; }
-    const cy = f === 0 ? y - r * 1.25 : y + (f - base + .5) * rh, rr = f === 0 ? r * .62 : r;
+    const cy = bj && !i ? y5 : f === 0 ? y - r * 1.25 : y + (f - base + .5) * rh, rr = f === 0 ? r * .62 : r;
     g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2);
     // root: filled in the accent; third: filled in ink; fifth: a ring
     // root: filled in the accent; 3rd and 7th: filled in ink; 5th and 9th: a ring
     const ring = nt.deg === '5' || nt.deg === '9';
-    if(ring){ g.fillStyle = P.bg; g.fill(); g.strokeStyle = P.primary; g.lineWidth = Math.max(1.5, r * .22); g.stroke(); }
+    if(nt.deg === 'x'){ g.fillStyle = P.bg; g.fill(); g.strokeStyle = P.muted; g.lineWidth = Math.max(1.5, r * .22); g.stroke(); }   // a banjo's short string over a chord it isn't in
+    else if(ring){ g.fillStyle = P.bg; g.fill(); g.strokeStyle = P.primary; g.lineWidth = Math.max(1.5, r * .22); g.stroke(); }
     else { g.fillStyle = nt.deg === 'r' ? P.primary : ink; g.fill(); }
     if(f > 0 && r >= 7){                                              // the degree in the dot: 1, ♭3, 5, ♭7, 9 …
       g.fillStyle = ring ? P.primary : P.bg; g.font = font(700, r * (nt.lab.length > 2 ? .68 : nt.lab.length > 1 ? .85 : 1.05)); g.textAlign = 'center'; g.textBaseline = 'middle';
