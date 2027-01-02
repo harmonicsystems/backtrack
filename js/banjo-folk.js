@@ -32,7 +32,7 @@ export function drawBanjo(neck, put, { X, strings }){
     put(grain, 'path', { class: dark ? 'gr' : 'gl', d:`M${k()} 40C${k()} 110 ${k()} 170 ${k()} 226S${k()} 290 ${k()} 332`, 'stroke-width':(.5 + 1.5 * rnd()).toFixed(1), opacity:((dark ? .18 : .1) + .28 * rnd()).toFixed(2) });
   }
   put(g, 'path', { class:'bind', d:'M289 42V330M101 42V226H62Q51 226 51 236V330' });
-  for(const y of [142, 222]) put(g, 'path', { d:star(195, y, 11), fill:'url(#bjpearl)' });
+  for(const y of [142, 222]) put(g, 'path', { class:'pearl', d:star(195, y, 11), fill:'url(#bjpearl)' });
   for(let f = 1; f <= 5; f++){ const x = f === 5 ? 52 : 102, y = 42 + f * 40; put(g, 'rect', { class:'shade', x, y:y + 1, width:288 - x, height:3 }); put(g, 'rect', { class:'wire', x, y:y - 2, width:288 - x, height:3.6, rx:1.6 }); put(g, 'rect', { class:'glint', x, y:y - 1.7, width:288 - x, height:1.1, rx:.5 }); }
 
   put(g, 'path', { d:arc(0) + 'Z', fill:'url(#bjskin)' }); put(g, 'path', { d:arc(0) + 'Z', fill:'url(#bjworn)' });

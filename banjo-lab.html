@@ -86,6 +86,7 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 .round{ width:56px; height:56px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; } .round svg{ width:17px; height:18px; fill:currentColor; }
 .tempo{ display:grid; grid-template-columns:44px 1fr 44px; gap:6px; align-items:center; } .tempo button{ width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:var(--surface); font-size:20px; padding:0; } .tempo output{ display:block; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; } .tempo output span{ font-size:14px; font-weight:500; }
 .tempo input{ width:100%; accent-color:var(--primary); display:block; height:24px; margin:0; }
+.play .open{ grid-column:1 / -1; min-height:44px; margin:0 0 -6px; padding:4px 0 0; border:0; border-top:1px solid var(--line); background:none; color:var(--primary); font-weight:600; font-size:15px; } .open svg{ width:15px; height:15px; margin-right:9px; vertical-align:-2px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .hear{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .chips{ display:flex; flex-wrap:wrap; gap:8px; } .chips button{ min-height:44px; min-width:44px; padding:4px 13px; border-radius:14px; border:1px solid var(--line); background:var(--surface); font-size:15px; font-weight:500; }
 .chips [aria-pressed=true]{ background:var(--primary-soft); border-color:var(--primary); font-weight:600; }
@@ -98,7 +99,8 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 .spec{ margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; } .spec dt{ color:var(--text-muted); } .spec dd{ margin:0; font-weight:600; }
 .pitches{ border-collapse:collapse; width:100%; max-width:420px; font-variant-numeric:tabular-nums; } .pitches th, .pitches td{ padding:6px 2px; text-align:center; border-top:1px solid var(--line); font-weight:600; } .pitches th:first-child{ text-align:left; } .pitches th{ font-weight:500; color:var(--text-muted); } .pitches tr:last-child > *{ border-bottom:1px solid var(--line); } .pitches tr:last-child td{ font-weight:400; }
 .key{ display:grid; grid-template-columns:auto 1fr; gap:6px 14px; align-items:center; } .key svg{ width:112px; height:78px; } .key path{ fill:none; stroke:var(--text); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; } .key .ln{ stroke:var(--text-muted); stroke-width:1; } .key .sh{ stroke:var(--home); stroke-width:2; } .key circle{ fill:var(--text); }
-.beat{ display:grid; grid-template-columns:repeat(8, 1fr); gap:3px; } .beat div{ border-radius:10px; background:var(--bg-raised); text-align:center; padding:4px 0 5px; line-height:1.15; color:var(--text-muted); } .beat b{ display:block; height:28px; font-size:23px; line-height:28px; color:var(--text); } .beat span{ font-size:14px; } .beat .n span{ font-weight:700; color:var(--text); } .beat .now{ background:var(--primary); } .beat .now b, .beat .now span{ color:var(--on-primary); }
+.beat{ display:grid; grid-template-columns:repeat(8, 1fr); gap:3px; } .beat div{ border-radius:10px; background:var(--bg-raised); text-align:center; padding:4px 0 5px; line-height:1.15; color:var(--text-muted); } .beat b{ display:block; height:28px; font:700 23px/28px 'Inter', system-ui, sans-serif; color:var(--text); } .beat span{ font-size:14px; } .beat .n span{ font-weight:700; color:var(--text); } .beat .now{ background:var(--primary); } .beat .now b, .beat .now span{ color:var(--on-primary); }
+.beat.lead b{ opacity:.6; } .beat.lead .now{ background:var(--bg-raised); box-shadow:inset 0 0 0 2px var(--primary); } .beat.lead .now b, .beat.lead .now span{ color:var(--text); }   /* the count-in: counted, not strummed */
 .bars{ display:grid; gap:6px; grid-template-columns:repeat(var(--n), 1fr); } .bars div{ border:1px solid color-mix(in srgb, var(--c) 45%, var(--line)); background:color-mix(in srgb, var(--c) 7%, var(--surface)); border-radius:10px; padding:5px 8px 7px; } .bars b{ font-size:18px; line-height:1.3; color:var(--c); } .bars b + b{ margin-left:.5em; } .bars span{ display:block; font-size:14px; line-height:1.25; overflow-wrap:anywhere; } .bars .now{ background:color-mix(in srgb, var(--c) 20%, var(--surface)); border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); }
 .meter{ background:var(--bg-raised); border-radius:16px; padding:12px 14px; display:grid; gap:10px; } #tread{ display:grid; gap:10px; } #read{ font-size:17px; font-weight:600; scroll-margin-bottom:20px; }
 /* the tuner's display: every row has its place before there is anything to show */
@@ -110,6 +112,24 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 .ends{ display:flex; justify-content:space-between; font-size:14px; color:var(--text-muted); max-width:440px; width:100%; margin:-6px auto 0; }
 .sec{ margin-top:32px; max-width:65ch; } .sec p + p, .sec ul + p{ margin-top:10px; } .sec p, .sec li{ color:var(--text-muted); } .sec b{ color:var(--text); } .sec ul{ margin:8px 0 0; padding-left:20px; } .sec li + li{ margin-top:8px; }
 .sec .path{ list-style:none; margin:10px 0 0; padding:0; counter-reset:n; } .path li + li{ margin:0; } .path a{ display:grid; grid-template-columns:30px 1fr auto; gap:0 8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); text-decoration:none; color:var(--text); } .path a::before{ counter-increment:n; content:counter(n); font-size:22px; font-weight:600; color:var(--primary); grid-row:span 2; } .path b{ display:block; } .path span{ grid-column:2; font-size:15px; color:var(--text-muted); text-wrap:pretty; } .path i{ grid-column:3; grid-row:1 / span 2; font-style:normal; color:var(--text-muted); font-size:20px; }
+/* ---------- the music stand: the neck close enough to show only the frets these chords use, and all the rest as large as the screen allows ----------
+   Sizes are parts of the stand itself, inside the phone's notch and home bar. --n the neck at its tallest, --k the chord, --t what comes next, --w the words, --a the strum's arrows. */
+#stand{ position:fixed; inset:0; z-index:10; container-type:size; overflow:hidden; background:var(--bg); cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none; padding:max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.sg{ --n:42cqw; --k:min(30cqh, 15cqw); --t:min(8cqh, 3.8cqw); --w:min(9.4cqh, 4.6cqw); --a:min(7.4cqh, 3.4cqw); height:100cqh; display:grid; gap:2.6cqh 3cqw; grid-template:"neck bar" auto "neck now" minmax(0, 1fr) "neck beat" auto "text text" auto / minmax(0, 54fr) minmax(0, 46fr); }
+[data-l=strum] .sg{ --a:min(14cqh, 6cqw); grid-template-areas:"neck bar" "neck now" "neck text" "beat beat"; }
+@container (max-aspect-ratio: 1 / 1){
+  .sg{ --n:74cqw; --k:min(36cqw, 16cqh); --t:min(8cqw, 4cqh); --w:min(8.6cqw, 4.4cqh); --a:min(7.2cqw, 3.6cqh); gap:1.8cqh 0; grid-template:"bar" auto "now" minmax(auto, 1fr) "neck" minmax(0, var(--n)) "beat" auto "text" auto / minmax(0, 1fr); }
+  [data-l=strum] .sg{ --k:min(40cqw, 22cqh); --w:min(11cqw, 5.4cqh); --a:min(10.5cqw, 6cqh); grid-template-areas:"bar" "now" "neck" "text" "beat"; } #stext .stack + .stack{ margin-top:calc(var(--w) * .3); }
+}
+.sbar{ grid-area:bar; container:sbar / inline-size; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:default; } .sbar .tempo{ grid-template-columns:44px 3.2em 44px; gap:2px; } .sbar .tempo span{ display:block; font-size:14px; line-height:1; } .sbar .tempo output{ line-height:1.1; font-size:20px; }
+#sgo{ flex:none; display:flex; align-items:center; gap:9px; } #sgo svg{ width:13px; height:14px; fill:currentColor; } #sx{ flex:none; width:44px; padding:0; }
+@container sbar (max-width: 304px){ .sbar .tempo{ grid-template-columns:40px 3.2em 40px; } #sgo{ width:44px; padding:0; justify-content:center; gap:0; font-size:0; } }
+.snow{ grid-area:now; align-self:center; display:flex; align-items:center; gap:.5em; font-size:var(--t); line-height:1.25; white-space:nowrap; } .snow .stack{ font:700 var(--k)/1 var(--head); letter-spacing:-.03em; } .snow b{ color:var(--c); font-family:var(--head); } #sthen{ color:var(--text-muted); } #sthen b{ font-size:1.3em; } #sthen span{ display:block; }
+#sneck{ grid-area:neck; min-height:0; align-self:center; height:100%; max-height:min(100%, var(--n)); } #stand #neck :is(.name, .job, .count, .next, .hint, .f3, .f4, .f5){ display:none; }
+#sbeat{ grid-area:beat; } #sbeat b{ height:1.25em; font-size:var(--a); line-height:1.25; } #sbeat span{ font-size:max(14px, calc(var(--a) * .62)); }
+#stext{ grid-area:text; } [data-l=songs] #stext{ padding-top:calc(var(--w) * .22); } #stext p{ font-size:var(--w); line-height:1.72; text-wrap:balance; } #stext .wait{ color:var(--text-muted); }
+.w{ --now:color-mix(in srgb, var(--cl, var(--c)) var(--tint, 24%), var(--bg)); position:relative; border-radius:.2em; -webkit-box-decoration-break:clone; box-decoration-break:clone; } .w.now{ background:var(--now); box-shadow:.1em 0 var(--now), -.1em 0 var(--now); } .w b{ position:absolute; left:0; top:-.92em; font-size:.56em; line-height:1; color:var(--c); font-family:var(--head); }
+#stext .seq{ display:flex; gap:.5em; font:700 var(--w)/1.4 var(--head); } .seq b{ color:var(--c); padding:0 .4em; border-radius:.25em; } .seq .now{ background:var(--c); color:var(--bg); }
 #toast{ position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:90vw; background:var(--text); color:var(--bg); border-radius:12px; padding:10px 16px; font-size:15px; } #toast:empty{ display:none; }
 [hidden]{ display:none !important; }
 body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
@@ -117,7 +137,7 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 @media (max-width:799px) and (min-height:700px){ .top2{ position:sticky; top:0; z-index:2; margin:-8px 0; padding:max(8px, env(safe-area-inset-top)) 0 8px; background:var(--bg); } }
 @media (min-width:800px){ .lab{ grid-template-columns:minmax(0, 5fr) minmax(0, 6fr); gap:20px; align-items:start; } .stage, body[data-l=songs] .stage{ height:auto; aspect-ratio:340 / 384; max-height:min(76vh, 560px); } .top2{ position:sticky; top:12px; } #lessons{ max-width:520px; } }
 @media (max-height:480px){ .title{ margin:0 0 8px; } .title h1{ font-size:22px; margin:0; } .lede{ display:none; } }
-@media (max-width:360px){ .tempo output span{ font-size:0; } .tempo output span::after{ content:'bpm'; font-size:15px; } .bars div{ padding:5px 5px 6px; } .bars{ gap:4px; } }
+@media (max-width:360px){ .play .tempo output span{ font-size:0; } .play .tempo output span::after{ content:'bpm'; font-size:15px; } .bars div{ padding:5px 5px 6px; } .bars{ gap:4px; } }
 /*FOLK*/
 /* ---------- the folk style: a songbook page, and a banjo of rosewood, nickel and calfskin (js/banjo-folk.js) ----------
    -ink: a chord's colour on the pale skin; -wood: on the dark board. Both stay as they are when the page around them is dark. */
@@ -129,13 +149,13 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
   --home-ink:#2B4F81; --away-ink:#28603F; --pull-ink:#9E2F26; --home-wood:#A9C8F2; --away-wood:#93D6B2; --pull-wood:#FFAD9D;
   --wood-lo:#26120A; --wood:#43231A; --wood-hi:#5B3424; --peg:#3A1D13; --grain:#170A05; --grain-hi:#9A6242; --bind:#EBDDB8; --bone:#F7EFDA; --maple:#D9A868; --ebony:#1B120E; --pearl:#F4F1EA; --pearl2:#B9CFCB;
   --metal-lo:#6F6F72; --metal:#B4B3B0; --metal-hi:#F8F6F0; --steel-hi:#E9E4DA; --steel-lo:#6A6259; --lit:#FFF3CF;
-  --skin-hi:#FFFAEC; --skin:#F3E7CB; --skin-lo:#D6C094; --skin-ink:#2E2118; --skin-mute:#66503C; --needle:#B3261E; --tick:#D6C094; --strip-ink:#F7EFDA; --metal-ink:#201810; --drop:60,32,12;
+  --skin-hi:#FFFAEC; --skin:#F3E7CB; --skin-lo:#D6C094; --skin-ink:#2E2118; --skin-mute:#66503C; --needle:#B3261E; --tick:#D6C094; --strip-ink:#F7EFDA; --metal-ink:#201810; --drop:60,32,12; --tint:55%;
 }
 @media (prefers-color-scheme: dark){ :root[data-look=folk]:not([data-theme="night"]){
   --primary:#E0AA68; --primary-soft:#3E2B19; --on-primary:#21150A;
   --bg:#1A120C; --bg-raised:#2E2117; --surface:#251A12; --text:#F2E6CC; --text-muted:#BFA987; --line:#503C28;
   --home:#9DBFEA; --away:#86CBA4; --pull:#F29C8C;
-  --skin-hi:#EDE1C6; --skin:#DCCCA9; --skin-lo:#B39B70; --skin-mute:#523F2E; --tick:#B39B70; --metal-hi:#DFDCD4; --metal:#9B9994; --metal-lo:#55534F; --drop:0,0,0;
+  --skin-hi:#EDE1C6; --skin:#DCCCA9; --skin-lo:#B39B70; --skin-mute:#523F2E; --tick:#B39B70; --metal-hi:#DFDCD4; --metal:#9B9994; --metal-lo:#55534F; --drop:0,0,0; --tint:24%;
 }}
 :root[data-look=folk][data-theme="night"]{
   --primary:#E0604D; --primary-soft:#2A0F0C; --on-primary:#1A0300;
@@ -143,7 +163,7 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
   --home:#E8654F; --away:#FF9A5C; --pull:#FFB9AB; --home-ink:#E8654F; --away-ink:#FF9A5C; --pull-ink:#FFB9AB; --home-wood:#E8654F; --away-wood:#FF9A5C; --pull-wood:#FFB9AB;
   --wood-lo:#0C0302; --wood:#1A0705; --wood-hi:#260B07; --peg:#160604; --grain:#050101; --grain-hi:#4A1A12; --bind:#5A211A; --bone:#8A372B; --maple:#4A1A12; --ebony:#090202; --pearl:#8A372B; --pearl2:#5A211A;
   --metal-lo:#2A0E0A; --metal:#4E1D16; --metal-hi:#82352A; --steel-hi:#A8453A; --steel-lo:#A8453A; --lit:#FFB9AB;
-  --skin-hi:#260C08; --skin:#1E0907; --skin-lo:#120504; --skin-ink:#F07A66; --skin-mute:#DB5745; --needle:#F07A66; --tick:#6B2A20; --strip-ink:#DB5745; --metal-ink:#FFB9AB; --drop:0,0,0;
+  --skin-hi:#260C08; --skin:#1E0907; --skin-lo:#120504; --skin-ink:#F07A66; --skin-mute:#DB5745; --needle:#F07A66; --tick:#6B2A20; --strip-ink:#DB5745; --metal-ink:#FFB9AB; --drop:0,0,0; --tint:24%;
 }
 :root[data-look=folk]{
   & body{ line-height:1.55; }
@@ -159,7 +179,7 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
   /* play: a small drum head in its hoop */
   & .round{ width:60px; height:60px; margin:-2px; color:var(--skin-ink); background:radial-gradient(circle at 42% 36%, var(--skin-hi), var(--skin) 62%, var(--skin-lo)) padding-box, linear-gradient(155deg, var(--metal-hi) 12%, var(--metal) 46%, var(--metal-lo) 88%) border-box var(--skin); border:6px solid transparent; box-shadow:0 0 0 1px var(--metal-lo), 0 3px 5px rgb(var(--drop) / .4), inset 0 1px 3px rgb(40 20 5 / .55); }
   & .tempo button{ background:radial-gradient(circle at 40% 32%, var(--metal-hi), var(--metal) 70%) var(--metal); border-color:var(--metal-lo); color:var(--metal-ink); box-shadow:0 1px 3px rgb(var(--drop) / .35); }
-  & .charts small{ font:italic 400 15px/1.25 var(--font); } & .charts b, & .pairs > b, & .bars b, & .beat b{ font-family:var(--head); } & .spec dd, & .pitches :is(th, td){ font-variant-numeric:lining-nums tabular-nums; }
+  & .charts small{ font:italic 400 15px/1.25 var(--font); } & .charts b, & .pairs > b, & .bars b{ font-family:var(--head); } & .spec dd, & .pitches :is(th, td){ font-variant-numeric:lining-nums tabular-nums; }
   & .sec{ border-top:4px double var(--line); padding-top:20px; } & .path a::before{ font-family:var(--head); }
   /* the tuner's dial: cream card under glass, ink ticks, a red needle */
   & .dial{ --text:var(--skin-ink); --text-muted:var(--skin-mute); --line:var(--tick); --primary:var(--needle); --away:var(--away-ink); color:var(--skin-ink); background:radial-gradient(90% 120% at 50% 30%, var(--skin-hi), var(--skin)) padding-box, linear-gradient(155deg, var(--metal-hi) 12%, var(--metal) 46%, var(--metal-lo) 88%) border-box var(--skin); border:4px solid transparent; border-radius:12px; padding:8px 12px 10px; box-shadow:0 0 0 1px var(--metal-lo), 0 2px 5px rgb(var(--drop) / .35), inset 0 2px 7px rgb(60 32 8 / .35); }
@@ -177,6 +197,7 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
   & .nn{ font-family:var(--head); fill:var(--skin-ink); transform:translateY(4px); } & .sn{ fill:var(--skin-mute); transform:translateY(2px); } & .o{ stroke:var(--bone); }
   & .dot{ fill:var(--skin-hi); stroke:var(--ci); stroke-width:4; r:15.5px; } & .dt{ font-family:var(--head); fill:var(--ci); } & .ghost{ stroke:var(--cl); stroke-width:2.5; }
   & .sd{ fill:var(--skin-hi); stroke:var(--skin-lo); } & .st{ font-family:var(--head); fill:var(--skin-ink); } & .on .sd{ fill:var(--home-ink); stroke:var(--skin-hi); } & .on .st{ fill:var(--skin-hi); }
+  #stand & .pearl{ display:none; }   /* (the crop would cut it) */
   & .lab1{ font-size:14px; } & .name{ font-family:var(--head); font-weight:800; } & .rn, & .job{ font:italic 400 15px var(--font); } & .count{ font-family:var(--head); } & .next{ font-weight:700; } & .brush{ stroke:var(--ci); }
 }
 /*END*/
@@ -218,6 +239,11 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 </main>
 <div id="toast" role="status"></div>
 </div>
+<div id="stand" role="dialog" aria-modal="true" hidden><div class="sg">
+ <div class="sbar"><button class="btn" id="sgo" type="button"></button><div class="tempo"><button type="button" id="sslow" aria-label="Slower">−</button><output><b id="sbpm"></b><span>bpm</span></output><button type="button" id="sfast" aria-label="Faster">+</button></div><button class="btn" id="sx" type="button">✕</button></div>
+ <div class="snow"><div class="stack"><b id="sname"></b><b class="gh" aria-hidden="true">D7</b></div><p id="sthen"></p></div>
+ <div id="sneck" inert></div><div id="sbeat"></div><div id="stext"></div>
+</div></div>
 <div hidden>
  <div id="tuner" class="meter">
   <button class="btn" id="mic" type="button" aria-pressed="false"></button>
@@ -232,6 +258,7 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
  <div id="ctrl" class="play">
   <button class="round" id="go" type="button"></button>
   <div class="tempo"><button type="button" id="slower" aria-label="Slower">−</button><label><output id="bpm"></output><input id="tempo" type="range" min="40" max="180" aria-label="Beats per minute"></label><button type="button" id="faster" aria-label="Faster">+</button></div>
+  <button class="open" id="open" type="button"></button>
  </div>
  <div id="beat" class="beat" role="img"></div>
 </div>
@@ -240,7 +267,7 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 // "Just strumming for now", on G, C and D7, as "a foundational basis of understanding of consonance, dissonance, and rhythm").
 // It stands on its own: someone with only the link needs nothing else, and the address holds the lesson. js/banjo.js has what
 // the page knows, js/banjo-words.js what it says. One picture serves every lesson: the left hand on the neck, the strum over the drum. Nothing plays by itself.
-import { OPEN, ORDER, STRING, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, COUNT, CHANGES, SONGS, songOf, chordAt, tuneOf, LESSONS, TMIN, TMAX, noteName, pitchName, hertz, fretOn, readString, turnFor, GAUGE, gaugeAt, readLink, writeLink, pluck } from './js/banjo.js';
+import { OPEN, ORDER, STRING, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, COUNT, CHANGES, SONGS, songOf, chordAt, versesOf, nextIn, tuneOf, LESSONS, TMIN, TMAX, noteName, pitchName, hertz, fretOn, readString, turnFor, GAUGE, gaugeAt, readLink, writeLink, pluck } from './js/banjo.js';
 import { WORDS, FOLK } from './js/banjo-words.js';
 import { drawBanjo } from './js/banjo-folk.js';
 import { mpm } from './js/pitch.js';
@@ -286,9 +313,9 @@ const row = () => st.l === 'songs' ? songOf(st.s).bars.map(b => b[0]) : st.x ? s
 const UP = [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1];
 const bassOf = (chord, fifth) => { let m = 36 + CHORDS[chord].root + (fifth ? 7 : 0); while(m > 52) m -= 12; while(m < 41) m += 12; return m; };
 function at(n){                                                       // slot n of what's on the page; the count-in is −8 … −1
-  const slot = (n + 8) % 8, e = { slot, bar:-1, beat: slot % 2 ? 0 : slot / 2 + 1, chord:st.c, next:'', stroke:'.', tune:[], bass:0, step:-1 };
+  const slot = (n + 8) % 8, e = { n, slot, bar:-1, beat: slot % 2 ? 0 : slot / 2 + 1, chord:st.c, next:'', stroke:'.', tune:[], bass:0, step:-1 };
   if(st.l === 'chords'){ if(n >= 0){ e.step = n % 2 ? -1 : UP[(n >> 1) % UP.length]; } return e; }
-  const R = row(), k = R.length, chordOf = m => chordAt(R[Math.floor(m / 8) % k], m % 8), S = st.l === 'songs' && songOf(st.s), lead = n < 0;
+  const R = row(), k = R.length, chordOf = m => chordAt(R[Math.floor(m / 8) % k], m % 8), S = st.l === 'songs' && songOf(st.s), lead = e.lead = n < 0;
   e.chord = chordOf(Math.max(0, n)); e.bar = lead ? (S && S.pick ? k - 1 : -1) : Math.floor(n / 8) % k;
   if(S && e.bar >= 0) e.tune = tuneOf(S.bars[e.bar][2]).filter(x => Math.floor(x.at * 2) === slot);
   if(lead) return e;
@@ -298,7 +325,7 @@ function at(n){                                                       // slot n 
 }
 let run = null, timer = 0, frame = 0;
 function start(){
-  stop(); drop(); micOff(); const c = engine(); run = { n:-8, t:c.currentTime + .12, seen:[], bus:c.createGain() }; run.bus.connect(out); goFace(); ahead(); timer = setInterval(ahead, 25); frame = requestAnimationFrame(watch);
+  stop(); drop(); micOff(); const c = engine(); run = { n:-8, t:c.currentTime + .12, seen:[], bus:c.createGain() }; run.bus.connect(out); goFace(); ahead(); timer = setInterval(ahead, 25); frame = requestAnimationFrame(watch); awake(true); if(side.matches) raise('side');
 }
 function ahead(){
   const c = ctx; if(!run || !c) return; if(c.state === 'interrupted' || c.state === 'closed') return stop();
@@ -316,9 +343,12 @@ function watch(){ if(!run || !ctx) return; const now = ctx.currentTime - lag(); 
 function stop(){
   if(!run) return; clearInterval(timer); cancelAnimationFrame(frame); const { bus } = run, now = ctx ? ctx.currentTime : 0; run = null;
   if(ctx){ bus.gain.setTargetAtTime(0, now, .03); for(const s in ringing){ const { g, src } = ringing[s]; g.gain.cancelScheduledValues(0); g.gain.setTargetAtTime(0, now, .04); try{ src.stop(now + .4); }catch(e){} } }
-  goFace(); still(); rest();
+  goFace(); still(); rest(); awake(false);
 }
-function goFace(){ go.innerHTML = run ? STOP : PLAY; go.setAttribute('aria-label', run ? 'Stop' : 'Play'); }
+function goFace(){ go.innerHTML = run ? STOP : PLAY; go.setAttribute('aria-label', run ? 'Stop' : 'Play'); standFace(); }
+// the screen stays lit while it plays or listens, and for three minutes after, because both your hands are on the banjo
+let lamp = Promise.resolve(), dusk = 0;                                // (the browser may put it out itself: a hidden page, a low battery. Then the next start asks again)
+function awake(on){ clearTimeout(dusk); if(on) lamp = lamp.then(l => l && !l.released ? l : navigator.wakeLock?.request('screen')).catch(() => {}); else dusk = setTimeout(() => lamp.then(l => l?.release()), 180000); }
 go.addEventListener('click', () => run ? stop() : start());
 addEventListener('keydown', e => { if(e.key === ' ' && ctrl.isConnected && !ctrl.hidden && panel.contains(ctrl) && !e.target.closest?.('button, a, input, [role=button]')){ e.preventDefault(); run ? stop() : start(); } });
 
@@ -326,7 +356,7 @@ addEventListener('keydown', e => { if(e.key === ' ' && ctrl.isConnected && !ctrl
 const NW = 340, NH = 384, X = s => 320 - s * 50, Y = f => 42 + (f - .5) * 40, NS = 'http://www.w3.org/2000/svg';
 const put = (to, tag, at = {}, txt) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); if(txt != null) e.textContent = txt; to.append(e); return e; };
 put(neck, 'path', { class:'board', d:'M100 42H290V320H50V236Q50 226 62 226H100Z' });
-for(let f = 1; f <= 5; f++){ put(neck, 'line', { class:'fret', x1: f === 5 ? 50 : 100, x2:290, y1:42 + f * 40, y2:42 + f * 40 }); put(neck, 'text', { class:'lab1', x:309, y:Y(f) + 5 }, f); }
+for(let f = 1; f <= 5; f++){ put(neck, 'line', { class:'fret', x1: f === 5 ? 50 : 100, x2:290, y1:42 + f * 40, y2:42 + f * 40 }); put(neck, 'text', { class:`lab1 f${f}`, x:309, y:Y(f) + 5 }, f); }
 put(neck, 'line', { class:'nut', x1:98, x2:292, y1:42, y2:42 }); put(neck, 'path', { class:'drum', d:'M8 384A165 136 0 0 1 332 384' }); put(neck, 'line', { class:'fret', x1:58, x2:282, y1:334, y2:334 });
 const word = put(neck, 'text', { class:'name', x:47, y:46 }), job = put(neck, 'text', { class:'job', x:47, y:68 }), count = put(neck, 'text', { class:'count', x:47, y:140 }), next = put(neck, 'text', { class:'next', x:47, y:176 });
 put(neck, 'text', { class:'lab1', x:25, y:302 }, 'thumb'); put(neck, 'text', { class:'lab1', x:315, y:302 }, 'floor');
@@ -389,12 +419,50 @@ function arrows(p){
 const mark = (box, i) => [...box.children].forEach((d, j) => d.classList.toggle('now', j === i));
 function show(e){
   hold(e.chord); soon(e.next); if(e.beat) count.textContent = e.beat; if(e.strokes) arrows(e.strokes);
-  mark(beat, e.bar < 0 && !e.strokes ? -1 : e.slot); mark(bars, e.bar); if(e.step >= 0){ lit(e.step); hot([SCALE[e.step][0]]); }
-  if(e.stroke !== '.' && (st.l !== 'songs' || hear.banjo)) hot(STROKE[e.stroke]); if(e.stroke !== '.') sweep(e.stroke);
+  beat.classList.toggle('lead', !!e.lead); mark(beat, e.slot); mark(bars, e.bar); if(e.step >= 0){ lit(e.step); hot([SCALE[e.step][0]]); }
+  if(e.stroke !== '.' && (st.l !== 'songs' || hear.banjo)) hot(STROKE[e.stroke]); if(e.stroke !== '.') sweep(e.stroke); large(e);
 }
 function still(){
-  const R = row(); hold(st.l === 'tune' ? 'open' : st.l === 'chords' ? st.c : chordAt(R[0], 0)); soon(st.l === 'strum' && R.length > 1 ? R[1] : ''); count.textContent = ''; arrows(strokesIn(st.p, 'G')); mark(beat, -1); mark(bars, -1); lit(-1);
+  const R = row(); hold(st.l === 'tune' ? 'open' : st.l === 'chords' ? st.c : chordAt(R[0], 0)); soon(st.l === 'strum' && R.length > 1 ? R[1] : ''); count.textContent = ''; arrows(strokesIn(st.p, 'G')); beat.classList.remove('lead'); mark(beat, -1); mark(bars, -1); lit(-1); large(null);
 }
+
+/* ---------- the music stand: a strum or a song, large enough to read with both hands on the banjo ---------- */
+// (David, 2027-01-02, passing on a review: "Imagine your iPhone … sitting on a music stand while you're holding your banjo.") The neck and the
+// strum are the page's own, moved here and back, so there is nothing to keep in step. A tap anywhere starts and stops. It opens from its
+// button, and by itself when something plays on a phone held sideways; turning that phone upright closes it again.
+const [stand, sgo, sname, sthen, sneck, sbeat, stext] = ['stand', 'sgo', 'sname', 'sthen', 'sneck', 'sbeat', 'stext'].map($), page = document.querySelector('.page'), stage = neck.parentNode, place = document.createComment(''), side = matchMedia('(orientation: landscape) and (max-height: 520px)');
+let why = '', from = null, top0 = 0, seen = null, verses = [];
+function raise(by){
+  if(!stand.hidden || (st.l !== 'strum' && st.l !== 'songs')) return; why = by; from = document.activeElement; top0 = scrollY; stand.setAttribute('aria-label', W.stand.open);
+  beat.replaceWith(place); sbeat.append(beat); sneck.append(neck); neck.setAttribute('viewBox', '86 5 236 125'); neck.setAttribute('preserveAspectRatio', 'xMidYMin');   // (the nut and two frets; more of the neck where there's room)
+  const S = st.l === 'songs' && songOf(st.s), R = row(); verses = S ? versesOf(S) : [];
+  if(S){ const all = [...new Set(verses.map(verse))].map(h => `<p class="gh" aria-hidden="true">${h}</p>`).join(''); stext.innerHTML = `<div class="stack"><p></p>${all}</div>`.repeat(2); }   // each line keeps the room of the longest
+  else stext.innerHTML = R.length > 1 ? `<p class="seq">${R.map(c => `<b class="${c}">${c}</b>`).join('')}</p>` : '';
+  stand.hidden = false; page.inert = true; document.documentElement.style.overflow = 'hidden'; standFace(); large(run && seen); sgo.focus({ preventScroll:true });
+}
+function lower(){
+  if(stand.hidden) return; stand.hidden = true; page.inert = false; document.documentElement.style.overflow = '';
+  place.replaceWith(beat); stage.append(neck); neck.setAttribute('viewBox', `0 0 ${NW} ${NH}`); neck.removeAttribute('preserveAspectRatio'); scrollTo(0, top0); (from?.isConnected && from !== document.body ? from : go).focus({ preventScroll:true });
+}
+const verse = line => line.map(w => `<span class="w ${w.chord}" data-at="${w.bar} ${w.half}">${w.say ? `<b>${w.chord}</b>` : ''}${w.words}</span>`).join(' ');
+function standFace(){ if(stand.hidden) return; sgo.innerHTML = `${run ? STOP : PLAY}<span>${run ? W.stand.stop : W.stand.go}</span>`; $('sx').setAttribute('aria-label', W.stand.close); }
+function large(e){                                                    // e: what sounds now, or null while it stands still
+  seen = e; if(stand.hidden) return; const R = row(), lead = !e || e.lead, bar = lead ? 0 : e.bar, slot = lead ? 0 : e.slot, c = chordAt(R[bar], slot), to = nextIn(R, bar, slot), key = to ? `${to.chord} ${to.bars}` : '';
+  if(sname.textContent !== c){ sname.textContent = c; sname.className = c; }
+  if(sthen.dataset.k !== key){ sthen.dataset.k = key; sthen.innerHTML = to ? `${W.stand.then} <b class="${to.chord}">${to.chord}</b><span>${W.stand.when(to.bars)}</span>` : ''; }
+  if(st.l === 'strum'){ if(stext.firstChild) mark(stext.firstChild, lead ? -1 : bar); return; }
+  // two lines of the song take turns, so the one you're singing never moves: while it's sung the other already has the line after it
+  const S = songOf(st.s), up = S.pick ? 1 : 0, now = lead ? -up : Math.floor(Math.floor(e.n / 8) / S.line);
+  [now, now + 1].forEach((v, i) => {
+    const p = stext.children[(v + up) & 1].firstChild, k = `${v < 0 ? v : v % verses.length}`; if(p.dataset.k !== k){ p.dataset.k = k; p.innerHTML = verse(v < 0 ? [{ ...verses.at(-1).at(-1), words:S.bars.at(-1)[1].replace(/[()]/g, ''), say:true }] : verses[v % verses.length]); }
+    p.classList.toggle('wait', i > 0); for(const w of p.children){ const [b, half] = w.dataset.at.split(' ').map(Number); w.classList.toggle('now', !!e && !i && b === e.bar && (half < 0 || half === slot >> 2)); }
+  });
+}
+const nudge = d => { speed(st.t + d); face(); };
+stand.addEventListener('click', e => { if(!e.target.closest('.sbar') || e.target.closest('#sgo')) run ? stop() : start(); });
+$('open').addEventListener('click', () => raise('you')); $('sx').addEventListener('click', lower); $('sslow').addEventListener('click', () => nudge(-4)); $('sfast').addEventListener('click', () => nudge(4));
+addEventListener('keydown', e => { if(e.key === 'Escape') lower(); });
+side.addEventListener('change', () => { if(!side.matches){ if(why === 'side') lower(); } else if(run) raise('side'); });
 
 /* ---------- pieces the lessons share ---------- */
 let sync = [];                                                        // what follows a setting, so a lesson isn't built again for each tap
@@ -456,19 +524,19 @@ const LAB = {
     says(() => st.x ? `${W.change[st.x]} ${W.dashed}` : W.strokes, [W.strokes, ...Object.values(W.change).map(x => `${x} ${W.dashed}`)])],
   songs: () => {
     const S = songOf(st.s), more = el('div', 'hear'); more.append(group('chips', 'What you hear', Object.entries(W.parts), k => hear[k], k => { hear[k] = !hear[k]; face(); }), says(() => W.yours(hear.banjo), [W.yours(true), W.yours(false)]));
-    bars.replaceChildren(...S.bars.map(([c, w]) => el('div', c.split('/')[0], c.split('/').map(x => `<b class="${x}">${x}</b>`).join('') + `<span>${w}</span>`))); bars.style.setProperty('--n', S.cols);
+    bars.replaceChildren(...S.bars.map(([c, w]) => el('div', c.split('/')[0], c.split('/').map(x => `<b class="${x}">${x}</b>`).join('') + `<span>${w.replace('|', '')}</span>`))); bars.style.setProperty('--n', S.cols);
     return [group('seg songs', 'Song', SONGS.map(s => [s.id, s.name]), s => st.s === s, s => lesson({ s, t:songOf(s).t })), ctrl, bars, el('p', '', W.song[S.id]), more, beat, strums()];
   },
 };
 function lesson(x){                                                   // another lesson, or another song: the panel is built again
   const was = st.l; stop(); drop(); micOff(); Object.assign(st, x); if(st.l !== 'chords' && st.c === 'scale') st.c = 'G'; if(st.l !== was && !x.t) st.t = st.l === 'songs' ? songOf(st.s).t : 60;
-  last = ['G', 0]; ctrl.hidden = false; document.body.dataset.l = st.l; $('lessons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === st.l)); build();
+  last = ['G', 0]; ctrl.hidden = false; $('open').hidden = st.l === 'chords'; document.body.dataset.l = st.l; $('lessons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === st.l)); build();
 }
 function build(){ sync = []; panel.replaceChildren(...LAB[st.l]()); face(); }
 for(const [l, name] of LESSONS){ const b = button(name, () => { if(st.l !== l) lesson({ l, ...(l === 'strum' ? { x:'' } : {}) }); }); b.dataset.l = l; $('lessons').append(b); }
-function speedFace(){ bpm.innerHTML = `${st.t} <span>${W.bpm}</span>`; tempo.value = st.t; }
+function speedFace(){ bpm.innerHTML = `${st.t} <span>${W.bpm}</span>`; tempo.value = st.t; $('sbpm').textContent = st.t; }
 const speed = v => { st.t = Math.max(TMIN, Math.min(TMAX, v)); speedFace(); };
-tempo.addEventListener('input', () => speed(+tempo.value)); tempo.addEventListener('change', face); $('slower').addEventListener('click', () => { speed(st.t - 4); face(); }); $('faster').addEventListener('click', () => { speed(st.t + 4); face(); });
+tempo.addEventListener('input', () => speed(+tempo.value)); tempo.addEventListener('change', face); $('slower').addEventListener('click', () => nudge(-4)); $('faster').addEventListener('click', () => nudge(4));
 
 /* ---------- the tuner: the microphone, only while it's on, nothing kept ---------- */
 // Nothing in it moves but the needle and its line (David, 2027-01-01: "The instructions shift the display when the tuning meter goes
@@ -488,14 +556,14 @@ function blank(){                                                     // nothing
   for(const e of [older, old, live]) e.setAttribute('points', ''); for(const e of [tip, arrow]) e.style.display = 'none'; gauge.classList.remove('ok'); tread.classList.remove('old'); if(mic) Object.assign(mic, { last:[], s:0, t0:0, line:[], to:null, shown:null, next:null });
 }
 async function micOn(){
-  stop(); const gen = ++micGen; closeCtx(); const c = engine('play-and-record'); blank(); tell(() => T.wait); tread.hidden = false; micFace(true); read.scrollIntoView({ block:'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  stop(); const gen = ++micGen; closeCtx(); const c = engine('play-and-record'); awake(true); blank(); tell(() => T.wait); tread.hidden = false; micFace(true); read.scrollIntoView({ block:'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   let stream; try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } }); }
   catch(e){ if(gen === micGen){ micOff(); toast(T.none); } return; }
   if(gen !== micGen || ctx !== c){ stream.getTracks().forEach(t => t.stop()); if(gen === micGen) micOff(); return; }
   const src = c.createMediaStreamSource(stream), an = c.createAnalyser(); an.fftSize = 4096; src.connect(an); mic = { stream, an, src, x:new Float32Array(4096), at:0, was:0, heard:0, low:1 }; blank(); stream.getTracks()[0].addEventListener('ended', micOff); mic.f = requestAnimationFrame(listen);
 }
 function micFace(on){ micB.setAttribute('aria-pressed', on); micB.textContent = on ? T.stop : T.go; }
-function micOff(){ micGen++; if(mic){ cancelAnimationFrame(mic.f); mic.stream.getTracks().forEach(t => t.stop()); mic = null; closeCtx(); } tread.hidden = true; micFace(false); }
+function micOff(){ micGen++; if(mic){ cancelAnimationFrame(mic.f); mic.stream.getTracks().forEach(t => t.stop()); mic = null; closeCtx(); } awake(false); tread.hidden = true; micFace(false); }
 function listen(now){
   if(!mic) return; mic.f = requestAnimationFrame(listen);
   if(mic.to != null){ mic.nx += (mic.to - mic.nx) * (1 - Math.exp((mic.was - now) / 70)); arrow.setAttribute('transform', `translate(${mic.nx.toFixed(1)})`); } mic.was = now;
@@ -543,7 +611,7 @@ function dress(v){
   const folk = (st.v = v) === 'folk'; W = folk ? FOLK : WORDS; if(folk) document.documentElement.dataset.look = v; else delete document.documentElement.dataset.look;
   if(folk){ folkType(); wood ??= drawBanjo(neck, put, { X, strings:ORDER }); }
   for(const [e, own] of standing) e.innerHTML = W.page?.[e.dataset.w] ?? own; tints.forEach(([m, own], i) => { m.content = folk ? ['#F4EAD5', '#1A120C'][i] : own; });
-  $('look').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); tunerWords(); steppers(); held = '';
+  $('look').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); tunerWords(); steppers(); held = ''; $('open').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 1.5H14.5V6M6 14.5H1.5V10M14.5 1.5L9.5 6.5M1.5 14.5L6.5 9.5"/></svg>${W.stand.open}`;
 }
 for(const [v, name] of [['', 'Manual'], ['folk', 'Folk']]){ const b = button(name, () => { if(st.v === v) return; try{ localStorage.setItem(KEEP, v || 'manual'); }catch(e){} dress(v); build(); }); b.dataset.v = v; $('look').append(b); }
 if(!st.v) try{ st.v = localStorage.getItem(KEEP) || ''; }catch(e){}
