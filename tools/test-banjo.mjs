@@ -1,7 +1,7 @@
 // The banjo: the lab (js/banjo.js; banjo-lab.html) and the app's chord boxes (js/fret.js): node --test tools/test-banjo.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OPEN, ORDER, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, CHANGES, SONGS, chordAt, tuneOf, fretOn, midiOn, noteName, pitchName, hertz, readString, turnFor, GAUGE, gaugeAt, LESSONS, readLink, writeLink, pluck } from '../js/banjo.js';
+import { OPEN, ORDER, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, CHANGES, SONGS, chordAt, versesOf, nextIn, tuneOf, fretOn, midiOn, noteName, pitchName, hertz, readString, turnFor, GAUGE, gaugeAt, LESSONS, readLink, writeLink, pluck } from '../js/banjo.js';
 import { WORDS, FOLK, fingers } from '../js/banjo-words.js';
 import { drawBanjo } from '../js/banjo-folk.js';
 import { readFileSync } from 'node:fs';
@@ -37,6 +37,18 @@ test('the songs: four beats to a bar, chords everyone has, home at both ends, a 
       const t = tuneOf(tune), len = [...tune.matchAll(/[A-Gcdz](\.?\d+)/g)].reduce((a, m) => a + +m[1], 0); assert.equal(len, 4, `${s.id}: ${tune}`); assert.ok(t.length && t.every(n => G.has(n.midi % 12) && n.at + n.len <= 4)); }
     assert.equal(chordAt(ch[0], 0), 'G', s.id); assert.equal(chordAt(ch.at(-1), 7), 'G', s.id); assert.equal(s.bars.length % s.cols, 0, s.id); }
   assert.equal(SONGS.find(s => s.id === 'saints').bars.length, 16);
+});
+test('the music stand: the words by lines of the verse, and the next chord before it comes', () => {
+  for(const S of SONGS){ const V = versesOf(S), all = V.flat(); let was = '';
+    assert.equal(V.length, S.bars.length / S.line, S.id); assert.equal(V.length % 2, 0, `${S.id}: two lines take turns, so round and round needs an even number`);
+    S.bars.forEach(([c, words], bar) => { const two = c.includes('/'), p = all.filter(w => w.bar === bar); assert.equal(words.split('|').length, two ? 2 : 1, `${S.id} ${bar}: a | where the second chord falls`);
+      assert.equal(p.map(w => w.words).join(' '), words.replace('|', '')); assert.deepEqual(p.map(w => [w.half, w.chord]), two ? [[0, chordAt(c, 0)], [1, chordAt(c, 4)]] : [[-1, c]]); });
+    for(const line of V) line.forEach((w, i) => { assert.equal(w.say, !i || w.chord !== was, `${S.id} ${w.bar}`); was = w.chord; }); assert.deepEqual(all.map(w => w.bar), all.map(w => w.bar).sort((a, b) => a - b)); }
+  const saints = SONGS.find(s => s.id === 'saints').bars.map(b => b[0]), x = ['G', 'C', 'D7', 'G'];
+  assert.deepEqual([0, 4, 5].map(b => nextIn(saints, b, 0)), [{ chord:'D7', bars:6 }, { chord:'D7', bars:2 }, { chord:'D7', bars:1 }]); assert.deepEqual(nextIn(saints, 14, 7), { chord:'D7', bars:8 });       // it goes round: two bars of G here, six at the top
+  assert.deepEqual(x.map((_, b) => nextIn(x, b, 0)), [{ chord:'C', bars:1 }, { chord:'D7', bars:1 }, { chord:'G', bars:1 }, { chord:'C', bars:2 }]); assert.equal(nextIn(['G'], 0, 0), null);
+  assert.deepEqual([0, 3, 4, 7].map(slot => nextIn(['G', 'D7/G'], 1, slot)), [{ chord:'G', bars:0 }, { chord:'G', bars:0 }, { chord:'D7', bars:2 }, { chord:'D7', bars:2 }]);                                    // two chords in a bar: on beat 3
+  for(const W of [WORDS, FOLK]) assert.equal(new Set([0, 1, 2, 6].map(W.stand.when)).size, 4);
 });
 test('the tuner: the string, the cents, what to do about them, and a scale that is finest in the middle', () => {
   for(const s of ORDER){ const r = readString(OPEN[s] + .02); assert.equal(r.s, s); assert.ok(Math.abs(r.cents - 2) < 1e-9); assert.equal(turnFor(r.cents), 'ok'); }

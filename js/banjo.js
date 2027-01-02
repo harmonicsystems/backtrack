@@ -45,21 +45,35 @@ export const strumNotes = (stroke, chord) => STROKE[stroke].map((s, i) => ({ s, 
 
 // ---- songs ----
 // A bar: its chord (two with a slash: half a bar each), its words, and its tune as letters with a length in beats (c and d sit
-// above G A B, F is F♯, z is a rest), an octave above the strings so it carries over them. t: a tempo to start from; cols: bars
-// to a line; pick: the last bar's tune leads into the first, so the count-in sings it. All three are traditional.
-const lou = 'B1G1B.5B.25B.25d1', louD = 'A1F1A.5A.25A.25c1', fly = 'B.5B.25B.25G.5G.25G.25B.5B.5d1', flyD = 'A.5A.25A.25F.5F.25F.25A.5A.5c1', end = ['D7/G', 'Skip to my Lou, my darling.', 'A.5B.25c.25B.5A.5G1G1'];
+// above G A B, F is F♯, z is a rest), an octave above the strings so it carries over them. A | in the words is where beat 3 falls
+// in a bar of two chords. t: a tempo to start from; cols: bars to a row of the chart; line: bars to a line of the verse; pick: the
+// last bar's tune leads into the first, so the count-in sings it. All three are traditional.
+const lou = 'B1G1B.5B.25B.25d1', louD = 'A1F1A.5A.25A.25c1', fly = 'B.5B.25B.25G.5G.25G.25B.5B.5d1', flyD = 'A.5A.25A.25F.5F.25F.25A.5A.5c1', end = ['D7/G', 'Skip to my Lou, my |darling.', 'A.5B.25c.25B.5A.5G1G1'];
 const LOU = 'Lou, Lou, skip to my Lou,', FLY = 'Fly’s in the buttermilk, shoo, fly, shoo,', four = 'B1B1B1B1';
 export const SONGS = [
-  { id:'lou', name:'Skip to My Lou', t:80, cols:2,
+  { id:'lou', name:'Skip to My Lou', t:80, cols:2, line:1,
     bars:[['G', LOU, lou], ['D7', LOU, louD], ['G', LOU, lou], end, ['G', FLY, fly], ['D7', FLY, flyD], ['G', FLY, fly], end] },
-  { id:'saints', name:'When the Saints', t:100, cols:4, pick:true,
+  { id:'saints', name:'When the Saints', t:100, cols:4, line:4, pick:true,
     bars:[['G', 'saints', 'd4'], ['G', 'go marching', 'z1G1B1c1'], ['G', 'in,', 'd4'], ['G', 'oh, when the', 'z1G1B1c1'], ['G', 'saints go', 'd2B2'], ['G', 'marching', 'G2B2'], ['D7', 'in,', 'A4'], ['D7', 'oh, Lord, I', 'z1B1B1A1'],
       ['G', 'want to', 'G3B1'], ['G', 'be in that', 'B2d1d1'], ['C', 'number,', 'd1c3'], ['C', 'when the', 'z2B1c1'], ['G', 'saints go', 'd2B2'], ['D7', 'marching', 'G2A2'], ['G', 'in.', 'G4'], ['G', '(Oh, when the)', 'z1G1B1c1']] },
-  { id:'cabbage', name:'Boil Them Cabbage', t:100, cols:4,
-    bars:[['G', 'Boil them cabbage', four], ['C', 'down, down,', 'c2c2'], ['G', 'turn them hoecakes', four], ['D7', '’round. The', 'A3B1'], ['G', 'only song that', four], ['C', 'I can sing is', 'c1c1c1c1'], ['G/D7', 'boil them cabbage', 'B1B1A1A1'], ['G', 'down.', 'G4']] },
+  { id:'cabbage', name:'Boil Them Cabbage', t:100, cols:4, line:2,
+    bars:[['G', 'Boil them cabbage', four], ['C', 'down, down,', 'c2c2'], ['G', 'turn them hoecakes', four], ['D7', '’round. The', 'A3B1'], ['G', 'only song that', four], ['C', 'I can sing is', 'c1c1c1c1'], ['G/D7', 'boil them |cabbage', 'B1B1A1A1'], ['G', 'down.', 'G4']] },
 ];
 export const songOf = id => SONGS.find(s => s.id === id) || SONGS[0];
 export const chordAt = (bar, slot) => { const [a, b] = bar.split('/'); return b && slot >= 4 ? b : a; };
+// the words a line of the verse at a time, in the pieces that share a chord. half: which half of its bar, or -1 for all of it.
+// say: the chord is written over it, as in a songbook: where a line begins, and wherever the chord changes
+export function versesOf(S){
+  const out = []; let was = '';
+  S.bars.forEach(([c, words], bar) => { if(bar % S.line === 0) out.push([]); const two = words.split('|'), line = out.at(-1); two.forEach((w, i) => { const chord = chordAt(c, i * 4); line.push({ bar, half: two[1] ? i : -1, chord, words:w.trim(), say: !line.length || chord !== was }); was = chord; }); });
+  return out;
+}
+// from this bar and slot of a row of chords that goes round: the next chord that differs, and the bar lines until then (0: on beat 3 of this bar)
+export function nextIn(row, bar, slot){
+  const half = i => chordAt(row[(i >> 1) % row.length], i % 2 * 4), now = 2 * bar + (slot >> 2);
+  for(let i = now + 1; i <= now + 2 * row.length; i++) if(half(i) !== half(now)) return { chord:half(i), bars:(i >> 1) - bar };
+  return null;
+}
 const PITCH = { F:66, G:67, A:69, B:71, c:72, d:74 };
 export function tuneOf(txt){ const out = []; let at = 0; for(const [, k, n] of txt.matchAll(/([A-Gcdz])(\.?\d+)/g)){ if(k !== 'z') out.push({ at, len:+n, midi:PITCH[k] }); at += +n; } return out; }
 
