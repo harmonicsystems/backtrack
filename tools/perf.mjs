@@ -36,6 +36,7 @@ const SCENARIOS = [
   ['playing desk mixer, all six', '?p=c96-C/ys/arup/lplain/k1/zbrown', 130, { play:true, ls:DESK }],
   ['playing focus clock',        '?p=c96-C/ys/pmi',                60, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"space":"focus"}' } }],
   ['playing focus piano',        '?p=c96-C/ys/pmi',                60, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"space":"focus","fpick":"chords","fpic":{"chords":"keys"}}' } }],
+  ['playing the gap',            '?p=c96-C/ys/pmi/arup/lplain/k1/zbrown', 80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"space":"gap"}' } }],   // the intro, then the gap opens
   ['playing desk output',        '?p=c96-C/ys/pmi',                70, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true}' } }],
   ['playing desk meters',        '?p=c96-C/ys/pmi',                80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true,"scopeView":"meters"}' } }],
   ['playing desk keys',          '?p=c96-C/ys/pmi',                80, { play:true, ls:{ ...DESK, 'backtrack-desk':'{"tab":"out","tabs":["chords","drum","drone","vowel","out"],"scopeStrip":true,"scopeView":"keys"}' } }],

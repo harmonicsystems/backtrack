@@ -132,7 +132,7 @@ export function palette(){
   if(pal && palKey === k) return pal;
   const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
   palKey = k;
-  return pal = { drone:v('--ch-drone'), bass:v('--ch-bass'), arp:v('--ch-arp'), beat:v('--ch-beat'), click:v('--ch-click'), line:v('--border-color'), text:v('--text-muted'), ink:v('--text'), raised:v('--bg-raised'), bg:v('--bg') };
+  return pal = { drone:v('--ch-drone'), bass:v('--ch-bass'), arp:v('--ch-arp'), beat:v('--ch-beat'), click:v('--ch-click'), noise:v('--ch-noise'), on:v('--on-primary'), line:v('--border-color'), text:v('--text-muted'), ink:v('--text'), raised:v('--bg-raised'), bg:v('--bg') };
 }
 const BLACK = new Set([1, 3, 6, 8, 10]), FONT = '500 11px Inter, system-ui, sans-serif';
 const GUTTER = 54, TOP = 16, ROW = 14;

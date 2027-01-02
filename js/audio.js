@@ -10,7 +10,7 @@ let fx = null;   // the backing's effects (fx.js), built with each context
 // wash → swellLP (brightness) → swellAmp (level) → master: flat in Groove, Noise's waves or breath when the drone follows.
 // Everything a session plays (drums, click, the drone's swell chain, the breath cues) runs through bus.session, so a
 // session length can fade the whole thing out on the audio clock; reference tones go straight to master.
-export const bus = { master:null, session:null, drums:null, wash:null, click:null, swellLP:null, swellAmp:null, noise:null, bass:null, arp:null };   // noise: Noise mode (noise.js); bass: bass.js's line (dry, into the session's fade)
+export const bus = { master:null, session:null, drums:null, wash:null, click:null, swellLP:null, swellAmp:null, noise:null, bass:null, arp:null, duck:null, voice:null, gate:null };   // noise: Noise mode (noise.js); bass: bass.js's line; duck, voice, gate: the Gap's (gate.js)
 
 // The transport (app.js) tells the engine what "playing" means (and what else keeps it busy while stopped: Sing's
 // mic); the engine reports outside pauses back.
@@ -49,31 +49,38 @@ export function unlock(){
 let hushed = false;
 const hushes = () => [bus.hush, bus.hushA, bus.hushB, bus.hushN];   // the drone's, the arpeggio's, the bass's, the noise's
 export function hush(on, fade = .25){
-  hushed = !!on;
+  hushed = !!on; emit('hush', hushed ? 'on' : 'off');
   if(!ctx || !bus.hush) return;
   for(const g of hushes().map(h => h.gain)){ g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? 0 : 1, ctx.currentTime, fade / 3); }
 }
 export const isHushed = () => hushed;
+// Every layer's gate open and nothing ducked (a start, Hear): whatever a gap left closed when it was cut short.
+export function gatesOpen(){ if(ctx && bus.gate){ for(const g of Object.values(bus.gate)) settle(g.gain, 1, .012); settle(bus.duck.gain, 1, .03); } }
 // The context and its buses, without waking it (the mic's source node needs a context; decoding doesn't: see decoder()).
 export function ensureCtx(){
   if(!ctx){
     ctx = new (window.AudioContext || window.webkitAudioContext)(); born = performance.now(); builds++;
     bus.master = ctx.createGain(); oeq = makeOutEq(ctx, bus.master);   // the output EQ (outeq.js) between master and the speakers
-    bus.session = ctx.createGain(); bus.session.connect(bus.master);
-    for(const b of ['drums','click','noise','bass']){ bus[b] = ctx.createGain(); bus[b].connect(bus.session); }
-    bus.wash = ctx.createGain(); bus.swellLP = ctx.createBiquadFilter(); bus.swellAmp = ctx.createGain();
+    bus.session = ctx.createGain(); bus.duck = ctx.createGain(); bus.session.connect(bus.duck).connect(bus.master);
+    bus.voice = ctx.createGain(); bus.voice.connect(bus.master);       // the Gap's spoken question (gate.js): all that plays steps back under it (duck)
+    for(const b of ['drums','click','noise','bass','arp','wash']) bus[b] = ctx.createGain();
+    // the Gap's gates (gate.js): after a layer's level and before its effects, so a layer that drops out stops on the bar
+    // line while its echo and its room ring on. Open, and never touched, everywhere else
+    const gate = bus.gate = {}; for(const l of ['click','beat','bass','drone','arp','noise']) gate[l] = ctx.createGain();
+    bus.click.connect(gate.click).connect(bus.session);
+    bus.swellLP = ctx.createBiquadFilter(); bus.swellAmp = ctx.createGain();
     bus.swellLP.type = 'lowpass'; bus.swellLP.Q.value = .5; bus.swellLP.frequency.value = 20000;
     // the backing's effects (fx.js): the drums and the drone pass through them on the way to the session's fade
-    fx = makeFx(ctx, bus.session); bus.drums.disconnect(); bus.drums.connect(fx.drums);
+    fx = makeFx(ctx, bus.session); bus.drums.connect(gate.beat).connect(fx.drums);
     // the vowel (vowel.js): formants on the drone, the Wash's or the Synth's, before the swell (a breath's brightness)
     vow = makeVowel(ctx, true); vow.set(vowelSpec(S), true);
     vowTimer = setInterval(() => vow.match(), 250); vowKey = JSON.stringify(vowelSpec(S));
     // the hush (Sing): the pitched layers (drone, arpeggio, bass) and the noise rest while the mic listens, so its orb hears only you
     // (each on its way into its own effects: its reverb, echo and tape amounts, fx.js)
     for(const [h, to] of [['hush', fx.drone], ['hushA', fx.arp], ['hushB', fx.bass], ['hushN', fx.noise]]){ bus[h] = ctx.createGain(); bus[h].gain.value = hushed ? 0 : 1; bus[h].connect(to); }
-    bus.bass.disconnect(); bus.bass.connect(bus.hushB); bus.noise.disconnect(); bus.noise.connect(bus.hushN);
-    bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(bus.hush);
-    bus.arp = ctx.createGain(); bus.arp.connect(bus.hushA);         // the arpeggio (arp.js) shares the drone's pan
+    bus.bass.connect(gate.bass).connect(bus.hushB); bus.noise.connect(gate.noise).connect(bus.hushN);
+    bus.wash.connect(vow.input); vow.out.connect(bus.swellLP).connect(bus.swellAmp).connect(gate.drone).connect(bus.hush);
+    bus.arp.connect(gate.arp).connect(bus.hushA);                   // the arpeggio (arp.js) shares the drone's pan
     fx.set(fxSpec(S), true); fx.built = true; fxKey = keyOf(fxSpec(S));
     bus.drums.gain.value = +S.dvol; bus.wash.gain.value = droneVol(); bus.click.gain.value = +S.cvol; bus.noise.gain.value = +S.nvol; bus.bass.gain.value = +S.bvol; bus.arp.gain.value = +S.avol;
     // Lock screen / media widget / CarPlay Pause and Play go straight to the AudioContext in WebKit
@@ -174,7 +181,7 @@ export function layerTaps(on){
   if(!on || !ctx || !fx){ if(taps) for(const [src, a] of Object.values(taps)) try{ src.disconnect(a); }catch(e){} return taps = null; }
   if(taps) return taps;
   taps = {};
-  for(const [id, src] of [['click', bus.click], ['beat', fx.beat], ['bass', bus.hushB], ['drone', bus.hush], ['arp', bus.hushA], ['noise', bus.hushN]]){
+  for(const [id, src] of [['click', bus.gate.click], ['beat', fx.beat], ['bass', bus.hushB], ['drone', bus.hush], ['arp', bus.hushA], ['noise', bus.hushN]]){
     const a = ctx.createAnalyser(); a.fftSize = 8192; a.smoothingTimeConstant = .75; a.minDecibels = -110; a.maxDecibels = 0; src.connect(a); taps[id] = [src, a];
   }
   return taps;

@@ -22,6 +22,14 @@ let G = S;
 
 export const barIsRest = bar => restIn(G.drop, bar);
 
+// The Gap (gate.js, the Desk's fourth place) is told about every bar as it goes on the clock, and about the stop: which
+// layers sound in a bar and when its question is read are then as exact as the notes, screen locked or not. barAgain: the
+// bars already on the clock from `from` on, told once more (its plan changed).
+let barHook = null;
+export const setBarHook = h => { barHook = h; };
+const tellBar = b => { if(barHook && G === S && S.mode === 'groove') barHook.bar(b, clock.t0 + clock.tl.barStart(b), clock.tl); };
+export function barAgain(from){ if(clock.live) for(let b = Math.max(from, clock.firstBar); b < scheduled; b++) tellBar(b); }
+
 // The first hit is found in the decoded audio so AAC encoder padding can't drift the downbeat.
 export function firstHit(buf){
   const d = buf.getChannelData(0), n = Math.min(d.length, buf.sampleRate / 5); let peak = 0;
@@ -208,6 +216,7 @@ function switchLoop(b, t, now, buf, bpm){
 
 // Fade out over 40 ms instead of cutting (an instant stop mid-hit is an audible pop).
 export function grooveStop(){
+  if(barHook && clock.live) barHook.stop();
   clearInterval(schedTimer); dropClickBus(); clock.live = false; clock.sync = null; G = S; prep = null; mT.open = [];
   fxPanStop(); sylIssued.clear(); vowelHush();                     // nothing sung after the stop (a restart sings again)
   if(!src) return;
@@ -264,6 +273,7 @@ function scheduleAhead(){
       if(arpOn(tl)) scheduleArp(liveA(tl), tl, b, b + 1);
       droneBar(b);
       sylBar(b);
+      tellBar(b);
       scheduled++;
     }
     const w = tl.at(now - clock.t0);                              // the current bar's tempo, for the lab

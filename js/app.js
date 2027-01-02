@@ -1,7 +1,7 @@
 // The transport (start / stop / pause-from-outside), the frame loop, the lock-screen info, and the control wiring.
 import { S, chordPcs, TEMPOS, keyLabel, keySig, restore, save, applyPreset, presetString, LAB, XRAY, TAP, STUDY, LAYERS, DESK, switchMode, washWanted, describe, layersLine, noiseName, synthVoicing, tuning, TEXTURES, droneAt, progCode, progOf, progOffs, progMinor, progChord, chordSuffix, chordLabel, chordSteps, seedChords, cleanName, keptFind, keepChords, renameKept, forgetKept, restoreKept, KMAX, ladderOff, ladderDown, ladderFits, stepSyl, ladNote, LSPANS, progEvery, isClick, meter, conform, cells, ramp,
          walkOf, walkKeys, walkOff, noiseTo, droneVol, noiseDroneLine, noiseBreathLine, breathOk, synthF, FREQ, untilMs, lenLabel, programming, saveProgramming, partAt, isMachine, TUNINGS, a4Of, chordNames, recallSynth, sylAt, posColor, ncolorKey, parseNoise, textureOf, mixNow, mixRead } from './state.js';
-import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush, sweepOff } from './audio.js';
+import { ctx, bus, unlock, idle, setHooks, fadeTo, settle, fetchFile, getUrlBuf, washStart, washStop, tone, rootFreq, flatSwell, emit, closeCtx, synthNotes, synthTone, fxApply, vowelApply, vowelHold, vowelHush, sweepOff, gatesOpen } from './audio.js';
 import { NOTES, TONES, levelsOf, hexOf } from './synth.js';
 import { fitCells } from './timeline.js';
 import { where } from './breath.js';
@@ -132,7 +132,7 @@ async function start(keepWash){
   if(hearing && !keepWash){ hearing = false; washStop(.8); vowelHush(); }   // Hear hands its drone to the groove's own
   if(!keepWash) sweepOff(.3);                          // a tuning sweep ends with what it swept (the Desk's Vowel tab)
   unlock();
-  settle(bus.session.gain, 1, .03);                    // back from a session length's fade-out
+  settle(bus.session.gain, 1, .03); gatesOpen();        // back from a session length's fade-out, or a gap cut short (gate.js)
   if(!keepWash) settle(bus.wash.gain, droneVol(), .03);   // the drone's level: its own under the noise, the Drone level elsewhere
   clearTimeout(tempoTimer); tapReset();                // a tap or nudge still pending would only restart what is starting now
   const sid = ++session; held = false; pendingRestart = false;
@@ -217,7 +217,7 @@ function hearVowel(){ vowelHush(); if(sung()) vowelHold(sylAt(0, S, null, 0)); }
 function hearStart(from){
   if(hearing || !hearOk()) return;
   unlock();
-  settle(bus.session.gain, 1, .03); settle(bus.wash.gain, droneVol(), .03); flatSwell();
+  settle(bus.session.gain, 1, .03); gatesOpen(); settle(bus.wash.gain, droneVol(), .03); flatSwell();
   hearing = true; hearFrom = from || ''; hearSig = hearKey(); hearNotes = S.snotes; hearTone = S.stone;
   fxApply(); vowelApply(); hearVowel(); sweepOff(0); washStart(.6); prefetchDrones();
   hearShow(); track('hear', { on:true, from:hearFrom, drone:S.dsrc });
