@@ -16,14 +16,18 @@
 <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<script>try{ if(localStorage.getItem('backtrack-night')) document.documentElement.dataset.theme = 'night'; }catch(e){}</script>
+<script>
+// before the first paint: Night, and the folk style when the link asks for it or this browser was last left in it (dress(), at the end)
+function folkType(){ if(document.getElementById('folktype')) return; const l = document.createElement('link'); l.id = 'folktype'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Besley:wght@600;700;800&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap'; document.head.append(l); }
+try{ const d = document.documentElement.dataset; if(localStorage.getItem('backtrack-night')) d.theme = 'night'; if((new URLSearchParams(location.search).get('v') || localStorage.getItem('backtrack-banjo-look')) === 'folk'){ d.look = 'folk'; folkType(); } }catch(e){}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* The app's tokens (as vowel-lab.html). --home, --away, --pull: G, C and D7, wherever they show; each also carries its name. */
 :root{
-  color-scheme:light dark; --font:'Inter',system-ui,-apple-system,sans-serif; --roman:Georgia,'Times New Roman',serif;   /* (roman numerals: in Inter the I is a bare bar) */
+  color-scheme:light dark; --font:'Inter',system-ui,-apple-system,sans-serif; --head:var(--font); --roman:Georgia,'Times New Roman',serif;   /* (roman numerals: in Inter the I is a bare bar) */
   --primary:#326AB2; --primary-soft:#EAF0F6; --on-primary:#FFFFFF;
   --bg:#FBFBFC; --bg-raised:#F3F4F6; --surface:#FFFFFF; --text:#212426; --text-muted:#62676E; --line:#DADCDF;
   --home:#295C9E; --away:#1B6F53; --pull:#B03A2D;
@@ -38,7 +42,7 @@
   --bg:#070404; --bg-raised:#0E0707; --surface:#100808; --text:#F07A66; --text-muted:#DB5745; --line:#4A1F19;
   --home:#E8654F; --away:#FF9A5C; --pull:#FFB9AB;
 }
-.G{ --c:var(--home); } .C{ --c:var(--away); } .D7{ --c:var(--pull); }
+.G{ --c:var(--home); --ci:var(--home-ink); --cl:var(--home-wood); } .C{ --c:var(--away); --ci:var(--away-ink); --cl:var(--away-wood); } .D7{ --c:var(--pull); --ci:var(--pull-ink); --cl:var(--pull-wood); }
 *{ box-sizing:border-box; min-width:0; }
 html{ background:var(--bg); color:var(--text); font:16px/1.5 var(--font); -webkit-text-size-adjust:100%; }
 body{ margin:0; padding:max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
@@ -50,6 +54,7 @@ button{ font:inherit; color:inherit; cursor:pointer; }
 .back{ padding:8px 0; text-decoration:none; font-weight:500; }
 .btn{ min-height:44px; padding:0 16px; border-radius:22px; border:1px solid var(--line); background:var(--surface); font-weight:600; font-size:15px; }
 .btn[aria-pressed=true]{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+h1, h2, h3{ font-family:var(--head); }
 h1{ font-size:32px; line-height:1.1; letter-spacing:-.03em; margin:4px 0; }
 h2{ font-size:22px; line-height:1.2; letter-spacing:-.02em; margin:0 0 6px; }
 h3{ font-size:15px; font-weight:600; margin:6px 0 -4px; }
@@ -59,6 +64,7 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 .seg button{ min-height:42px; padding:2px 4px; border:0; border-radius:9px; background:none; color:var(--text-muted); font-size:15px; line-height:1.15; font-weight:500; }
 .seg [aria-pressed=true]{ background:var(--surface); color:var(--text); font-weight:600; box-shadow:0 0 0 1px var(--line); }
 #lessons{ margin-bottom:12px; }
+.title{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin:8px 0 4px; } .title h1{ font-size:clamp(26px, 8.2vw, 32px); white-space:nowrap; } .look{ flex:none; } .look button{ padding:2px 12px; }
 .lab{ display:grid; gap:12px; }
 .stage{ background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; height:min(92vw, 44vh, 430px); min-height:300px; }
 #neck{ display:block; width:100%; height:100%; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:pan-y; cursor:pointer; }
@@ -66,7 +72,7 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 #neck .board{ fill:var(--bg-raised); } #neck .drum{ fill:var(--bg-raised); stroke:var(--line); stroke-width:3; }
 #neck .fret{ stroke:var(--line); stroke-width:2; } #neck .nut{ stroke:var(--text); stroke-width:5; } #neck .lab1{ font-size:15px; fill:var(--text-muted); }
 #neck .str{ stroke:var(--text-muted); stroke-width:2; transition:stroke .6s, stroke-width .6s; } #neck .s4 .str{ stroke-width:3; } #neck .peg{ fill:var(--text-muted); }
-#neck .hot .str{ stroke:var(--c, var(--primary)); stroke-width:5; transition:none; }
+#neck .hot .str{ stroke:var(--c, var(--primary)); stroke-width:5; transition:none; } #neck .wood, #neck .glow{ display:none; }
 #neck .s{ outline:none; } #neck .ring{ fill:transparent; } #neck .s:focus-visible .ring{ stroke:var(--primary); stroke-width:2; }
 #neck .nn{ font-size:20px; font-weight:700; fill:var(--text); } #neck .o{ fill:none; stroke:var(--text-muted); stroke-width:2; }
 #neck .dot{ fill:var(--c); } #neck .dt{ font-size:18px; font-weight:700; fill:var(--surface); } #neck .ghost{ fill:none; stroke:var(--c); stroke-width:2; stroke-dasharray:4 4; }
@@ -103,22 +109,84 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 .old .big, .old #read{ color:var(--text-muted); } .old .mk, .old .live{ opacity:.6; }
 .ends{ display:flex; justify-content:space-between; font-size:14px; color:var(--text-muted); max-width:440px; width:100%; margin:-6px auto 0; }
 .sec{ margin-top:32px; max-width:65ch; } .sec p + p, .sec ul + p{ margin-top:10px; } .sec p, .sec li{ color:var(--text-muted); } .sec b{ color:var(--text); } .sec ul{ margin:8px 0 0; padding-left:20px; } .sec li + li{ margin-top:8px; }
-.sec .path{ list-style:none; margin:0; padding:0; counter-reset:n; } .path li + li{ margin:0; } .path a{ display:grid; grid-template-columns:30px 1fr auto; gap:0 8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); text-decoration:none; color:var(--text); } .path a::before{ counter-increment:n; content:counter(n); font-size:22px; font-weight:600; color:var(--primary); grid-row:span 2; } .path b{ display:block; } .path span{ grid-column:2; font-size:15px; color:var(--text-muted); } .path i{ grid-column:3; grid-row:1 / span 2; font-style:normal; color:var(--text-muted); font-size:20px; }
+.sec .path{ list-style:none; margin:10px 0 0; padding:0; counter-reset:n; } .path li + li{ margin:0; } .path a{ display:grid; grid-template-columns:30px 1fr auto; gap:0 8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); text-decoration:none; color:var(--text); } .path a::before{ counter-increment:n; content:counter(n); font-size:22px; font-weight:600; color:var(--primary); grid-row:span 2; } .path b{ display:block; } .path span{ grid-column:2; font-size:15px; color:var(--text-muted); text-wrap:pretty; } .path i{ grid-column:3; grid-row:1 / span 2; font-style:normal; color:var(--text-muted); font-size:20px; }
 #toast{ position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:90vw; background:var(--text); color:var(--bg); border-radius:12px; padding:10px 16px; font-size:15px; } #toast:empty{ display:none; }
 [hidden]{ display:none !important; }
 body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 /* a tall phone keeps the neck in sight while the lesson scrolls under it */
 @media (max-width:799px) and (min-height:700px){ .top2{ position:sticky; top:0; z-index:2; margin:-8px 0; padding:max(8px, env(safe-area-inset-top)) 0 8px; background:var(--bg); } }
 @media (min-width:800px){ .lab{ grid-template-columns:minmax(0, 5fr) minmax(0, 6fr); gap:20px; align-items:start; } .stage, body[data-l=songs] .stage{ height:auto; aspect-ratio:340 / 384; max-height:min(76vh, 560px); } .top2{ position:sticky; top:12px; } #lessons{ max-width:520px; } }
-@media (max-height:480px){ h1{ font-size:22px; margin:0 0 8px; } .lede{ display:none; } }
+@media (max-height:480px){ .title{ margin:0 0 8px; } .title h1{ font-size:22px; margin:0; } .lede{ display:none; } }
 @media (max-width:360px){ .tempo output span{ font-size:0; } .tempo output span::after{ content:'bpm'; font-size:15px; } .bars div{ padding:5px 5px 6px; } .bars{ gap:4px; } }
+/*FOLK*/
+/* ---------- the folk style: a songbook page, and a banjo of rosewood, nickel and calfskin (js/banjo-folk.js) ----------
+   -ink: a chord's colour on the pale skin; -wood: on the dark board. Both stay as they are when the page around them is dark. */
+:root[data-look=folk]{
+  --font:'Libre Caslon Text',Georgia,serif; --head:'Besley','Rockwell',Georgia,serif;
+  --primary:#6E431F; --primary-soft:#EFDDB8; --on-primary:#FFF7E4;
+  --bg:#F4EAD5; --bg-raised:#EBDDBF; --surface:#FBF5E6; --text:#2E2118; --text-muted:#664F3D; --line:#D0BA90;
+  --home:#2B4F81; --away:#28603F; --pull:#9E2F26;
+  --home-ink:#2B4F81; --away-ink:#28603F; --pull-ink:#9E2F26; --home-wood:#A9C8F2; --away-wood:#93D6B2; --pull-wood:#FFAD9D;
+  --wood-lo:#26120A; --wood:#43231A; --wood-hi:#5B3424; --peg:#3A1D13; --grain:#170A05; --grain-hi:#9A6242; --bind:#EBDDB8; --bone:#F7EFDA; --maple:#D9A868; --ebony:#1B120E; --pearl:#F4F1EA; --pearl2:#B9CFCB;
+  --metal-lo:#6F6F72; --metal:#B4B3B0; --metal-hi:#F8F6F0; --steel-hi:#E9E4DA; --steel-lo:#6A6259; --lit:#FFF3CF;
+  --skin-hi:#FFFAEC; --skin:#F3E7CB; --skin-lo:#D6C094; --skin-ink:#2E2118; --skin-mute:#66503C; --needle:#B3261E; --tick:#D6C094; --strip-ink:#F7EFDA; --metal-ink:#201810; --drop:60,32,12;
+}
+@media (prefers-color-scheme: dark){ :root[data-look=folk]:not([data-theme="night"]){
+  --primary:#E0AA68; --primary-soft:#3E2B19; --on-primary:#21150A;
+  --bg:#1A120C; --bg-raised:#2E2117; --surface:#251A12; --text:#F2E6CC; --text-muted:#BFA987; --line:#503C28;
+  --home:#9DBFEA; --away:#86CBA4; --pull:#F29C8C;
+  --skin-hi:#EDE1C6; --skin:#DCCCA9; --skin-lo:#B39B70; --skin-mute:#523F2E; --tick:#B39B70; --metal-hi:#DFDCD4; --metal:#9B9994; --metal-lo:#55534F; --drop:0,0,0;
+}}
+:root[data-look=folk][data-theme="night"]{
+  --primary:#E0604D; --primary-soft:#2A0F0C; --on-primary:#1A0300;
+  --bg:#070404; --bg-raised:#0E0707; --surface:#100808; --text:#F07A66; --text-muted:#DB5745; --line:#4A1F19;
+  --home:#E8654F; --away:#FF9A5C; --pull:#FFB9AB; --home-ink:#E8654F; --away-ink:#FF9A5C; --pull-ink:#FFB9AB; --home-wood:#E8654F; --away-wood:#FF9A5C; --pull-wood:#FFB9AB;
+  --wood-lo:#0C0302; --wood:#1A0705; --wood-hi:#260B07; --peg:#160604; --grain:#050101; --grain-hi:#4A1A12; --bind:#5A211A; --bone:#8A372B; --maple:#4A1A12; --ebony:#090202; --pearl:#8A372B; --pearl2:#5A211A;
+  --metal-lo:#2A0E0A; --metal:#4E1D16; --metal-hi:#82352A; --steel-hi:#A8453A; --steel-lo:#A8453A; --lit:#FFB9AB;
+  --skin-hi:#260C08; --skin:#1E0907; --skin-lo:#120504; --skin-ink:#F07A66; --skin-mute:#DB5745; --needle:#F07A66; --tick:#6B2A20; --strip-ink:#DB5745; --metal-ink:#FFB9AB; --drop:0,0,0;
+}
+:root[data-look=folk]{
+  & body{ line-height:1.55; }
+  & h1{ font-weight:800; letter-spacing:-.01em; } & h2{ font-weight:700; letter-spacing:0; } & h3{ font-size:16px; font-weight:700; }
+  & .lede{ font-style:italic; }
+  /* a walnut strip with the chosen lesson on a paper label in a nickel frame */
+  & .seg{ background:linear-gradient(90deg, var(--wood-lo), var(--wood) 6%, var(--wood-hi) 46%, var(--wood) 92%, var(--wood-lo)) var(--wood-hi); border-radius:10px; padding:5px; gap:3px; box-shadow:inset 0 0 0 1px rgb(255 226 180 / .16), inset 0 1px 0 rgb(255 226 180 / .2), 0 2px 5px rgb(var(--drop) / .28); }
+  & .seg button{ min-height:38px; color:var(--strip-ink); border-radius:5px; }
+  & .seg [aria-pressed=true]{ background:var(--skin); color:var(--skin-ink); box-shadow:0 0 0 2px var(--metal), 0 0 0 3px var(--metal-lo), 0 2px 4px 2px rgb(0 0 0 / .4); }
+  & .btn{ padding-block:8px; border-radius:8px; border-color:var(--primary); box-shadow:inset 0 0 0 3px var(--surface), inset 0 0 0 4px var(--line); } & .btn[aria-pressed=true]{ box-shadow:inset 0 0 0 3px var(--primary), inset 0 0 0 4px var(--on-primary); }
+  & :is(.chips button, .charts button, .pairs button, .bars div, .beat div){ border-radius:7px; }
+  & .play, & .meter{ border:1px solid var(--line); border-radius:12px; }
+  /* play: a small drum head in its hoop */
+  & .round{ width:60px; height:60px; margin:-2px; color:var(--skin-ink); background:radial-gradient(circle at 42% 36%, var(--skin-hi), var(--skin) 62%, var(--skin-lo)) padding-box, linear-gradient(155deg, var(--metal-hi) 12%, var(--metal) 46%, var(--metal-lo) 88%) border-box var(--skin); border:6px solid transparent; box-shadow:0 0 0 1px var(--metal-lo), 0 3px 5px rgb(var(--drop) / .4), inset 0 1px 3px rgb(40 20 5 / .55); }
+  & .tempo button{ background:radial-gradient(circle at 40% 32%, var(--metal-hi), var(--metal) 70%) var(--metal); border-color:var(--metal-lo); color:var(--metal-ink); box-shadow:0 1px 3px rgb(var(--drop) / .35); }
+  & .charts small{ font:italic 400 15px/1.25 var(--font); } & .charts b, & .pairs > b, & .bars b, & .beat b{ font-family:var(--head); } & .spec dd, & .pitches :is(th, td){ font-variant-numeric:lining-nums tabular-nums; }
+  & .sec{ border-top:4px double var(--line); padding-top:20px; } & .path a::before{ font-family:var(--head); }
+  /* the tuner's dial: cream card under glass, ink ticks, a red needle */
+  & .dial{ --text:var(--skin-ink); --text-muted:var(--skin-mute); --line:var(--tick); --primary:var(--needle); --away:var(--away-ink); color:var(--skin-ink); background:radial-gradient(90% 120% at 50% 30%, var(--skin-hi), var(--skin)) padding-box, linear-gradient(155deg, var(--metal-hi) 12%, var(--metal) 46%, var(--metal-lo) 88%) border-box var(--skin); border:4px solid transparent; border-radius:12px; padding:8px 12px 10px; box-shadow:0 0 0 1px var(--metal-lo), 0 2px 5px rgb(var(--drop) / .35), inset 0 2px 7px rgb(60 32 8 / .35); }
+  & .ends{ margin-top:0; }
+}
+/* the banjo itself */
+:root[data-look=folk] #neck{
+  & :is(.board, .drum, .fret, .nut, .peg){ display:none; } & .wood{ display:inline; }
+  & .shade{ fill:#000; opacity:.3; } & .gr{ fill:none; stroke:var(--grain); } & .gl{ fill:none; stroke:var(--grain-hi); } & .bind{ fill:none; stroke:var(--bind); stroke-width:2.4; }
+  & .wire{ fill:var(--metal); } & .glint{ fill:var(--metal-hi); } & .post{ stroke:var(--metal); stroke-width:4; } & .knob{ fill:var(--pearl); stroke:var(--metal-lo); } & .above{ stroke:var(--steel-hi); } & .cast{ stroke:#000; stroke-width:2.5; opacity:.22; }
+  & .lip, & .rim, & .hoop, & .shine{ fill:none; } & .lip{ stroke:var(--skin-lo); stroke-width:5; opacity:.75; } & .rim{ stroke:var(--ebony); stroke-width:14; } & .hoop{ stroke:url(#bjnickel); stroke-width:11; } & .shine{ stroke:var(--metal-hi); stroke-width:1.5; opacity:.85; }
+  & .hook{ fill:var(--metal); stroke:var(--metal-lo); stroke-width:.8; } & .maple{ fill:var(--maple); } & .ebony{ fill:var(--ebony); } & .bone{ fill:var(--bone); }
+  & .str{ stroke:url(#bjsteel); } & .hot .str{ stroke:url(#bjsteel); stroke-width:2; }
+  & .glow{ display:inline; stroke:url(#bjlit); stroke-width:7; opacity:0; transition:opacity .6s; } & .hot .glow{ opacity:.8; transition:none; }
+  & .nn{ font-family:var(--head); fill:var(--skin-ink); transform:translateY(4px); } & .sn{ fill:var(--skin-mute); transform:translateY(2px); } & .o{ stroke:var(--bone); }
+  & .dot{ fill:var(--skin-hi); stroke:var(--ci); stroke-width:4; r:15.5px; } & .dt{ font-family:var(--head); fill:var(--ci); } & .ghost{ stroke:var(--cl); stroke-width:2.5; }
+  & .sd{ fill:var(--skin-hi); stroke:var(--skin-lo); } & .st{ font-family:var(--head); fill:var(--skin-ink); } & .on .sd{ fill:var(--home-ink); stroke:var(--skin-hi); } & .on .st{ fill:var(--skin-hi); }
+  & .lab1{ font-size:14px; } & .name{ font-family:var(--head); font-weight:800; } & .rn, & .job{ font:italic 400 15px var(--font); } & .count{ font-family:var(--head); } & .next{ font-weight:700; } & .brush{ stroke:var(--ci); }
+}
+/*END*/
 </style>
 </head>
 <body>
 <div class="page">
 <div class="top"><a class="back" href="./">‹ BackTrack</a><button class="btn" id="share" type="button">Share this page</button></div>
-<h1>Banjo lab</h1>
-<p class="lede">The five-string banjo in open G: tuning, three chords, strumming, and three songs.</p>
+<div class="title"><h1>Banjo lab</h1><div class="seg look" id="look" role="group" aria-label="Style of the page"></div></div>
+<p class="lede" data-w="lede">The five-string banjo in open G: tuning, three chords, strumming, and three songs.</p>
 <main>
 <div class="seg" id="lessons" role="group" aria-label="Lesson"></div>
 <div class="lab">
@@ -126,9 +194,9 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
  <div class="panel" id="panel"></div>
 </div>
 
-<section class="sec"><h2>First steps, in order</h2><p>Each step opens the page with its settings in place. To send someone a step, open it and tap Share.</p><ol class="path" id="path"></ol></section>
+<section class="sec"><h2 data-w="firstTitle">First steps, in order</h2><p data-w="firstSay">Each step opens the page with its settings in place. To send someone a step, open it and tap Share.</p><ol class="path" id="path"></ol></section>
 
-<section class="sec"><h2>Teaching a group</h2>
+<section class="sec" data-w="group"><h2>Teaching a group</h2>
 <ul>
 <li><b>Tune together,</b> one string at a time. Everyone plucks the same string until all the banjos match.</li>
 <li><b>Start with one strum per bar.</b> Strum on beat 1 and let it ring, so that everyone can hear the others.</li>
@@ -136,16 +204,16 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 <li><b>Then divide the beats.</b> Half the group strums on beats 1 and 3, the other half on beats 2 and 4.</li>
 </ul></section>
 
-<section class="sec"><h2>Reading the diagrams</h2>
+<section class="sec" data-w="reading"><h2>Reading the diagrams</h2>
 <p><b>Chord charts</b> show strings 4, 3, 2 and 1 as vertical lines. The thick line is the nut, at the top of the neck. A dot is a fingertip, and a circle is an open string. Most banjo charts leave out string 5, because it is normally played open.</p>
 <p><b>The neck diagram</b> shows the same chord on all five strings. The numbers in the dots are fingers: 1 index, 2 middle, 3 ring. The letters at the bottom are the notes that sound, and the numbers under them are the strings.</p>
 <p>Both are drawn for a right-handed banjo. A left-handed banjo is the mirror image.</p></section>
 
-<section class="sec"><h2>Next steps</h2>
+<section class="sec" data-w="next"><h2>Next steps</h2>
 <p><b>Play with a band.</b> BackTrack, the practice app this page belongs to, can play <a href="./?p=c96-G/gtwostep.707/ys/ynmajor/px057d0.1/lbeat&amp;d=vs-fret/vf-always/vh-fret/fs-67.50.55.59.62">G, C, D7 and G with drums and bass</a> and show each banjo chord as it comes.</p>
 <p><b>Learn to pick.</b> <a href="https://blog.deeringbanjos.com/the-four-essential-5-string-banjo-rolls">Three-finger rolls</a> are the basis of bluegrass banjo. <a href="https://www.dummies.com/article/4-clawhammer-banjo-right-hand-exercises-155622">Clawhammer</a> is an older style that includes a downward strum like the one here. The left-hand chords are the same in both.</p></section>
 
-<section class="sec"><h2>Sources</h2>
+<section class="sec" data-w="sources"><h2>Sources</h2>
 <p class="small">The chord fingerings are <a href="https://www.deeringbanjos.com/blogs/deering-banjos-blog/learn-3-easy-banjo-chords">the three that Deering teaches first</a>. The <a href="https://www.deeringbanjos.com/blogs/deering-banjos-blog/strum-fun-on-the-5-string-banjo">strum</a> is also Deering’s, down from string 5 to string 1 and back up to string 4. The songs are traditional, with chords as in <a href="https://acousticmusicarchive.com/skip-to-my-lou-chords-lyrics">Skip to My Lou</a>, <a href="https://acousticmusicarchive.com/when-the-saints-go-marching-in-chords-lyrics">When the Saints Go Marching In</a> and <a href="https://ibiblio.org/jimmy/folkden-wp/?p=9754">Boil Them Cabbage Down</a>. Your device generates the banjo sound. It is not a recording.</p></section>
 </main>
 <div id="toast" role="status"></div>
@@ -154,12 +222,12 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
  <div id="tuner" class="meter">
   <button class="btn" id="mic" type="button" aria-pressed="false"></button>
   <div id="tread" hidden><div class="chips" id="which" role="group" aria-label="String to tune"></div>
-   <div><div class="reading"><span class="big"><b id="tnote"></b><small id="tstring"></small></span><output class="big" id="tcents"></output><span class="hz" id="twant"></span><span class="hz" id="theard"></span></div>
+   <div class="dial"><div class="reading"><span class="big"><b id="tnote"></b><small id="tstring"></small></span><output class="big" id="tcents"></output><span class="hz" id="twant"></span><span class="hz" id="theard"></span></div>
     <svg id="gauge" viewBox="0 0 330 126" aria-hidden="true"></svg></div>
-   <div class="ends" aria-hidden="true"><span>flat: tighten</span><span>sharp: loosen</span></div>
+   <div class="ends" aria-hidden="true"><span data-t="low"></span><span data-t="high"></span></div>
    <div id="read" role="status"></div>
-   <p class="small muted">If a string is far from its note, select its number first. Otherwise it may be read as the next string.</p></div>
-  <p class="small muted">The microphone is on only while the tuner is on, and nothing is recorded.</p>
+   <p class="small muted" data-t="lost"></p></div>
+  <p class="small muted" data-t="private"></p>
  </div>
  <div id="ctrl" class="play">
   <button class="round" id="go" type="button"></button>
@@ -173,7 +241,8 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 // It stands on its own: someone with only the link needs nothing else, and the address holds the lesson. js/banjo.js has what
 // the page knows, js/banjo-words.js what it says. One picture serves every lesson: the left hand on the neck, the strum over the drum. Nothing plays by itself.
 import { OPEN, ORDER, STRING, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, COUNT, CHANGES, SONGS, songOf, chordAt, tuneOf, LESSONS, TMIN, TMAX, noteName, pitchName, hertz, fretOn, readString, turnFor, GAUGE, gaugeAt, readLink, writeLink, pluck } from './js/banjo.js';
-import { WORDS as W } from './js/banjo-words.js';
+import { WORDS, FOLK } from './js/banjo-words.js';
+import { drawBanjo } from './js/banjo-folk.js';
 import { mpm } from './js/pitch.js';
 
 const $ = id => document.getElementById(id);
@@ -181,6 +250,7 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if(cls) 
 const button = (label, fn, cls = '') => { const b = el('button', cls, label); b.addEventListener('click', fn); return b; };
 const PLAY = '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 0.5L10.5 6L1 11.5Z"/></svg>', STOP = '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1.5H10V10.5H1Z"/></svg>';
 const st = readLink(location.search);
+let W = WORDS;                                                        // what the page says: in the technical style, or the folk one
 const hear = { tune:true, banjo:true };                               // in a song: what the page plays for you
 const [neck, panel, tuner, ctrl, beat, go, bpm, tempo] = ['neck', 'panel', 'tuner', 'ctrl', 'beat', 'go', 'bpm', 'tempo'].map($);
 
@@ -264,8 +334,8 @@ const hint = put(neck, 'g', { class:'hint' }); ['drag across', 'the strings', 't
 const strs = {}, cooling = {}, rings = put(neck, 'g');
 for(const s of ORDER){
   const g = put(neck, 'g', { class:`s s${s}`, tabindex:0, role:'button' }); put(g, 'rect', { class:'ring', x:X(s) - 23, y: s === 5 ? 206 : 2, width:46, height: s === 5 ? 176 : 380, rx:8 });
-  put(g, 'line', { class:'str', x1:X(s), x2:X(s), y1: s === 5 ? 222 : 42, y2:334 }); if(s === 5) put(g, 'circle', { class:'peg', cx:X(5), cy:222, r:7 });
-  strs[s] = { g, o: s === 5 ? null : put(g, 'circle', { class:'o', cx:X(s), cy:22, r:8 }), nn: put(g, 'text', { class:'nn', x:X(s), y:357 }) }; put(g, 'text', { class:'lab1', x:X(s), y:376 }, s);
+  for(const c of ['str', 'glow']) put(g, 'line', { class:c, x1:X(s), x2:X(s), y1: s === 5 ? 222 : 42, y2:334 }); if(s === 5) put(g, 'circle', { class:'peg', cx:X(5), cy:222, r:7 });
+  strs[s] = { g, o: s === 5 ? null : put(g, 'circle', { class:'o', cx:X(s), cy:22, r:8 }), nn: put(g, 'text', { class:'nn', x:X(s), y:357 }) }; put(g, 'text', { class:'lab1 sn', x:X(s), y:376 }, s);
   g.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); play([{ s, midi:OPEN[s] + heldAt(s) }], 1); } });
 }
 const dots = put(neck, 'g'), brush = put(neck, 'path', { class:'brush' });
@@ -350,11 +420,11 @@ function chord(c){ const home = hang === 2 && c === 'G'; stop(); drop(); if(home
 function two(c, i){ stop(); drop(); last = [c, i]; set({ c }); const [a, b] = PAIRS[i], r = pairOf(c, PAIRS[i]); play([{ s:a, midi:r.lo }, { s:b, midi:r.hi, dt:.012 }], 1); }
 function pairs(){
   const d = el('div', 'pairs'); d.append(el('span'), ...PAIRS.map(p => el('span', '', p.join(' + '))));
-  for(const c in CHORDS){ d.append(el('b', c, c)); PAIRS.forEach((p, i) => { const r = pairOf(c, p), b = pressed(button(`${noteName(r.lo)} ${noteName(r.hi)}<small>${r.name}</small>`, () => two(c, i), c), () => last[0] === c && last[1] === i); b.setAttribute('aria-label', `${c}, strings ${p.join(' and ')}, ${r.name}`); d.append(b); }); }
+  for(const c in CHORDS){ d.append(el('b', c, c)); PAIRS.forEach((p, i) => { const r = pairOf(c, p), b = pressed(button(`${noteName(r.lo)} ${noteName(r.hi)}<small>${W.pairs.tag(r)}</small>`, () => two(c, i), c), () => last[0] === c && last[1] === i); b.setAttribute('aria-label', `${c}, strings ${p.join(' and ')}, ${W.pairs.tag(r)}`); d.append(b); }); }
   return d;
 }
 function spec(){                                                      // what the last pair is: a small table, always the same size
-  const r = () => pairOf(last[0], PAIRS[last[1]]), all = Object.keys(CHORDS).flatMap(c => PAIRS.map(p => pairOf(c, p))), d = el('dl', 'spec'), name = x => `${x.name}, ${noteName(x.lo)} to ${noteName(x.hi)}`, P = W.pairs;
+  const r = () => pairOf(last[0], PAIRS[last[1]]), all = Object.keys(CHORDS).flatMap(c => PAIRS.map(p => pairOf(c, p))), d = el('dl', 'spec'), P = W.pairs, name = x => `${P.tag(x)}, ${noteName(x.lo)} to ${noteName(x.hi)}`;
   for(const [k, f] of [[P.interval, name], [P.ratio, x => P.about(x.x, x.y)], [P.heard, x => P.kind(x.consonant)]]) d.append(el('dt', '', k), says(() => f(r()), [...new Set(all.map(f))], 'dd'));
   return d;
 }
@@ -392,8 +462,9 @@ const LAB = {
 };
 function lesson(x){                                                   // another lesson, or another song: the panel is built again
   const was = st.l; stop(); drop(); micOff(); Object.assign(st, x); if(st.l !== 'chords' && st.c === 'scale') st.c = 'G'; if(st.l !== was && !x.t) st.t = st.l === 'songs' ? songOf(st.s).t : 60;
-  sync = []; last = ['G', 0]; ctrl.hidden = false; document.body.dataset.l = st.l; $('lessons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === st.l)); panel.replaceChildren(...LAB[st.l]()); face();
+  last = ['G', 0]; ctrl.hidden = false; document.body.dataset.l = st.l; $('lessons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === st.l)); build();
 }
+function build(){ sync = []; panel.replaceChildren(...LAB[st.l]()); face(); }
 for(const [l, name] of LESSONS){ const b = button(name, () => { if(st.l !== l) lesson({ l, ...(l === 'strum' ? { x:'' } : {}) }); }); b.dataset.l = l; $('lessons').append(b); }
 function speedFace(){ bpm.innerHTML = `${st.t} <span>${W.bpm}</span>`; tempo.value = st.t; }
 const speed = v => { st.t = Math.max(TMIN, Math.min(TMAX, v)); speedFace(); };
@@ -402,8 +473,9 @@ tempo.addEventListener('input', () => speed(+tempo.value)); tempo.addEventListen
 /* ---------- the tuner: the microphone, only while it's on, nothing kept ---------- */
 // Nothing in it moves but the needle and its line (David, 2027-01-01: "The instructions shift the display when the tuning meter goes
 // down!!"): every row has its height before there is anything to show, and the instruction, which can be long, comes last.
-const [micB, tread, which, read, gauge] = ['mic', 'tread', 'which', 'read', 'gauge'].map($), [tnote, tstring, tcents, twant, theard] = ['tnote', 'tstring', 'tcents', 'twant', 'theard'].map($), T = W.tuner; let mic = null, micGen = 0, want = 0;
-const say = el('p'); read.append(stack(say, [T.wait, T.pluck(0), T.ok, T.bitFlat, T.bitSharp, T.flat, T.sharp, T.far(4, 'F♯'), T.none]));
+const [micB, tread, which, read, gauge] = ['mic', 'tread', 'which', 'read', 'gauge'].map($), [tnote, tstring, tcents, twant, theard] = ['tnote', 'tstring', 'tcents', 'twant', 'theard'].map($); let T = W.tuner, mic = null, micGen = 0, want = 0;
+const say = el('p'); let said = () => ''; const tell = f => { said = f; say.textContent = f(); };
+function tunerWords(){ T = W.tuner; read.replaceChildren(stack(say, [T.wait, T.pluck(0), T.ok, T.bitFlat, T.bitSharp, T.flat, T.sharp, T.far(4, 'F♯'), T.none])); tell(said); for(const e of tuner.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t]; micFace(!tread.hidden); }
 // the scale: cents across, widest apart in the middle. Each pluck draws its own line from the top down as it rings, two seconds
 // to the bottom, so it shows the note settling and a peg turning; the two plucks before it stay, fainter, to compare with.
 const GW = 330, GT = 32, GB = 122, LONG = 2000, gx = c => GW / 2 + (GW / 2 - 12) * gaugeAt(c);
@@ -412,11 +484,11 @@ for(const c of [0, 5, 10, 20, 50]) for(const k of c ? [-c, c] : [0]){ put(gauge,
 for(const c of [1, 2, 3, 4, 15, 30, 40]) for(const k of [-c, c]) put(gauge, 'line', { class:'tk', x1:gx(k), x2:gx(k), y1:GT - 5, y2:GT });
 const [older, old, live] = ['g2', 'g1', 'live'].map(c => put(gauge, 'polyline', { class:c })), tip = put(gauge, 'circle', { class:'mk', r:4.5 }), arrow = put(gauge, 'path', { class:'mk', d:`M-9 ${GT - 15}H9L0 ${GT}Z` });
 function blank(){                                                     // nothing heard yet for this string
-  say.textContent = T.pluck(want); tnote.textContent = want ? noteName(OPEN[want]) : '–'; tstring.textContent = want ? `string ${want}` : ''; tcents.textContent = '– cents'; twant.textContent = want ? `target ${hertz(OPEN[want]).toFixed(1)} Hz` : ''; theard.textContent = '';
+  tell(() => T.pluck(want)); tnote.textContent = want ? noteName(OPEN[want]) : '–'; tstring.textContent = want ? `string ${want}` : ''; tcents.textContent = '– cents'; twant.textContent = want ? `target ${hertz(OPEN[want]).toFixed(1)} Hz` : ''; theard.textContent = '';
   for(const e of [older, old, live]) e.setAttribute('points', ''); for(const e of [tip, arrow]) e.style.display = 'none'; gauge.classList.remove('ok'); tread.classList.remove('old'); if(mic) Object.assign(mic, { last:[], s:0, t0:0, line:[], to:null, shown:null, next:null });
 }
 async function micOn(){
-  stop(); const gen = ++micGen; closeCtx(); const c = engine('play-and-record'); blank(); say.textContent = T.wait; tread.hidden = false; micFace(true); read.scrollIntoView({ block:'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  stop(); const gen = ++micGen; closeCtx(); const c = engine('play-and-record'); blank(); tell(() => T.wait); tread.hidden = false; micFace(true); read.scrollIntoView({ block:'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   let stream; try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } }); }
   catch(e){ if(gen === micGen){ micOff(); toast(T.none); } return; }
   if(gen !== micGen || ctx !== c){ stream.getTracks().forEach(t => t.stop()); if(gen === micGen) micOff(); return; }
@@ -428,7 +500,7 @@ function listen(now){
   if(!mic) return; mic.f = requestAnimationFrame(listen);
   if(mic.to != null){ mic.nx += (mic.to - mic.nx) * (1 - Math.exp((mic.was - now) / 70)); arrow.setAttribute('transform', `translate(${mic.nx.toFixed(1)})`); } mic.was = now;
   if(mic.to != null && now - mic.heard > 400) tread.classList.add('old');                                     // the string has died away: its last reading stays, greyed
-  if(mic.next && now - mic.since > 160){ say.textContent = mic.next[1]; gauge.classList.toggle('ok', mic.next[0] === 'ok'); mic.next = null; }   // a plucked string starts a little sharp, so the instruction waits until it has settled
+  if(mic.next && now - mic.since > 160){ tell(mic.next[1]); gauge.classList.toggle('ok', mic.next[0] === 'ok'); mic.next = null; }   // a plucked string starts a little sharp, so the instruction waits until it has settled
   if(now - mic.at < 30) return; mic.at = now; if(now < hush){ mic.last = []; return; }
   mic.an.getFloatTimeDomainData(mic.x); let p = 0; for(const v of mic.x) p += v * v; p = Math.sqrt(p / 4096); if(p < .003){ mic.last = []; mic.low = p; return; }
   const r = mpm(mic.x, ctx.sampleRate, { fmin:80, fmax:800 }); if(!r || r.clarity < .9) return;
@@ -441,25 +513,41 @@ function listen(now){
   mic.low = now - mic.t0 < 300 ? p : Math.min(mic.low * 1.02, p); mic.heard = now; tread.classList.remove('old');
   const x = gx(Math.max(-GAUGE, Math.min(GAUGE, 100 * (mid(3) - OPEN[R.s])))).toFixed(1), y = (GT + 4 + (now - mic.t0) / LONG * (GB - GT - 8)).toFixed(1); mic.line.push(`${x},${y}`); live.setAttribute('points', mic.line.join(' ')); tip.setAttribute('cx', x); tip.setAttribute('cy', y);
   if(mic.to == null){ mic.nx = gx(c); for(const e of [tip, arrow]) e.style.display = ''; } mic.to = gx(c);
-  if(other){ mic.s = R.s; mic.shown = mic.next = null; say.textContent = ''; gauge.classList.remove('ok'); tnote.textContent = noteName(OPEN[R.s]); tstring.textContent = `string ${R.s}`; twant.textContent = `target ${hertz(OPEN[R.s]).toFixed(1)} Hz`; }
+  if(other){ mic.s = R.s; mic.shown = mic.next = null; tell(() => ''); gauge.classList.remove('ok'); tnote.textContent = noteName(OPEN[R.s]); tstring.textContent = `string ${R.s}`; twant.textContent = `target ${hertz(OPEN[R.s]).toFixed(1)} Hz`; }
   if(mic.shown == null || Math.abs(R.cents - mic.shown) > .8){                                                 // the number moves only when the pitch has
-    const n = mic.shown = Math.round(R.cents), k = turnFor(n), t = k === 'far' ? T.far(R.s, R.heard) : T[k]; tcents.textContent = `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n)} ${Math.abs(n) === 1 ? 'cent' : 'cents'}`; theard.textContent = `heard ${hertz(OPEN[R.s] + R.cents / 100).toFixed(1)} Hz`; if(t === say.textContent) mic.next = null; else if(!mic.next || mic.next[1] !== t){ mic.next = [k, t]; mic.since = now; }
+    const n = mic.shown = Math.round(R.cents), k = turnFor(n), t = () => k === 'far' ? T.far(R.s, R.heard) : T[k]; tcents.textContent = `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n)} ${Math.abs(n) === 1 ? 'cent' : 'cents'}`; theard.textContent = `heard ${hertz(OPEN[R.s] + R.cents / 100).toFixed(1)} Hz`; if(t() === say.textContent) mic.next = null; else if(!mic.next || mic.next[1]() !== t()){ mic.next = [k, t]; mic.since = now; }
   }
   hot([R.s]);
 }
-micB.addEventListener('click', () => micB.getAttribute('aria-pressed') === 'true' ? micOff() : micOn()); micFace(false);
+micB.addEventListener('click', () => micB.getAttribute('aria-pressed') === 'true' ? micOff() : micOn());
 for(const s of [0, ...ORDER]){ const b = button(s ? `${s}` : 'Any', () => { want = s; which.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s === s)); if(mic) blank(); }); b.dataset.s = s; b.setAttribute('aria-label', s ? `String ${s}, ${STRING[s]}` : 'Any string'); b.setAttribute('aria-pressed', !s); which.append(b); }
 document.addEventListener('visibilitychange', () => { if(document.hidden){ stop(); drop(); micOff(); closeCtx(); } });
 
 /* ---------- first steps, and the link ---------- */
-for(const [q, b, s] of W.path){ const li = el('li'), a = el('a', '', `<b>${b}</b><span>${s}</span><i aria-hidden="true">›</i>`); a.href = q; a.addEventListener('click', e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); lesson(readLink(q)); scrollTo(0, 0); }); li.append(a); $('path').append(li); }
+function steppers(){
+  $('path').replaceChildren(...W.path.map(([q, b, s]) => { const li = el('li'), a = el('a', '', `<b>${b}</b><span>${s}</span><i aria-hidden="true">›</i>`); a.href = writeLink({ ...readLink(q), v:st.v }); a.addEventListener('click', e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); lesson({ ...readLink(q), v:st.v }); scrollTo(0, 0); }); li.append(a); return li; }));
+}
 let gone = 0; function toast(t){ $('toast').textContent = t; clearTimeout(gone); gone = setTimeout(() => { $('toast').textContent = ''; }, 3500); }
 $('share').addEventListener('click', async () => {
   const url = location.href, title = 'Banjo lab';
   if(navigator.share){ try{ await navigator.share({ title, url }); return; }catch(e){ if(e.name === 'AbortError') return; } }
   try{ await navigator.clipboard.writeText(url); toast(W.copied); }catch(e){ toast(url); }
 });
-goFace(); lesson({ t:st.t });
+
+/* ---------- two styles of one page (David, 2027-01-01: "Maybe we should have different options for technical manual versus skeuomorphic-folk") ---------- */
+// The lesson, the address, the sound and the tuner are the same in both, so a change of style stops nothing. Folk lays a real
+// banjo behind the strings (js/banjo-folk.js) and swaps the words; the rest is colour and type, in the style sheet.
+const KEEP = 'backtrack-banjo-look', standing = [...document.querySelectorAll('[data-w]')].map(e => [e, e.innerHTML]), tints = [...document.querySelectorAll('meta[name=theme-color]')].map(m => [m, m.content]);
+let wood = null;
+function dress(v){
+  const folk = (st.v = v) === 'folk'; W = folk ? FOLK : WORDS; if(folk) document.documentElement.dataset.look = v; else delete document.documentElement.dataset.look;
+  if(folk){ folkType(); wood ??= drawBanjo(neck, put, { X, strings:ORDER }); }
+  for(const [e, own] of standing) e.innerHTML = W.page?.[e.dataset.w] ?? own; tints.forEach(([m, own], i) => { m.content = folk ? ['#F4EAD5', '#1A120C'][i] : own; });
+  $('look').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); tunerWords(); steppers(); held = '';
+}
+for(const [v, name] of [['', 'Manual'], ['folk', 'Folk']]){ const b = button(name, () => { if(st.v === v) return; try{ localStorage.setItem(KEEP, v || 'manual'); }catch(e){} dress(v); build(); }); b.dataset.v = v; $('look').append(b); }
+if(!st.v) try{ st.v = localStorage.getItem(KEEP) || ''; }catch(e){}
+goFace(); dress(st.v === 'folk' ? 'folk' : ''); lesson({ t:st.t });
 </script>
 </body>
 </html>

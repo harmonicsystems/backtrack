@@ -81,13 +81,14 @@ export function readLink(q){
   const p = new URLSearchParams(q), pick = (v, ok, d) => ok.includes(v) ? v : d, t = Math.round(+p.get('t'));
   const l = pick(p.get('l'), LESSONS.map(x => x[0]), 'tune'), s = pick(p.get('s'), SONGS.map(x => x.id), 'lou');
   return { l, c: pick(p.get('c'), [...Object.keys(CHORDS), ...(l === 'chords' ? ['scale'] : [])], 'G'), x: l === 'strum' ? pick(p.get('x'), CHANGES, '') : '',
-    p: pick(p.get('p'), STRUMS.map(x => x.id), 'four'), s, t: t >= TMIN && t <= TMAX ? t : l === 'songs' ? songOf(s).t : 60 };
+    p: pick(p.get('p'), STRUMS.map(x => x.id), 'four'), s, v: pick(p.get('v'), ['folk', 'manual'], ''), t: t >= TMIN && t <= TMAX ? t : l === 'songs' ? songOf(s).t : 60 };
 }
 export function writeLink(st){
   const q = [`l=${st.l}`];
   if(st.l === 'chords') q.push(`c=${st.c}`);
   if(st.l === 'strum') q.push(`p=${st.p}`, st.x ? `x=${st.x}` : `c=${st.c}`, `t=${st.t}`);
   if(st.l === 'songs') q.push(`s=${st.s}`, `p=${st.p}`, `t=${st.t}`);
+  if(st.v === 'folk') q.push('v=folk');
   return '?' + q.join('&');
 }
 
