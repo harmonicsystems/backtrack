@@ -16,11 +16,14 @@
 //   hide / show   the app went to the background and came back, with playing
 //   error   an uncaught error (at most 10 a launch)
 //   touch   one finger (or mouse) gesture: where, on what, how long and far, a slider's or dial's corrections (reach.js)
+//   turn    the phone was turned, on this page or one beside it (steady.js's notes, taken along at the next launch or on going to the
+//           background; `at` is when): how iOS left the page (found), what was put right (put), how it was 4.5 s later (left), frames a second, the first taps
 // A change also carries taps: { n, path }, the touches since the change before (how many taps it took).
 // No DOM besides the Usage panel and a few listeners; app.js supplies snap() and calls track().
 import { S, LAYERS, LAYERS_ON, DESK, DESK_ON } from './state.js';
 import { $, toast } from './ui.js';
 import { initReach, tapMark, takeTaps, touchStats, touchLines, layoutNow } from './reach.js';
+import { turns } from './steady.js';
 import { initUpload, upload, cfg as upCfg, setCfg as upSet, repoOk, uploading } from './upload.js';
 
 const DB = 'backtrack-usage', KEEP_DAYS = 400, DEV = 'backtrack-usage-device', COPIED = 'backtrack-usage-copied';
@@ -266,6 +269,7 @@ export function initUsage(h){
       const q = new URLSearchParams(location.search);
       track('open', { version, device: deviceName(), id: d.id, home: standalone(), shortcut: standalone() ? h.home() : undefined, link: q.get('p') || undefined,
         s: snap(), screen: `${screen.width}x${screen.height}`, L: layoutNow(), layers: LAYERS || undefined, desk: DESK || undefined, night: document.documentElement.dataset.theme === 'night', turn: !!document.documentElement.dataset.turn });
+      for(const n of turns()) track('turn', n);
     });
   prune();
   initReach(track);
@@ -277,7 +281,7 @@ export function initUsage(h){
     else if(b.dataset.lab) track('tap', { what: 'lab-' + b.dataset.lab, on: b.dataset.flag ? !new URL(location.href).searchParams.has(b.dataset.flag) : undefined });
     else track('tap', { what: b.id });
   }, true);
-  document.addEventListener('visibilitychange', () => track(document.visibilityState === 'visible' ? 'show' : 'hide', { playing: playingNow() }));
+  document.addEventListener('visibilitychange', () => { const on = document.visibilityState === 'visible'; if(!on) for(const n of turns()) track('turn', n); track(on ? 'show' : 'hide', { playing: playingNow() }); });
   addEventListener('error', e => { if(errors++ < 10) track('error', { msg: String(e.message).slice(0, 200), at: `${(e.filename || '').split('/').pop()}:${e.lineno}` }); });
   addEventListener('unhandledrejection', e => { if(errors++ < 10) track('error', { msg: String(e.reason && (e.reason.stack || e.reason.message) || e.reason).slice(0, 200) }); });
   // the panel
