@@ -70,7 +70,7 @@ export function initNoiseDesk(H){
   const root = el('section', 'desk ndesk'); root.id = 'ndesk'; root.setAttribute('aria-label', 'Noise');
   const tab = el('div', 'nhost'); tab.dataset.pane = 'noise';                // the Desk's Noise tab
   const card = el('div', 'dpanel ndesk ncard'), panels = el('div', 'npanels');
-  const rest = () => S.mode === 'noise', showing = () => rest() ? editing : store.space !== 'focus' && store.tab === 'noise';
+  const rest = () => S.mode === 'noise', showing = () => rest() ? editing : store.space === 'desk' && store.tab === 'noise';
   let editing = false;                                                       // Rest: the card is open in place of the circle
   const tabs = el('div', 'seg dtabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Noise');
   const send = (id, v, ev = 'change') => { const f = $(id); f.value = v; fire(f, ev); };

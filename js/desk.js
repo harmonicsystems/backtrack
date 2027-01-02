@@ -39,6 +39,9 @@ import { DTABS, MAX_TABS, shownTabs, toggleTab, moveTab, withNoise } from './dta
 import { createScope, drawScope, PAGE_BARS, PAGE_COLS } from './scope.js';
 import { createMeters, createKeys, drawMeters, drawLoud, drawKeys, noteName } from './meters.js';
 import { createRoll, drawRoll, ROLL_BARS, LAYERS as ROLL_LAYERS } from './roll.js';
+import { settings as askSettings } from './cards.js';
+import { initGate, gapShow } from './gate.js';
+import { gapView } from './gap.js';
 
 const KEY = 'backtrack-desk';
 // Hear (app.js): the same button as Setup ▸ Drone's, so one handler and one look
@@ -1139,11 +1142,12 @@ const beatsStopped = () => S.sound === 'click' ? meterOf(S.meter, S.group).beats
 //      upward: where you are (Desk, building the accompaniment · Focus, playing along · Rest, noise alone) and what ⋯
 //      had. Desk ↔ Focus keeps the playback, the bar and every setting; Rest is Noise mode, so what plays stops.
 //      `nav` is filled in by initDesk. ----
-const nav = { go(){}, editTabs(){}, openOut(){}, open(){} };
-const placeNow = () => S.mode === 'noise' ? 'rest' : store.space === 'focus' ? 'focus' : 'desk';
+const nav = { go(){}, editTabs(){}, openOut(){}, open(){} }, SPACES = ['desk', 'focus', 'gap'];   // (Rest is a mode, not one of these)
+const placeNow = () => S.mode === 'noise' ? 'rest' : SPACES.includes(store.space) ? store.space : 'desk';
 const VICONS = {
   desk:'<path d="M5 3v14M10 3v14M15 3v14"/><circle cx="5" cy="12" r="1.9"/><circle cx="10" cy="7" r="1.9"/><circle cx="15" cy="13" r="1.9"/>',
   focus:'<circle cx="10" cy="10" r="7"/><path d="M10 10V5.5"/>',
+  gap:'<path d="M5 3v4M5 13v4M10 3v14M15 3v4M15 13v4"/>',
   rest:'<path d="M16.5 12A7 7 0 0 1 8 3.5a7 7 0 1 0 8.5 8.5z"/>',
   night:'<circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7 6 6M14 14l1.3 1.3M4.7 15.3 6 14M14 6l1.3-1.3"/>',
   turn:'<rect x="3" y="6" width="14" height="8" rx="1.6"/>',
@@ -1156,7 +1160,7 @@ const VICONS = {
 const vicon = k => `<svg viewBox="0 0 20 20" aria-hidden="true">${VICONS[k]}</svg>`;
 function viewMenu(id){
   const b = el('button', 'dbtn dview lift'), m = el('div', 'dmenu dvmenu lift');
-  b.type = 'button'; b.id = id; b.setAttribute('aria-label', 'Desk, Focus, Rest, Night and more'); b.setAttribute('aria-expanded', 'false');
+  b.type = 'button'; b.id = id; b.setAttribute('aria-label', 'Desk, Focus, Gap, Rest, Night and more'); b.setAttribute('aria-expanded', 'false');
   m.hidden = true; m.id = id + '-menu'; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'Where to, and more'); b.setAttribute('aria-controls', m.id);
   const open = on => { if(on) sync(); m.hidden = !on; b.setAttribute('aria-expanded', on); lift(b.closest('.dstrip, .restbar'), on); if(on) fit(); else b.classList.remove('tied'); };
   // it rises straight out of its button; on a screen too short for that it comes down over the button rather than run off the top
@@ -1165,7 +1169,7 @@ function viewMenu(id){
     b.classList.toggle('tied', tied); corners(m, tied ? b.offsetLeft - m.offsetLeft : null, b.offsetWidth); };
   const item = (k, name, note, act) => { const x = el('button', 'dmitem'), n = el('small', null, note); x.type = 'button'; x.id = `${id}-${k}`; x.innerHTML = vicon(k); x.append(el('span', null, name), n);
     x.addEventListener('click', () => { open(false); act(); }); m.append(x); return { x, n, note }; };
-  const places = [['desk', 'Desk', 'build it'], ['focus', 'Focus', 'chords, beat'], ['rest', 'Rest', 'noise only']].map(([k, n, w]) => [k, item(k, n, w, () => nav.go(k))]);
+  const places = [['desk', 'Desk', 'build it'], ['focus', 'Focus', 'chords, beat'], ['gap', 'Gap', 'a question'], ['rest', 'Rest', 'noise only']].map(([k, n, w]) => [k, item(k, n, w, () => nav.go(k))]);
   m.append(el('hr'));
   const sw = ['night', 'turn'].map(k => [k, item(k, k === 'night' ? 'Night' : 'Turn sideways', '', () => $(k).click())]);
   const desk = [item('out', 'What you hear', '', () => { track('desk', { what:'tab', tab:'out', via:'more' }); nav.openOut(); }),
@@ -1396,8 +1400,10 @@ export function initDesk(){
   const open = nav.open = t => { if(store.space !== 'desk') setSpace('desk'); showTab(t); }, openOut = nav.openOut = () => open('out');
   const head = headLine(), dline = chordLine('desk-chords'), focus = focusView(), fhead = headLine();
   focus.node.prepend(fhead.node);
+  store.ask = askSettings(store.ask); initGate(store.ask, keepStore);
+  const gap = gapView({ el, ask:store.ask, keep:keepStore, track });
   root.append(panels);   // the tabs, what plays and its chords go in the strip: the tabs by the thumb, the source together
-  const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; refresh(); loop(); };
+  const setSpace = k => { store.space = k; keepStore(); document.body.dataset.space = k; root.hidden = k !== 'desk'; focus.node.hidden = k !== 'focus'; gap.node.hidden = k !== 'gap'; refresh(); loop(); };
   nav.go = k => { if(k === placeNow()) return; track('desk', { what:'space', tab:k });
     const mode = k === 'rest' ? 'noise' : 'groove';
     if(S.mode !== mode) document.dispatchEvent(new CustomEvent('deskmode', { detail:mode }));   // (app.js: stops what plays, then switches)
@@ -1408,7 +1414,7 @@ export function initDesk(){
   const noise = initNoiseDesk({ el, fire, clamp, mirrorSel, mirrorChips, proxy, pad, channel, store, keepStore, track, fill, viewMenu, fxRow });
   panels.insertBefore(noise.tab, mix);
   const status = statusBar({ el, mirrorChips, fire, store, keepStore, track, openFx: () => { if(store.space !== 'desk') setSpace('desk'); showTab('tape'); } });
-  $('thumbs').before(root, focus.node, noise.root); document.querySelector('.wrap').prepend(status.node);
+  $('thumbs').before(root, focus.node, gap.node, noise.root); document.querySelector('.wrap').prepend(status.node);
   $('thumbs').after(st.node, noise.bar);
   $('bquick').after(full.node);
   out.onOpen(openOut);
@@ -1423,12 +1429,12 @@ export function initDesk(){
     if(store.space === 'desk' && store.tab === 'drum') drum.frame(w);
     if(store.space === 'desk' && !editing && lines[store.tab]) lines[store.tab].frame(w, R);
     if(store.space === 'desk' && store.tab === 'mix' && !editing) meter.frame(!!w); else meter.rest();
-    if(store.space === 'focus') focus.frame(w, R, pos);
+    if(store.space === 'focus') focus.frame(w, R, pos); else if(store.space === 'gap') gap.frame(w, R);
     if(w) out.frame(w, R);
     const bar = w ? w.bar : 0, r = roundAt(bar, R); dline.draw(r, w && bar >= 0 ? chipAt(r, bar - r.start) : 0); };
   let fr = 0;
   const loop = () => { if(fr) return; const step = () => { fr = 0; if(document.hidden || S.mode !== 'groove') return; chords(); if(running()) fr = requestAnimationFrame(step); }; fr = requestAnimationFrame(step); };
-  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, lines.bass.sync, lines.arp.sync, out.sync, status.sync, head.sync, fhead.sync, chords, loop, noise.sync];
+  const syncs = [st.sync, full.sync, ...chans.map(c => c.sync), tape.sync, drone.sync, vowel.sync, cpad.sync, drum.sync, lines.bass.sync, lines.arp.sync, out.sync, status.sync, head.sync, fhead.sync, () => gapShow(placeNow() === 'gap'), gap.sync, chords, loop, noise.sync];   // (gapShow: the layers drop out only while the Gap is the place, Rest is not)
   let raf = 0;
   // Rest has no solo and the noise is all there is: arriving there, nothing of the Mixer's keeps it silent
   let was = '';
@@ -1438,5 +1444,5 @@ export function initDesk(){
   const soon = () => { if(!raf) raf = requestAnimationFrame(refresh); };
   for(const ev of ['input', 'change', 'click']) document.addEventListener(ev, soon, true);
   setInterval(() => { if(!document.hidden) soon(); }, 1000);
-  setSpace(store.space === 'focus' ? 'focus' : 'desk');   // (draws everything)
+  setSpace(SPACES.includes(store.space) ? store.space : 'desk');   // (draws everything)
 }

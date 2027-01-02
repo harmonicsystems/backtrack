@@ -834,9 +834,9 @@ body:not([data-mode="groove"]) .lstack{display:none}
 :root[data-theme="night"]{--ch-click:#9A3327; --ch-beat:#F06A55; --ch-bass:#B8432F; --ch-drone:#C9372B; --ch-arp:#E85A48; --lg-nl:#D4503C; --lg-ko:#A8382A; --lg-tr:#F08070; --lg-ja:#C24A3A; --lg-fi:#E07462; --lg-zh:#B5402F; --lg-yue:#E8806C; --lg-wuu:#9E2F24; --lg-ru:#C85A45}
 :root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{grid-template-columns:minmax(0, 1fr); align-content:start; gap:var(--sp-2); padding-bottom:0}
 body.desk:is([data-mode="groove"], [data-mode="noise"]) :is(#quick, #thumbs, #code), body.desk[data-mode="groove"] :is(.stage, .guide), body[data-redit] :is(.stage, .guide){display:none}   /* (Rest keeps the circle until its editor opens) */
-body:not([data-mode="groove"]) :is(#desk, #dstrip, #dfull, .focus){display:none}
+body:not([data-mode="groove"]) :is(#desk, #dstrip, #dfull, .focus, .gap){display:none}
 body:not([data-mode="noise"]) :is(#ndesk, #restbar){display:none}
-:root[data-turn] :is(.desk, .dstrip, .focus, .restbar){grid-column:2}
+:root[data-turn] :is(.desk, .dstrip, .focus, .gap, .restbar){grid-column:2}
 :root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{display:flex; flex-direction:column; min-height:100dvh; padding-top:max(12px, env(safe-area-inset-top))}
 :root:not([data-turn]).homeapp body.desk:is([data-mode="groove"], [data-mode="noise"]) .wrap{padding-top:calc(env(safe-area-inset-top) + 14px)}   /* a home-screen app: iOS blurs a band just under the status bar */
 :root:not([data-turn]) body.desk:is([data-mode="groove"], [data-mode="noise"]) .dstrip{margin-top:auto}
@@ -1249,6 +1249,44 @@ body:not([data-mode="groove"]) .fxbar{display:none}
 .dgo .st, .dgo[data-run="true"] .pl{display:none}
 .dgo[data-run="true"] .st{display:inline}
 body.desk[data-running="true"] .thumbs{opacity:1}
+/* ---- The Gap (gap.js, 2027-01-01, David chose "In the gap: card chooses"): the layers run down the screen as streams, the
+   one that stays opens into the question's card. The picture takes what height is left (the canvas is drawn to its box);
+   the strip stays, without its tabs and its chords (they'd answer "Which chord are you in now?"). ---- */
+.gap{user-select:none; -webkit-user-select:none}
+body.desk[data-mode="groove"] .gap{flex:1 0 auto; display:flex; flex-direction:column; container:gap / inline-size}
+.gcol{flex:1 0 auto; display:flex; flex-direction:column; gap:10px; min-width:0}
+.gap[hidden], .gap [hidden]{display:none !important}
+.gwords{margin:2px 0 0; font-size:21px; line-height:1.2; letter-spacing:-.01em} .gwords b{display:block; font-weight:700; min-height:1.2em}
+.gpic{position:relative; flex:1 1 0; min-height:220px; max-height:640px}
+.gpic canvas{position:absolute; left:0; top:44px; width:100%; height:calc(100% - 44px)}
+.glane{position:absolute; top:0; height:var(--down, 44px); min-width:0; padding:0; border:0; background:none; color:var(--text); font:inherit; text-align:center; cursor:pointer; overflow:hidden; white-space:nowrap; -webkit-tap-highlight-color:transparent; touch-action:manipulation; display:flex; flex-direction:column; justify-content:flex-start}
+.glane b, .glane small{line-height:20px} .glane b{font-weight:700} .glane small{font-size:12.5px; font-weight:600; line-height:16px; min-height:16px; color:var(--lc)}
+.glane:focus-visible{outline:2px solid var(--primary); outline-offset:-2px; border-radius:12px}
+.gmark{position:absolute; top:44px; left:0; right:0; height:0; pointer-events:none; will-change:transform} .gmark::before, .gmark::after{content:''; position:absolute; top:-7px; border:solid transparent; border-width:7px 0 7px 11px; border-left-color:var(--text)}
+.gmark::before{left:-14px} .gmark::after{right:-14px; transform:scaleX(-1)}
+.gq{position:absolute; left:0; right:0; display:grid; place-items:center; padding:0 22px; border:0; border-radius:20px; background:none; color:var(--on-primary); font:inherit; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:opacity .12s ease-out}
+.gq span{display:block; width:100%; font-weight:700; line-height:1.18; letter-spacing:-.015em; text-wrap:balance} .gq[data-tone="none"]{color:var(--text)} .gq[data-tone="night"]{color:#F07A66}
+.gq[data-down]{opacity:0; pointer-events:none} .gq:focus-visible{outline:2px solid var(--text); outline-offset:-5px}
+.gctl{display:flex; gap:8px; align-items:stretch}
+.gbtn{min-height:46px; padding:0 13px; border:var(--border-w) solid var(--border-color); border-radius:13px; background:var(--surface); color:var(--text); font:inherit; font-size:15px; font-weight:600; white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation}
+.gbtn[aria-pressed="true"]{background:var(--primary-soft); color:var(--primary-strong); border-color:color-mix(in srgb, var(--primary) 45%, transparent)}
+.glen{flex:1 1 0; min-width:0; max-width:190px; margin-left:auto; align-items:center; grid-auto-columns:minmax(0, 1fr)} .glen button{min-height:40px; padding:0} .glen small{font-size:12.5px; color:var(--text-muted); text-align:center}
+.gread{display:inline-flex; align-items:center; gap:8px} .gvi{display:inline-flex} .gvi svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.glev{flex:1 1 0; min-width:0} #gap-more{margin-left:auto}
+body[data-space="gap"] #dstrip > :is(.dtabs, .dprog){display:none}
+/* A phone on its side, and Turn: the picture on the left, the words and the controls beside it, the strip on one line.
+   The full-screen picture never covers this place: it is one. */
+body[data-mode="groove"][data-space="gap"] .beats{display:none !important}
+body.desk[data-mode="groove"][data-space="gap"] #dstrip{display:flex; flex-wrap:wrap; gap:8px 12px} body[data-space="gap"] #dstrip > *{flex:1 0 100%; min-width:0; max-width:100%}
+:root[data-turn] body.desk[data-mode="groove"][data-space="gap"] .wrap{display:flex; flex-direction:column; align-items:stretch; gap:var(--sp-2); min-height:100%; padding-block:12px 0}
+@media (orientation:landscape) and (max-height:520px){ body.desk[data-mode="groove"][data-space="gap"] .wrap{max-width:900px} }
+@container dstrip (min-width:600px){ body[data-space="gap"] #dstrip > .drow{flex:1 1 0; gap:10px} body[data-space="gap"] #dstrip > :is(.dhead, .dscopes){display:none} }
+@container gap (max-width:330px){ .glen small{display:none} .gbtn{padding:0 11px} }
+@container gap (min-width:600px){
+  .gcol{display:grid; grid-template:1fr auto auto auto / minmax(0, 1fr) 134px 134px; gap:10px} .gctl{display:contents}
+  .gpic{grid-area:1 / 1 / -1 / 2; margin-right:18px; min-height:200px} .gwords{grid-area:1 / 2 / 2 / 4}
+  .glen{max-width:none; margin:0; width:auto} #gap-more{margin:0; grid-area:3 / 3} .glen{grid-area:3 / 2} .gread{grid-area:4 / 2; justify-content:center} .glev{grid-area:4 / 3}
+}
 /* ---- The noise editor (ndesk.js): one card, in the Desk's Noise tab and in Rest. Its top is the sound's name (the library
    opens from it), a heart and, under a groove, its switch; then Sound | EQ | Pace | (Rest: Mixer) | Timer. Teal is Noise's
    layer colour; a cover's colours are the noise colours (--nc-…), reds in Night. ---- */
