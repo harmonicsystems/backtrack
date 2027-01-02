@@ -21,6 +21,7 @@
 function folkType(){ if(document.getElementById('folktype')) return; const l = document.createElement('link'); l.id = 'folktype'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Besley:wght@600;700;800&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap'; document.head.append(l); }
 try{ const d = document.documentElement.dataset; if(localStorage.getItem('backtrack-night')) d.theme = 'night'; if((new URLSearchParams(location.search).get('v') || localStorage.getItem('backtrack-banjo-look')) === 'folk'){ d.look = 'folk'; folkType(); } }catch(e){}
 </script>
+<script type="module" src="js/steady.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -114,7 +115,7 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 .sec .path{ list-style:none; margin:10px 0 0; padding:0; counter-reset:n; } .path li + li{ margin:0; } .path a{ display:grid; grid-template-columns:30px 1fr auto; gap:0 8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); text-decoration:none; color:var(--text); } .path a::before{ counter-increment:n; content:counter(n); font-size:22px; font-weight:600; color:var(--primary); grid-row:span 2; } .path b{ display:block; } .path span{ grid-column:2; font-size:15px; color:var(--text-muted); text-wrap:pretty; } .path i{ grid-column:3; grid-row:1 / span 2; font-style:normal; color:var(--text-muted); font-size:20px; }
 /* ---------- the music stand: the neck close enough to show only the frets these chords use, and all the rest as large as the screen allows ----------
    Sizes are parts of the stand itself, inside the phone's notch and home bar. --n the neck at its tallest, --k the chord, --t what comes next, --w the words, --a the strum's arrows. */
-#stand{ position:fixed; inset:0; z-index:10; container-type:size; overflow:hidden; background:var(--bg); cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none; padding:max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+#stand{ position:absolute; inset:0 0 auto; height:100vh; height:100dvh; container-type:size; overflow:hidden; background:var(--bg); cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none; padding:max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .sg{ --n:42cqw; --k:min(30cqh, 15cqw); --t:min(8cqh, 3.8cqw); --w:min(9.4cqh, 4.6cqw); --a:min(7.4cqh, 3.4cqw); height:100cqh; display:grid; gap:2.6cqh 3cqw; grid-template:"neck bar" auto "neck now" minmax(0, 1fr) "neck beat" auto "text text" auto / minmax(0, 54fr) minmax(0, 46fr); }
 [data-l=strum] .sg{ --a:min(14cqh, 6cqw); grid-template-areas:"neck bar" "neck now" "neck text" "beat beat"; }
 @container (max-aspect-ratio: 1 / 1){
@@ -271,6 +272,7 @@ import { OPEN, ORDER, STRING, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, stro
 import { WORDS, FOLK } from './js/banjo-words.js';
 import { drawBanjo } from './js/banjo-folk.js';
 import { mpm } from './js/pitch.js';
+import { turned } from './js/steady.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if(cls) e.className = cls; if(html != null) e.innerHTML = html; if(tag === 'button') e.type = 'button'; return e; };   // (only this page's own text)
@@ -325,7 +327,7 @@ function at(n){                                                       // slot n 
 }
 let run = null, timer = 0, frame = 0;
 function start(){
-  stop(); drop(); micOff(); const c = engine(); run = { n:-8, t:c.currentTime + .12, seen:[], bus:c.createGain() }; run.bus.connect(out); goFace(); ahead(); timer = setInterval(ahead, 25); frame = requestAnimationFrame(watch); awake(true); if(side.matches) raise('side');
+  stop(); drop(); micOff(); const c = engine(); run = { n:-8, t:c.currentTime + .12, seen:[], bus:c.createGain() }; run.bus.connect(out); goFace(); ahead(); timer = setInterval(ahead, 25); frame = requestAnimationFrame(watch); awake(true); if(run && side.matches) raise('side');
 }
 function ahead(){
   const c = ctx; if(!run || !c) return; if(c.state === 'interrupted' || c.state === 'closed') return stop();
@@ -431,17 +433,17 @@ function still(){
 // strum are the page's own, moved here and back, so there is nothing to keep in step. A tap anywhere starts and stops. It opens from its
 // button, and by itself when something plays on a phone held sideways; turning that phone upright closes it again.
 const [stand, sgo, sname, sthen, sneck, sbeat, stext] = ['stand', 'sgo', 'sname', 'sthen', 'sneck', 'sbeat', 'stext'].map($), page = document.querySelector('.page'), stage = neck.parentNode, place = document.createComment(''), side = matchMedia('(orientation: landscape) and (max-height: 520px)');
-let why = '', from = null, top0 = 0, seen = null, verses = [];
+let why = '', from = null, top0 = 0, up0 = null, seen = null, verses = [];      // top0: where the page was scrolled to. up0: the same, while the phone was still upright
 function raise(by){
-  if(!stand.hidden || (st.l !== 'strum' && st.l !== 'songs')) return; why = by; from = document.activeElement; top0 = scrollY; stand.setAttribute('aria-label', W.stand.open);
+  if(!stand.hidden || (st.l !== 'strum' && st.l !== 'songs')) return; why = by; from = document.activeElement; top0 = scrollY; up0 = null; stand.setAttribute('aria-label', W.stand.open);
   beat.replaceWith(place); sbeat.append(beat); sneck.append(neck); neck.setAttribute('viewBox', '86 5 236 125'); neck.setAttribute('preserveAspectRatio', 'xMidYMin');   // (the nut and two frets; more of the neck where there's room)
   const S = st.l === 'songs' && songOf(st.s), R = row(); verses = S ? versesOf(S) : [];
   if(S){ const all = [...new Set(verses.map(verse))].map(h => `<p class="gh" aria-hidden="true">${h}</p>`).join(''); stext.innerHTML = `<div class="stack"><p></p>${all}</div>`.repeat(2); }   // each line keeps the room of the longest
   else stext.innerHTML = R.length > 1 ? `<p class="seq">${R.map(c => `<b class="${c}">${c}</b>`).join('')}</p>` : '';
-  stand.hidden = false; page.inert = true; document.documentElement.style.overflow = 'hidden'; standFace(); large(run && seen); sgo.focus({ preventScroll:true });
+  stand.hidden = false; page.hidden = true; standFace(); large(run && seen); sgo.focus({ preventScroll:true });
 }
 function lower(){
-  if(stand.hidden) return; stand.hidden = true; page.inert = false; document.documentElement.style.overflow = '';
+  if(stand.hidden) return; stand.hidden = true; page.hidden = false;
   place.replaceWith(beat); stage.append(neck); neck.setAttribute('viewBox', `0 0 ${NW} ${NH}`); neck.removeAttribute('preserveAspectRatio'); scrollTo(0, top0); (from?.isConnected && from !== document.body ? from : go).focus({ preventScroll:true });
 }
 const verse = line => line.map(w => `<span class="w ${w.chord}" data-at="${w.bar} ${w.half}">${w.say ? `<b>${w.chord}</b>` : ''}${w.words}</span>`).join(' ');
@@ -462,7 +464,7 @@ const nudge = d => { speed(st.t + d); face(); };
 stand.addEventListener('click', e => { if(!e.target.closest('.sbar') || e.target.closest('#sgo')) run ? stop() : start(); });
 $('open').addEventListener('click', () => raise('you')); $('sx').addEventListener('click', lower); $('sslow').addEventListener('click', () => nudge(-4)); $('sfast').addEventListener('click', () => nudge(4));
 addEventListener('keydown', e => { if(e.key === 'Escape') lower(); });
-side.addEventListener('change', () => { if(!side.matches){ if(why === 'side') lower(); } else if(run) raise('side'); });
+turned(y => { if(!side.matches){ if(why === 'side'){ top0 = up0 ?? top0; lower(); } } else if(run && stand.hidden){ raise('side'); up0 = y; } });      // only once the turn is over: iOS expects the page to hold still meanwhile
 
 /* ---------- pieces the lessons share ---------- */
 let sync = [];                                                        // what follows a setting, so a lesson isn't built again for each tap
