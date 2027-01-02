@@ -17,7 +17,7 @@ export const WORDS = [
   ['clave', 'Clave', 'A two-part pattern of five hits that Afro-Cuban music is built around. Also the pair of wooden sticks that play it.', 'synco.3'],
   ['click', 'Click', 'A metronome: a plain tick on the beat to play along with.', 'tempo.1', 1],
   ['compression', 'Compression', 'Evening out loud and quiet, so a recording holds together. Not the same as making a file smaller.', ''],
-  ['consonance', 'Consonance and dissonance', 'Notes that seem to agree, and notes that rub. Where one becomes the other depends on the ear and the culture.', 'intervals.4'],
+  ['consonance', 'Consonance and dissonance', 'Notes that sound stable together, and notes that sound tense together. Where one becomes the other depends on the ear and the culture.', 'intervals.4'],
   ['decibel', 'Decibel (dB)', 'A measure of sound level. Ten more decibels is heard as roughly twice as loud.', 'loud.1'],
   ['delay', 'Delay', 'An effect that repeats a sound a moment later, often in time with the beat.', ''],
   ['desk', 'Desk', 'BackTrack’s control room: a mixer, chords, drums and vowels, with a play button always within reach.', '', 1],

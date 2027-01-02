@@ -1,7 +1,8 @@
 // The banjo: the lab (js/banjo.js; banjo-lab.html) and the app's chord boxes (js/fret.js): node --test tools/test-banjo.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OPEN, ORDER, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, CHANGES, SONGS, chordAt, tuneOf, fretOn, midiOn, noteName, readString, LESSONS, readLink, writeLink, pluck } from '../js/banjo.js';
+import { OPEN, ORDER, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, CHANGES, SONGS, chordAt, tuneOf, fretOn, midiOn, noteName, pitchName, hertz, readString, turnFor, GAUGE, gaugeAt, LESSONS, readLink, writeLink, pluck } from '../js/banjo.js';
+import { WORDS, fingers } from '../js/banjo-words.js';
 import { mpm } from '../js/pitch.js';
 globalThis.location = { search:'' }; globalThis.localStorage = { getItem: () => null, setItem(){}, removeItem(){} };
 const { TUNES, parseStrings, stringsText, shapes, tuneOf: tuningOf } = await import('../js/fret.js');
@@ -13,18 +14,19 @@ test('the three chords: their notes, and a finger for every fret held', () => {
     fr.forEach((f, i) => assert.equal(f > 0, fg[i] > 0, c)); assert.equal(new Set(used).size, used.length, c); assert.equal(fretOn(c, 5), 0); }
   assert.deepEqual(SCALE.map(([s, f]) => OPEN[s] + f), [55, 57, 59, 60, 62, 64, 66, 67]);                                // G major, up to the short string
 });
-test('two strings together: nine pairs, one rubs, and it falls into the G chord', () => {
+test('two strings together: nine intervals, one of them dissonant, and it resolves into the G chord', () => {
   const all = Object.keys(CHORDS).flatMap(c => PAIRS.map(p => ({ c, p, ...pairOf(c, p) })));
-  assert.equal(all.length, 9); assert.deepEqual(all.filter(x => x.how === 'rub').map(x => [x.c, x.p]), [['D7', [2, 1]]]);
+  assert.equal(all.length, 9); assert.deepEqual(all.filter(x => !x.consonant).map(x => [x.c, x.p, x.name]), [['D7', [2, 1], 'major 2nd']]);
   for(const { lo, hi, x, y } of all) assert.ok(Math.abs(1200 * Math.log2(y / x) - 100 * (hi - lo)) < 17, `${x}:${y}`);  // the ratio each distance stands for
   assert.deepEqual([3, 2].map(s => `${noteName(midiOn('D7', s))}→${noteName(midiOn('G', s))}`), ['A→G', 'C→B']);
 });
 test('the strum: down on the numbers across all five, up on the “and”s across the long four', () => {
   assert.deepEqual(strumNotes('D', 'C').map(n => n.s), [5, 4, 3, 2, 1]); assert.deepEqual(strumNotes('U', 'C').map(n => n.s), [1, 2, 3, 4]); assert.deepEqual(STROKE['.'], []);
+  assert.deepEqual(strumNotes('D', 'open').map(n => n.midi), ORDER.map(s => OPEN[s]));                                     // before any chord: the open strings (v160's first button threw here)
   for(const { id, p } of STRUMS){ assert.match(p, /^([D.][U.]){4}$/, id); assert.equal(strokesIn(id, 'G'), p);
     assert.match(strokesIn(id, 'D7/G').slice(4), /[DU]/, `${id}: a second chord is always heard`); }
   assert.equal(strokesIn('one', 'D7/G'), 'D...D...'); assert.equal(strokesIn('back', 'D7/G'), '..D...D.');
-  for(const [id] of CHANGES) for(const c of id.split('-')) assert.ok(CHORDS[c], id);
+  for(const id of CHANGES) for(const c of id.split('-')) assert.ok(CHORDS[c], id);
 });
 test('the songs: four beats to a bar, chords everyone has, home at both ends, a tune in the key', () => {
   const G = new Set([7, 9, 11, 0, 2, 4, 6]);
@@ -34,10 +36,20 @@ test('the songs: four beats to a bar, chords everyone has, home at both ends, a 
     assert.equal(chordAt(ch[0], 0), 'G', s.id); assert.equal(chordAt(ch.at(-1), 7), 'G', s.id); assert.equal(s.bars.length % s.cols, 0, s.id); }
   assert.equal(SONGS.find(s => s.id === 'saints').bars.length, 16);
 });
-test('the tuner names the string, the way to turn, and a string that’s far off', () => {
-  for(const s of ORDER){ const r = readString(OPEN[s] + .03); assert.equal(r.s, s); assert.ok(r.ok); }
-  assert.match(readString(50 - .2).say, /little low/); assert.match(readString(50 + .2).say, /little high/); assert.match(readString(59 - .9, 2).say, /^Low/); assert.match(readString(60, 2).say, /^High/);
-  assert.match(readString(55, 2).say, /sounds like G.*string 2/);
+test('the tuner: the string, the cents, what to do about them, and a scale that is finest in the middle', () => {
+  for(const s of ORDER){ const r = readString(OPEN[s] + .02); assert.equal(r.s, s); assert.ok(Math.abs(r.cents - 2) < 1e-9); assert.equal(turnFor(r.cents), 'ok'); }
+  assert.deepEqual([0, 3, -3, 4, -4, 20, -20, 21, -21, 350, -351].map(turnFor), ['ok', 'ok', 'ok', 'bitSharp', 'bitFlat', 'bitSharp', 'bitFlat', 'sharp', 'flat', 'sharp', 'far']);
+  assert.deepEqual(readString(55, 2), { s:2, cents:-400, heard:'G' }); assert.match(WORDS.tuner.far(2, 'G'), /sounds like G, far from B.*string 2/);
+  assert.deepEqual([-999, -GAUGE, 0, GAUGE, 999].map(gaugeAt), [-1, -1, 0, 1, 1]); for(let c = 1; c <= GAUGE; c++){ assert.equal(gaugeAt(-c), -gaugeAt(c)); assert.ok(gaugeAt(c) > gaugeAt(c - 1)); } assert.ok(gaugeAt(1) > 5 * (1 - gaugeAt(GAUGE - 1)));
+  assert.deepEqual(ORDER.map(s => [pitchName(OPEN[s]), Math.round(hertz(OPEN[s]))].join(' ')), ['G4 392', 'D3 147', 'G3 196', 'B3 247', 'D4 294']);
+});
+test('the words: something to say about every chord, strum, change, song and step, in terms a musician knows', () => {
+  for(const c in CHORDS){ assert.ok(WORDS.chord[c] && WORDS.numeral[c], c); } for(const { id } of STRUMS) assert.equal(WORDS.strum[id].length, 2, id); for(const x of CHANGES) assert.ok(WORDS.change[x], x); for(const { id } of SONGS) assert.ok(WORDS.song[id], id);
+  for(const k of ['ok', 'bitFlat', 'bitSharp', 'flat', 'sharp']) assert.ok(WORDS.tuner[k], k); assert.equal(WORDS.resolve.say.length, WORDS.resolve.go.length);
+  assert.equal(fingers('C'), 'Index: string 2, fret 1. Middle: string 4, fret 2. Ring: string 1, fret 2.'); assert.equal(fingers('D7'), 'Index: string 2, fret 1. Middle: string 3, fret 2.');
+  for(const [q, name] of WORDS.path) assert.equal(writeLink(readLink(q)), q, name);                                         // each first step's address is one the page writes itself
+  const text = []; (function walk(x){ if(typeof x === 'string') text.push(x); else if(typeof x === 'function') text.push(String(x)); else if(x) Object.values(x).forEach(walk); })(WORDS); assert.ok(text.length > 50);
+  for(const t of text) assert.doesNotMatch(t, /\brubs?\b|\bshak(e|es|ing)\b|\bsweet\b|\bhome\b/i);                            // (David, 2027-01-01: "The rub and shakes language isn't familiar to me")
 });
 test('the address holds the lesson, and nonsense falls back to the first step', () => {
   for(const q of ['?l=tune', '?l=chords&c=D7', '?l=chords&c=scale', '?l=strum&p=ddu&x=G-C&t=72', '?l=strum&p=half&c=C&t=60', '?l=songs&s=saints&p=one&t=100']){ const st = readLink(q); assert.equal(writeLink(st), q); assert.deepEqual(readLink(writeLink(st)), st); }
