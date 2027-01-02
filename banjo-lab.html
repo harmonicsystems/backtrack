@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Banjo lab</title>
-<meta name="description" content="First steps on the five-string banjo: the strings, tuning up, three chords, a strum, and three songs to play along with.">
+<meta name="description" content="The five-string banjo in open G: tuning, three chords, strumming, and three songs to play along with.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Banjo lab">
-<meta property="og:description" content="First steps on the five-string banjo: tune up, strum three chords, play three songs.">
+<meta property="og:description" content="The five-string banjo in open G: tuning, three chords, strumming, and three songs.">
 <meta property="og:image" content="https://harmonicsystems.github.io/backtrack/icons/banjo-lab-card.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A banjo neck with fingers on a D7 chord, and the words Banjo lab">
+<meta property="og:image:alt" content="A diagram of a banjo neck with the finger positions for D7, and the words Banjo lab">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
@@ -23,7 +23,7 @@
 <style>
 /* The app's tokens (as vowel-lab.html). --home, --away, --pull: G, C and D7, wherever they show; each also carries its name. */
 :root{
-  color-scheme:light dark; --font:'Inter',system-ui,-apple-system,sans-serif;
+  color-scheme:light dark; --font:'Inter',system-ui,-apple-system,sans-serif; --roman:Georgia,'Times New Roman',serif;   /* (roman numerals: in Inter the I is a bare bar) */
   --primary:#326AB2; --primary-soft:#EAF0F6; --on-primary:#FFFFFF;
   --bg:#FBFBFC; --bg-raised:#F3F4F6; --surface:#FFFFFF; --text:#212426; --text-muted:#62676E; --line:#DADCDF;
   --home:#295C9E; --away:#1B6F53; --pull:#B03A2D;
@@ -71,27 +71,37 @@ p{ margin:0; text-wrap:pretty; } .muted{ color:var(--text-muted); } .small{ font
 #neck .nn{ font-size:20px; font-weight:700; fill:var(--text); } #neck .o{ fill:none; stroke:var(--text-muted); stroke-width:2; }
 #neck .dot{ fill:var(--c); } #neck .dt{ font-size:18px; font-weight:700; fill:var(--surface); } #neck .ghost{ fill:none; stroke:var(--c); stroke-width:2; stroke-dasharray:4 4; }
 #neck .sd{ fill:var(--surface); stroke:var(--text-muted); stroke-width:2; } #neck .st{ font-size:16px; font-weight:600; fill:var(--text); } #neck .on .sd{ fill:var(--home); stroke:var(--home); } #neck .on .st{ fill:var(--surface); }
-#neck .name{ font-size:38px; font-weight:700; fill:var(--c); } #neck .job{ font-size:15px; fill:var(--text-muted); } #neck .count{ font-size:54px; font-weight:600; fill:var(--text); } #neck .next{ font-size:16px; font-weight:600; fill:var(--c); }
+#neck .name{ font-size:38px; font-weight:700; fill:var(--c); } #neck .job{ font-size:15px; fill:var(--text-muted); } #neck .rn{ font:600 17px var(--roman); } #neck .count{ font-size:54px; font-weight:600; fill:var(--text); } #neck .next{ font-size:16px; font-weight:600; fill:var(--c); }
 #neck .brush{ stroke:var(--c); fill:none; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; opacity:0; transition:opacity .45s; } #neck .brush.go{ opacity:1; transition:none; }
-.panel{ display:grid; gap:12px; align-content:start; } .panel > .btn{ justify-self:start; } .two{ min-height:3em; } .three{ min-height:4.5em; } .panel > :empty{ display:none; }
+.panel{ display:grid; gap:12px; align-content:start; } .panel > .btn{ justify-self:start; }
+/* words that change keep the room of the longest they can be, so nothing under them ever moves */
+.stack{ display:grid; } .stack > *{ grid-area:1 / 1; } .stack > .gh{ visibility:hidden; }
 .play{ display:grid; grid-template-columns:auto 1fr; gap:10px 14px; align-items:center; background:var(--bg-raised); border-radius:16px; padding:12px 14px; }
 .round{ width:56px; height:56px; border-radius:50%; border:0; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; padding:0; } .round svg{ width:17px; height:18px; fill:currentColor; }
-.tempo{ display:grid; grid-template-columns:44px 1fr 44px; gap:6px; align-items:center; } .tempo button{ width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:var(--surface); font-size:20px; padding:0; } .tempo output{ display:block; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
+.tempo{ display:grid; grid-template-columns:44px 1fr 44px; gap:6px; align-items:center; } .tempo button{ width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:var(--surface); font-size:20px; padding:0; } .tempo output{ display:block; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; } .tempo output span{ font-size:14px; font-weight:500; }
 .tempo input{ width:100%; accent-color:var(--primary); display:block; height:24px; margin:0; }
 .hear{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .chips{ display:flex; flex-wrap:wrap; gap:8px; } .chips button{ min-height:44px; min-width:44px; padding:4px 13px; border-radius:14px; border:1px solid var(--line); background:var(--surface); font-size:15px; font-weight:500; }
 .chips [aria-pressed=true]{ background:var(--primary-soft); border-color:var(--primary); font-weight:600; }
 .charts{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
-.charts button{ border:1px solid var(--line); border-radius:14px; background:var(--surface); padding:8px 4px 8px; line-height:1.2; } .charts b{ display:block; font-size:20px; color:var(--c); } .charts small{ display:block; font-size:14px; color:var(--text-muted); }
+.charts button{ border:1px solid var(--line); border-radius:14px; background:var(--surface); padding:8px 4px 8px; line-height:1.2; } .charts b{ display:block; font-size:20px; color:var(--c); } .charts small{ display:block; font:600 16px/1.2 var(--roman); color:var(--text-muted); }
 .charts [aria-pressed=true] small{ color:var(--text); } .charts [aria-pressed=true]{ border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); background:color-mix(in srgb, var(--c) 9%, var(--surface)); } .charts .wait{ outline:3px dashed var(--c); outline-offset:2px; }
 .charts svg{ display:block; width:70px; height:72px; margin:2px auto 2px; } .charts line{ stroke:var(--text-muted); } .charts .n{ stroke:var(--text); stroke-width:3; } .charts circle{ fill:var(--c); } .charts .o{ fill:none; stroke:var(--text-muted); stroke-width:1.3; }
-.pairs{ display:grid; grid-template-columns:28px repeat(3, 1fr); gap:6px; align-items:center; } .pairs > span{ text-align:center; font-size:14px; color:var(--text-muted); } .pairs > b{ font-size:18px; color:var(--c); } .pairs button{ min-height:52px; padding:4px 2px; border:1px solid color-mix(in srgb, var(--c) 45%, var(--line)); border-radius:12px; background:color-mix(in srgb, var(--c) 7%, var(--surface)); font-weight:600; font-size:16px; line-height:1.25; word-spacing:.2em; } .pairs small{ display:block; font-size:14px; font-weight:500; color:var(--text-muted); } .pairs small:empty{ display:none; } .pairs [aria-pressed=true]{ border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); }
-.meet{ display:block; width:100%; max-width:420px; height:auto; } .meet circle{ fill:var(--text-muted); } .meet .m{ fill:var(--c); } .meet line{ stroke:var(--c); stroke-width:2; }
+.pairs{ display:grid; grid-template-columns:28px repeat(3, 1fr); gap:6px; align-items:center; } .pairs > span{ text-align:center; font-size:14px; color:var(--text-muted); } .pairs > b{ font-size:18px; color:var(--c); } .pairs button{ min-height:52px; padding:4px 2px; border:1px solid color-mix(in srgb, var(--c) 45%, var(--line)); border-radius:12px; background:color-mix(in srgb, var(--c) 7%, var(--surface)); font-weight:600; font-size:16px; line-height:1.25; word-spacing:.2em; } .pairs small{ display:block; font-size:14px; font-weight:500; color:var(--text-muted); word-spacing:0; } .pairs [aria-pressed=true]{ border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); }
+.meet{ display:block; width:100%; max-width:420px; height:auto; } .meet circle{ fill:var(--text-muted); } .meet line{ stroke:var(--c); stroke-width:2; } .meet text{ font:600 15px var(--font); fill:var(--text); }
+.spec{ margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; } .spec dt{ color:var(--text-muted); } .spec dd{ margin:0; font-weight:600; }
+.pitches{ border-collapse:collapse; width:100%; max-width:420px; font-variant-numeric:tabular-nums; } .pitches th, .pitches td{ padding:6px 2px; text-align:center; border-top:1px solid var(--line); font-weight:600; } .pitches th:first-child{ text-align:left; } .pitches th{ font-weight:500; color:var(--text-muted); } .pitches tr:last-child > *{ border-bottom:1px solid var(--line); } .pitches tr:last-child td{ font-weight:400; }
 .key{ display:grid; grid-template-columns:auto 1fr; gap:6px 14px; align-items:center; } .key svg{ width:112px; height:78px; } .key path{ fill:none; stroke:var(--text); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; } .key .ln{ stroke:var(--text-muted); stroke-width:1; } .key .sh{ stroke:var(--home); stroke-width:2; } .key circle{ fill:var(--text); }
 .beat{ display:grid; grid-template-columns:repeat(8, 1fr); gap:3px; } .beat div{ border-radius:10px; background:var(--bg-raised); text-align:center; padding:4px 0 5px; line-height:1.15; color:var(--text-muted); } .beat b{ display:block; height:28px; font-size:23px; line-height:28px; color:var(--text); } .beat span{ font-size:14px; } .beat .n span{ font-weight:700; color:var(--text); } .beat .now{ background:var(--primary); } .beat .now b, .beat .now span{ color:var(--on-primary); }
 .bars{ display:grid; gap:6px; grid-template-columns:repeat(var(--n), 1fr); } .bars div{ border:1px solid color-mix(in srgb, var(--c) 45%, var(--line)); background:color-mix(in srgb, var(--c) 7%, var(--surface)); border-radius:10px; padding:5px 8px 7px; } .bars b{ font-size:18px; line-height:1.3; color:var(--c); } .bars b + b{ margin-left:.5em; } .bars span{ display:block; font-size:14px; line-height:1.25; overflow-wrap:anywhere; } .bars .now{ background:color-mix(in srgb, var(--c) 20%, var(--surface)); border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); }
-#tuner{ scroll-margin-bottom:16px; } #tread{ display:grid; gap:10px; } .meter{ background:var(--bg-raised); border-radius:16px; padding:12px 14px; display:grid; gap:10px; } .meter .scale{ position:relative; height:34px; border-bottom:2px solid var(--line); } .meter .scale::before{ content:''; position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--text); } .meter i{ position:absolute; top:5px; width:22px; height:22px; margin-left:-11px; border-radius:50%; background:var(--primary); } .ends{ display:flex; justify-content:space-between; font-size:14px; color:var(--text-muted); }
-.read{ font-size:17px; font-weight:600; min-height:1.5em; }
+.meter{ background:var(--bg-raised); border-radius:16px; padding:12px 14px; display:grid; gap:10px; } #tread{ display:grid; gap:10px; } #read{ font-size:17px; font-weight:600; scroll-margin-bottom:20px; }
+/* the tuner's display: every row has its place before there is anything to show */
+.reading{ display:grid; grid-template-columns:1fr auto; align-items:baseline; white-space:nowrap; font-variant-numeric:tabular-nums; } .reading > :nth-child(even){ text-align:right; } .reading .big{ font-size:28px; line-height:36px; height:36px; font-weight:600; letter-spacing:-.02em; } .reading .big small{ font-size:16px; font-weight:500; letter-spacing:0; color:var(--text-muted); margin-left:6px; } .reading .hz{ font-size:14px; line-height:20px; height:20px; color:var(--text-muted); }
+#which{ display:grid; grid-template-columns:auto repeat(5, minmax(0, 52px)); } #which button{ min-width:0; padding:4px 0; } #which button:first-child{ padding:4px 12px; }
+#gauge{ display:block; width:100%; max-width:440px; height:auto; margin:8px auto 0; } #gauge text{ font:500 14px var(--font); fill:var(--text-muted); text-anchor:middle; } #gauge line{ stroke:var(--line); stroke-width:1.5; } #gauge .tk{ stroke:var(--text-muted); } #gauge .mid{ stroke:var(--text); stroke-width:2; }
+#gauge .zone{ fill:var(--away); opacity:.2; } #gauge.ok .zone{ opacity:.45; } #gauge polyline{ fill:none; stroke:var(--primary); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; } #gauge .g1{ opacity:.42; stroke-width:2; } #gauge .g2{ opacity:.24; stroke-width:2; } #gauge .mk{ fill:var(--primary); }
+.old .big, .old #read{ color:var(--text-muted); } .old .mk, .old .live{ opacity:.6; }
+.ends{ display:flex; justify-content:space-between; font-size:14px; color:var(--text-muted); max-width:440px; width:100%; margin:-6px auto 0; }
 .sec{ margin-top:32px; max-width:65ch; } .sec p + p, .sec ul + p{ margin-top:10px; } .sec p, .sec li{ color:var(--text-muted); } .sec b{ color:var(--text); } .sec ul{ margin:8px 0 0; padding-left:20px; } .sec li + li{ margin-top:8px; }
 .sec .path{ list-style:none; margin:0; padding:0; counter-reset:n; } .path li + li{ margin:0; } .path a{ display:grid; grid-template-columns:30px 1fr auto; gap:0 8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); text-decoration:none; color:var(--text); } .path a::before{ counter-increment:n; content:counter(n); font-size:22px; font-weight:600; color:var(--primary); grid-row:span 2; } .path b{ display:block; } .path span{ grid-column:2; font-size:15px; color:var(--text-muted); } .path i{ grid-column:3; grid-row:1 / span 2; font-style:normal; color:var(--text-muted); font-size:20px; }
 #toast{ position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:90vw; background:var(--text); color:var(--bg); border-radius:12px; padding:10px 16px; font-size:15px; } #toast:empty{ display:none; }
@@ -108,45 +118,48 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 <div class="page">
 <div class="top"><a class="back" href="./">‹ BackTrack</a><button class="btn" id="share" type="button">Share this page</button></div>
 <h1>Banjo lab</h1>
-<p class="lede">First steps on the five-string banjo.</p>
+<p class="lede">The five-string banjo in open G: tuning, three chords, strumming, and three songs.</p>
 <main>
 <div class="seg" id="lessons" role="group" aria-label="Lesson"></div>
 <div class="lab">
- <div class="top2"><div class="stage"><svg id="neck" viewBox="0 0 340 384" role="group" aria-label="A banjo standing up, facing you: the neck above, the drum you strum over below"></svg></div></div>
+ <div class="top2"><div class="stage"><svg id="neck" viewBox="0 0 340 384" role="group" aria-label="A banjo, upright, seen from the front: the neck above, the drum head below"></svg></div></div>
  <div class="panel" id="panel"></div>
 </div>
 
-<section class="sec"><h2>First steps, in order</h2><p>Each step opens the page ready to play. To send someone one step, open it and tap Share.</p><ol class="path" id="path"></ol></section>
+<section class="sec"><h2>First steps, in order</h2><p>Each step opens the page with its settings in place. To send someone a step, open it and tap Share.</p><ol class="path" id="path"></ol></section>
 
-<section class="sec"><h2>With a few banjos in the room</h2>
+<section class="sec"><h2>Teaching a group</h2>
 <ul>
-<li><b>Tune together,</b> one string at a time. Everyone plucks the same string until it sounds like one banjo.</li>
-<li><b>Start with one strum a bar.</b> Strum on 1 and let it ring. The space after it is where people hear each other.</li>
-<li><b>Give each person one chord.</b> They strum only when their color lights up, and the room plays the whole song with nobody changing chords.</li>
-<li><b>Then share the beat.</b> Half the room strums on 1 and 3, the other half on 2 and 4.</li>
+<li><b>Tune together,</b> one string at a time. Everyone plucks the same string until all the banjos match.</li>
+<li><b>Start with one strum per bar.</b> Strum on beat 1 and let it ring, so that everyone can hear the others.</li>
+<li><b>Give each person one chord.</b> They strum only while that chord is highlighted. The group plays the whole song, and no one has to change chords.</li>
+<li><b>Then divide the beats.</b> Half the group strums on beats 1 and 3, the other half on beats 2 and 4.</li>
 </ul></section>
 
-<section class="sec"><h2>Reading the pictures</h2>
-<p><b>The small charts</b> show the neck standing up. Lines down are strings, the thick line is the nut at the top of the neck, a dot is a fingertip, and a ring means let that string ring open. Most charts leave out the short 5th string, and so do these.</p>
-<p><b>The big neck</b> shows the same chord with all five strings. Numbers in the dots are fingers: 1 index, 2 middle, 3 ring. The letters along the bottom are the notes you hear, and the numbers under them are the strings.</p>
-<p>Both are drawn for a right-handed banjo. A left-handed one is strung as the mirror image.</p></section>
+<section class="sec"><h2>Reading the diagrams</h2>
+<p><b>Chord charts</b> show strings 4, 3, 2 and 1 as vertical lines. The thick line is the nut, at the top of the neck. A dot is a fingertip, and a circle is an open string. Most banjo charts leave out string 5, because it is normally played open.</p>
+<p><b>The neck diagram</b> shows the same chord on all five strings. The numbers in the dots are fingers: 1 index, 2 middle, 3 ring. The letters at the bottom are the notes that sound, and the numbers under them are the strings.</p>
+<p>Both are drawn for a right-handed banjo. A left-handed banjo is the mirror image.</p></section>
 
-<section class="sec"><h2>When these feel easy</h2>
-<p><b>Play with a band.</b> BackTrack, the practice app this page belongs to, can go round <a href="./?p=c96-G/gtwostep.707/ys/ynmajor/px057d0.1/lbeat&amp;d=vs-fret/vf-always/vh-fret/fs-67.50.55.59.62">G, C, D7 and G with drums and bass</a>, showing each banjo shape as it comes.</p>
-<p><b>Learn to pick.</b> <a href="https://blog.deeringbanjos.com/the-four-essential-5-string-banjo-rolls">Three-finger rolls</a> are the sound of bluegrass. <a href="https://www.dummies.com/article/4-clawhammer-banjo-right-hand-exercises-155622">Clawhammer</a> is older, and keeps a brush across the strings like the one you know. Your left hand does the same for both, so nobody has to choose yet.</p></section>
+<section class="sec"><h2>Next steps</h2>
+<p><b>Play with a band.</b> BackTrack, the practice app this page belongs to, can play <a href="./?p=c96-G/gtwostep.707/ys/ynmajor/px057d0.1/lbeat&amp;d=vs-fret/vf-always/vh-fret/fs-67.50.55.59.62">G, C, D7 and G with drums and bass</a> and show each banjo chord as it comes.</p>
+<p><b>Learn to pick.</b> <a href="https://blog.deeringbanjos.com/the-four-essential-5-string-banjo-rolls">Three-finger rolls</a> are the basis of bluegrass banjo. <a href="https://www.dummies.com/article/4-clawhammer-banjo-right-hand-exercises-155622">Clawhammer</a> is an older style that includes a downward strum like the one here. The left-hand chords are the same in both.</p></section>
 
-<section class="sec"><h2>Where this comes from</h2>
-<p class="small">The chord fingerings are <a href="https://www.deeringbanjos.com/blogs/deering-banjos-blog/learn-3-easy-banjo-chords">the three that Deering teaches first</a>, and so is <a href="https://www.deeringbanjos.com/blogs/deering-banjos-blog/strum-fun-on-the-5-string-banjo">the strum</a>, down from the 5th string to the 1st and back up to the 4th. The songs are traditional, with chords as in <a href="https://acousticmusicarchive.com/skip-to-my-lou-chords-lyrics">Skip to My Lou</a>, <a href="https://acousticmusicarchive.com/when-the-saints-go-marching-in-chords-lyrics">When the Saints Go Marching In</a> and <a href="https://ibiblio.org/jimmy/folkden-wp/?p=9754">Boil Them Cabbage Down</a>. Your device makes the banjo you hear. It isn’t a recording.</p></section>
+<section class="sec"><h2>Sources</h2>
+<p class="small">The chord fingerings are <a href="https://www.deeringbanjos.com/blogs/deering-banjos-blog/learn-3-easy-banjo-chords">the three that Deering teaches first</a>. The <a href="https://www.deeringbanjos.com/blogs/deering-banjos-blog/strum-fun-on-the-5-string-banjo">strum</a> is also Deering’s, down from string 5 to string 1 and back up to string 4. The songs are traditional, with chords as in <a href="https://acousticmusicarchive.com/skip-to-my-lou-chords-lyrics">Skip to My Lou</a>, <a href="https://acousticmusicarchive.com/when-the-saints-go-marching-in-chords-lyrics">When the Saints Go Marching In</a> and <a href="https://ibiblio.org/jimmy/folkden-wp/?p=9754">Boil Them Cabbage Down</a>. Your device generates the banjo sound. It is not a recording.</p></section>
 </main>
 <div id="toast" role="status"></div>
 </div>
 <div hidden>
  <div id="tuner" class="meter">
-  <button class="btn" id="mic" type="button" aria-pressed="false">Tune with the microphone</button>
+  <button class="btn" id="mic" type="button" aria-pressed="false"></button>
   <div id="tread" hidden><div class="chips" id="which" role="group" aria-label="String to tune"></div>
-   <p class="read" id="read" role="status"></p><div class="scale" aria-hidden="true"><i id="needle" hidden></i></div><div class="ends" aria-hidden="true"><span>low: tighten</span><span>high: loosen</span></div>
-   <p class="small muted">Far out of tune? Tap that string’s number first, so it isn’t taken for its neighbor.</p></div>
-  <p class="small muted">It listens only while it’s on, and records nothing.</p>
+   <div><div class="reading"><span class="big"><b id="tnote"></b><small id="tstring"></small></span><output class="big" id="tcents"></output><span class="hz" id="twant"></span><span class="hz" id="theard"></span></div>
+    <svg id="gauge" viewBox="0 0 330 126" aria-hidden="true"></svg></div>
+   <div class="ends" aria-hidden="true"><span>flat: tighten</span><span>sharp: loosen</span></div>
+   <div id="read" role="status"></div>
+   <p class="small muted">If a string is far from its note, select its number first. Otherwise it may be read as the next string.</p></div>
+  <p class="small muted">The microphone is on only while the tuner is on, and nothing is recorded.</p>
  </div>
  <div id="ctrl" class="play">
   <button class="round" id="go" type="button"></button>
@@ -158,8 +171,9 @@ body[data-l=songs] .stage{ height:min(92vw, 36vh, 430px); }
 // The banjo lab (2027-01-01, David: "I met a few people today who got banjos but don't know how to play them"; the right hand:
 // "Just strumming for now", on G, C and D7, as "a foundational basis of understanding of consonance, dissonance, and rhythm").
 // It stands on its own: someone with only the link needs nothing else, and the address holds the lesson. js/banjo.js has what
-// the page knows. One picture serves every lesson: the left hand on the neck, the strum over the drum. Nothing plays by itself.
-import { OPEN, ORDER, STRING, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumOf, strumNotes, COUNT, CHANGES, SONGS, songOf, chordAt, tuneOf, LESSONS, TMIN, TMAX, noteName, fretOn, readString, readLink, writeLink, pluck } from './js/banjo.js';
+// the page knows, js/banjo-words.js what it says. One picture serves every lesson: the left hand on the neck, the strum over the drum. Nothing plays by itself.
+import { OPEN, ORDER, STRING, CHORDS, SCALE, PAIRS, pairOf, STROKE, STRUMS, strokesIn, strumNotes, COUNT, CHANGES, SONGS, songOf, chordAt, tuneOf, LESSONS, TMIN, TMAX, noteName, pitchName, hertz, fretOn, readString, turnFor, GAUGE, gaugeAt, readLink, writeLink, pluck } from './js/banjo.js';
+import { WORDS as W } from './js/banjo-words.js';
 import { mpm } from './js/pitch.js';
 
 const $ = id => document.getElementById(id);
@@ -188,7 +202,6 @@ function ring(s, midi, t, vel = 1){                                   // one str
   const now = ctx.currentTime, old = ringing[s]; if(old){ old.g.gain.setTargetAtTime(0, Math.max(t, now), .006); try{ old.src.stop(Math.max(t, now) + .05); }catch(e){} }
   const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf(midi); g.gain.value = .34 * vel; src.connect(g).connect(out); src.start(t); ringing[s] = { src, g };
 }
-const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 function tone(type, f, t, dur, level, to, soft = .012){              // the click, the bass and the tune
   const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + soft); g.gain.setTargetAtTime(level * .6, t + soft, .18); g.gain.setTargetAtTime(0, t + Math.max(soft, dur - .05), .02);
   o.connect(g).connect(to); o.start(t); o.stop(t + dur + .15);
@@ -224,8 +237,8 @@ function ahead(){
     if(e.beat) tone('sine', e.beat === 1 ? 1600 : 1100, t, .05, n < 0 ? .2 : song ? .05 : .07, bus, .002);
     if(e.step >= 0){ const [s, f] = SCALE[e.step]; ring(s, OPEN[s] + f, t); }
     if(e.stroke !== '.' && (!song || hear.banjo)) for(const x of strumNotes(e.stroke, e.chord)) ring(x.s, x.midi, t + x.dt, (e.stroke === 'U' ? .5 : .66) + (e.slot ? 0 : .08));
-    if(e.bass) tone('triangle', hz(e.bass), t, d * 3.6, .24, bus);
-    if(hear.tune) for(const x of e.tune){ const at = t + (x.at * 2 - e.slot) * d, len = x.len * 2 * d * .94; tone('sine', hz(x.midi), at, len, .2, bus, .02); tone('sine', 2 * hz(x.midi), at, len, .045, bus, .02); }
+    if(e.bass) tone('triangle', hertz(e.bass), t, d * 3.6, .24, bus);
+    if(hear.tune) for(const x of e.tune){ const at = t + (x.at * 2 - e.slot) * d, len = x.len * 2 * d * .94; tone('sine', hertz(x.midi), at, len, .2, bus, .02); tone('sine', 2 * hertz(x.midi), at, len, .045, bus, .02); }
     run.seen.push({ t, e }); run.n++; run.t += d;
   }
 }
@@ -240,7 +253,7 @@ go.addEventListener('click', () => run ? stop() : start());
 addEventListener('keydown', e => { if(e.key === ' ' && ctrl.isConnected && !ctrl.hidden && panel.contains(ctrl) && !e.target.closest?.('button, a, input, [role=button]')){ e.preventDefault(); run ? stop() : start(); } });
 
 /* ---------- the neck: drawn once, then only what changes ---------- */
-const W = 340, H = 384, X = s => 320 - s * 50, Y = f => 42 + (f - .5) * 40, NS = 'http://www.w3.org/2000/svg';
+const NW = 340, NH = 384, X = s => 320 - s * 50, Y = f => 42 + (f - .5) * 40, NS = 'http://www.w3.org/2000/svg';
 const put = (to, tag, at = {}, txt) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); if(txt != null) e.textContent = txt; to.append(e); return e; };
 put(neck, 'path', { class:'board', d:'M100 42H290V320H50V236Q50 226 62 226H100Z' });
 for(let f = 1; f <= 5; f++){ put(neck, 'line', { class:'fret', x1: f === 5 ? 50 : 100, x2:290, y1:42 + f * 40, y2:42 + f * 40 }); put(neck, 'text', { class:'lab1', x:309, y:Y(f) + 5 }, f); }
@@ -257,10 +270,10 @@ for(const s of ORDER){
 }
 const dots = put(neck, 'g'), brush = put(neck, 'path', { class:'brush' });
 let held = '', coming = '';                                           // the chord on the neck, and the one whose rings wait
-const plain = () => held === 'open' || held === 'scale', heldAt = s => plain() ? 0 : fretOn(held, s);
+const plain = () => held === 'open' || held === 'scale', heldAt = s => fretOn(held, s);
 function hold(chord){
   if(chord === held) return; held = chord; neck.setAttribute('class', plain() ? 'G' : chord); dots.replaceChildren();
-  hint.style.display = chord === 'open' ? '' : 'none'; word.textContent = chord === 'open' ? '' : chord === 'scale' ? 'G' : chord; job.textContent = chord === 'open' ? '' : chord === 'scale' ? 'scale' : CHORDS[chord].job;
+  hint.style.display = chord === 'open' ? '' : 'none'; word.textContent = chord === 'open' ? '' : chord === 'scale' ? 'G' : chord; job.textContent = chord === 'open' ? '' : chord === 'scale' ? 'scale' : W.numeral[chord]; job.classList.toggle('rn', !!CHORDS[chord]);
   for(const s of ORDER){ const f = heldAt(s), n = noteName(OPEN[s] + f), { g, o, nn } = strs[s]; nn.textContent = n; if(o) o.style.display = f || chord === 'scale' ? 'none' : ''; g.setAttribute('aria-label', `String ${s}, ${plain() ? STRING[s] : n}`); }
   if(chord === 'scale') SCALE.forEach(([s, f], i) => { const g = put(dots, 'g', { 'data-i':i }); put(g, 'circle', { class:'sd', ...dotAt(s, f), r:15 }); put(g, 'text', { class:'st', x:X(s), y:dotAt(s, f).cy + 6 }, noteName(OPEN[s] + f)); });
   else if(chord !== 'open') for(const s of [4, 3, 2, 1]){ const f = heldAt(s); if(f){ put(dots, 'circle', { class:'dot', cx:X(s), cy:Y(f), r:17 }); put(dots, 'text', { class:'dt', x:X(s), y:Y(f) + 6 }, CHORDS[chord].fg[4 - s]); } }
@@ -277,7 +290,7 @@ function sweep(stroke){ brush.setAttribute('d', stroke === 'U' ? 'M292 308H104M1
 // a tap plucks the string under it, a drag plucks every string it crosses. A finger that is only scrolling the page moves
 // up or down within a moment, so a touch waits that long before it sounds.
 let drag = null;
-const spot = e => { const r = neck.getBoundingClientRect(), k = Math.min(r.width / W, r.height / H); return [(e.clientX - r.left - (r.width - W * k) / 2) / k, (e.clientY - r.top - (r.height - H * k) / 2) / k]; };
+const spot = e => { const r = neck.getBoundingClientRect(), k = Math.min(r.width / NW, r.height / NH); return [(e.clientX - r.left - (r.width - NW * k) / 2) / k, (e.clientY - r.top - (r.height - NH * k) / 2) / k]; };
 const reach = (s, y) => s < 5 || y > 206, pick = (s, vel) => play([{ s, midi:OPEN[s] + heldAt(s) }], vel);
 function first(){
   if(!drag || drag.done) return; drag.done = true; clearTimeout(drag.wait); const { x, y } = drag;
@@ -315,7 +328,10 @@ function still(){
 
 /* ---------- pieces the lessons share ---------- */
 let sync = [];                                                        // what follows a setting, so a lesson isn't built again for each tap
-const follow = (e, fn) => { sync.push(() => fn(e)); return e; }, says = (cls, fn) => follow(el('p', cls), p => { const t = fn(); if(p.textContent !== t) p.textContent = t; });
+const follow = (e, fn) => { sync.push(() => fn(e)); return e; };
+// a line of words that changes. all: everything it can say, laid unseen in the same place, so it always has the room of the longest
+function stack(p, all){ const d = el('div', 'stack'); d.append(p, ...all.map(t => { const g = el('p', 'gh', t); g.setAttribute('aria-hidden', 'true'); return g; })); return d; }
+const says = (fn, all, tag = 'div') => { const p = el('p'); follow(p, () => { const t = fn(); if(p.textContent !== t) p.textContent = t; }); const d = stack(p, all); return tag === 'dd' ? el('dd').appendChild(d).parentNode : d; };
 const pressed = (b, on) => follow(b, () => b.setAttribute('aria-pressed', !!on()));
 function group(cls, label, list, on, choose){ const d = el('div', cls); d.setAttribute('role', 'group'); d.setAttribute('aria-label', label); for(const [id, name, c] of list) d.append(pressed(button(name, () => choose(id), c || ''), () => on(id))); return d; }
 // a printed chord chart: strings 4 3 2 1, the nut, a dot per fingertip, a ring for an open string
@@ -326,101 +342,122 @@ function chart(id){
 function set(x, loud){ Object.assign(st, x); face(); if(loud && !run) strumNow(); }
 function face(){ history.replaceState(null, '', location.pathname + writeLink(st)); document.title = `${LESSONS.find(x => x[0] === st.l)[1]} · Banjo lab`; speedFace(); for(const f of sync) f(); if(!run) still(); }
 
-/* ---------- chords: the pull home, and two strings at a time ---------- */
-let hang = 0, steps = [], last = null; const heard = new Set();       // hang: 1 on its way, 2 left on D7, 3 brought home
+/* ---------- chords: tension and resolution, and two strings at a time ---------- */
+let hang = 0, steps = [], last = ['G', 0];                            // hang: 1 on its way, 2 left on D7, 3 resolved. last: the pair of strings described
 function drop(){ for(const t of steps) clearTimeout(t); steps = []; hang = 0; }
 function leave(){ stop(); drop(); hang = 1; ['G', 'C', 'D7'].forEach((c, i) => { const now = () => { if(c === 'D7') hang = 2; set({ c }, true); }; i ? steps.push(setTimeout(now, i * 1200)) : now(); }); }
 function chord(c){ const home = hang === 2 && c === 'G'; stop(); drop(); if(home) hang = 3; set({ c }, true); }
-const PULL = ['Home, away, pull. Stop there, and hear what’s missing.', 'Home, away, pull…', 'It’s waiting. Bring it home.', 'Home. Both fingers lift: C falls to B, and A falls to G.'];
-const HOW = { smooth:['smooth', 'They land together again and again, so the pair sounds smooth. That’s consonance.'], sweet:['sweet', 'They land together often enough to agree. Sweet, and still consonance.'], rub:['rubs', 'They land together far less often, so the pair rubs. That’s dissonance, and it’s part of why D7 leans home.'] };
-function two(c, i){ stop(); drop(); last = [c, i]; heard.add(c + i); set({ c }); const [a, b] = PAIRS[i], r = pairOf(c, PAIRS[i]); play([{ s:a, midi:r.lo }, { s:b, midi:r.hi, dt:.012 }], 1); }
+function two(c, i){ stop(); drop(); last = [c, i]; set({ c }); const [a, b] = PAIRS[i], r = pairOf(c, PAIRS[i]); play([{ s:a, midi:r.lo }, { s:b, midi:r.hi, dt:.012 }], 1); }
 function pairs(){
   const d = el('div', 'pairs'); d.append(el('span'), ...PAIRS.map(p => el('span', '', p.join(' + '))));
-  for(const c in CHORDS){ d.append(el('b', c, c)); PAIRS.forEach((p, i) => { const r = pairOf(c, p), n = `${noteName(r.lo)} ${noteName(r.hi)}`, b = pressed(button(`${n}<small></small>`, () => two(c, i), c), () => last && last[0] === c && last[1] === i); b.setAttribute('aria-label', `${c}, strings ${p.join(' and ')}`); d.append(follow(b, () => { b.lastChild.textContent = heard.has(c + i) ? HOW[r.how][0] : ''; })); }); }
+  for(const c in CHORDS){ d.append(el('b', c, c)); PAIRS.forEach((p, i) => { const r = pairOf(c, p), b = pressed(button(`${noteName(r.lo)} ${noteName(r.hi)}<small>${r.name}</small>`, () => two(c, i), c), () => last[0] === c && last[1] === i); b.setAttribute('aria-label', `${c}, strings ${p.join(' and ')}, ${r.name}`); d.append(b); }); }
   return d;
 }
-function meet(r){ let h = ''; const up = 20 * r.x / r.y; for(let i = 0; i * up <= 320.5; i++) h += `<circle cx="${10 + i * up}" cy="8" r="3"/>`; for(let i = 0; i <= 16; i++) h += `<circle cx="${10 + i * 20}" cy="34" r="3"/>`; for(let i = 0; i * r.x <= 16; i++) h += `<line x1="${10 + i * r.x * 20}" x2="${10 + i * r.x * 20}" y1="8" y2="34"/>`; return `<svg class="meet" viewBox="0 0 340 42" aria-hidden="true">${h}</svg>`; }
+function spec(){                                                      // what the last pair is: a small table, always the same size
+  const r = () => pairOf(last[0], PAIRS[last[1]]), all = Object.keys(CHORDS).flatMap(c => PAIRS.map(p => pairOf(c, p))), d = el('dl', 'spec'), name = x => `${x.name}, ${noteName(x.lo)} to ${noteName(x.hi)}`, P = W.pairs;
+  for(const [k, f] of [[P.interval, name], [P.ratio, x => P.about(x.x, x.y)], [P.heard, x => P.kind(x.consonant)]]) d.append(el('dt', '', k), says(() => f(r()), [...new Set(all.map(f))], 'dd'));
+  return d;
+}
+// the two strings' vibrations as two rows of dots, the higher string above
+function meet(r){ let h = `<text x="2" y="13">${noteName(r.hi)}</text><text x="2" y="39">${noteName(r.lo)}</text>`; const up = 18 * r.x / r.y; for(let i = 0; i * up <= 288.5; i++) h += `<circle cx="${30 + i * up}" cy="8" r="3"/>`; for(let i = 0; i <= 16; i++) h += `<circle cx="${30 + i * 18}" cy="34" r="3"/>`; for(let i = 0; i * r.x <= 16; i++) h += `<line x1="${30 + i * r.x * 18}" x2="${30 + i * r.x * 18}" y1="8" y2="34"/>`; return `<svg class="meet" viewBox="0 0 326 42" aria-hidden="true">${h}</svg>`; }
 const KEY = '<svg viewBox="0 0 92 78" role="img" aria-label="A treble clef with one sharp, on the top line">' + [20, 29, 38, 47, 56].map(y => `<path class="ln" d="M2 ${y}H90"/>`).join('') + '<path d="M21.4 44.3C22 44.8 24.7 45.8 25 47 25.2 48.2 24 50.7 22.7 51.5 21.4 52.3 18.7 52.7 17.3 52 16 51.2 14.6 48.8 14.6 47 14.6 45.2 15.8 42.4 17.3 41.2 18.8 39.9 21.7 38.9 23.6 39.4 25.5 39.8 27.7 41.8 28.6 43.9 29.4 46 29.4 49.7 28.6 52 27.7 54.2 25.3 56.5 23.2 57.4 21 58.2 17.6 58.1 15.5 56.9 13.4 55.7 11.2 52.7 10.5 50.2 9.9 47.6 10.4 44.3 11.5 41.6 12.5 38.9 15 36.5 16.9 34 18.7 31.4 21.3 29.1 22.7 26.3 24.1 23.5 25.2 20.2 25.4 17.3 25.6 14.5 24.9 11.1 24.1 9.2 23.2 7.3 21.6 5.9 20.5 6.1 19.3 6.2 17.8 8.1 17.3 10.1 16.8 12.1 16.9 15.4 17.3 18.2 17.8 21 19.3 23.9 20 27.2 20.7 30.5 21 34 21.4 38 21.7 42.1 22 47.3 22.3 51.5 22.5 55.7 22.8 60.2 22.7 63.2 22.6 66.2 22.4 67.9 21.8 69.5 21.2 71.1 20.2 72.4 19.1 72.7 18.1 73 16.1 71.5 15.5 71.3"/><circle cx="16.2" cy="69.1" r="2.7"/><path class="sh" d="M46 10V31M52 8.5V29.5M42.5 18L55.5 14.5M42.5 25.5L55.5 22"/></svg>';
 
 /* ---------- the lessons ---------- */
-const strums = () => group('chips', 'Strum', STRUMS.map(p => [p.id, p.name]), id => st.p === id, p => { arrowsOf = ''; set({ p }); });
+const strums = () => group('chips', 'Strum', STRUMS.map(p => [p.id, W.strum[p.id][0]]), id => st.p === id, p => { arrowsOf = ''; set({ p }); });
 const LAB = {
-  tune: () => [el('p', '', 'Count up from the floor. String 1 is the lowest down, and string 5 is the short one beside your thumb. Strummed open, all five together are a G chord, so you can play one before you’ve learned anything.'),
-    button('Strum all five', () => strumNow(), 'btn'), tuner,
-    el('p', 'muted', 'No microphone? Tap a string here, then turn the same string’s peg until yours matches. Turn slowly, above all on string 5: it’s thin, and it snaps if you pull it too far.'),
-    el('p', 'muted', 'From string 5 to string 1 the notes are <b>G D G B D</b>. Players write it gDGBD, with a small g for the high one.')],
-  chords: () => {
-    const tiles = group('charts', 'Chord', Object.keys(CHORDS).map(c => [c, `<b>${c}</b>${chart(c)}<small>${CHORDS[c].job}</small>`, c]), c => st.c === c, chord); follow(tiles, () => tiles.firstChild.classList.toggle('wait', hang === 2));
-    const b = follow(button('', () => hang === 2 ? chord('G') : leave(), 'btn'), b => { b.textContent = hang === 2 ? 'Bring it home' : hang === 3 ? 'Once more' : 'Leave it hanging'; });
-    const pic = follow(el('div'), d => { const k = last ? last.join() : ''; if(d.dataset.k === k) return; d.dataset.k = k; d.className = last ? last[0] : ''; d.innerHTML = last ? meet(pairOf(last[0], PAIRS[last[1]])) : ''; });
-    const key = el('div', 'key', KEY + '<p>The key of G has one sharp: every F is F♯. These three chords have no F in them, so your fingers don’t need it yet. Your voice will, in Skip to My Lou.</p>');
-    follow(ctrl, () => { ctrl.hidden = st.l === 'chords' && st.c !== 'scale'; });
-    return [tiles, says('two', () => st.c === 'scale' ? 'The notes of the key of G, low to high. The last one is the short string, played open.' : CHORDS[st.c].say),
-      el('h3', '', 'Hear the pull'), says('two', () => PULL[hang]), b,
-      el('h3', '', 'Smooth or rough?'), el('p', '', 'Ring two strings at a time. Eight of these nine pairs agree, and one rubs. Can you find it?'), pairs(), pic,
-      says('three', () => { if(!last) return ''; const r = pairOf(last[0], PAIRS[last[1]]); return `${noteName(r.lo)} and ${noteName(r.hi)}: about ${r.x} shakes of one string to ${r.y} of the other. ${HOW[r.how][1]}`; }),
-      el('p', 'small muted', 'Where one turns into the other depends on your ear, and on the music you grew up with.'),
-      el('h3', '', 'The key of G'), key, pressed(button('See the scale on the neck', () => { stop(); drop(); set({ c: st.c === 'scale' ? 'G' : 'scale' }); }, 'btn'), () => st.c === 'scale'), ctrl];
+  tune: () => {
+    const cell = (tag, t) => `<${tag}>${t}</${tag}>`, rowOf = (name, f) => `<tr><th scope="row">${name}</th>${ORDER.map(f).join('')}</tr>`, [a, b, c] = W.table;
+    return [el('p', '', W.strings), button(W.strumOpen, () => strumNow(), 'btn'), tuner, el('p', 'muted', W.byEar),
+      el('table', 'pitches', rowOf(a, s => `<th scope="col">${s}</th>`) + rowOf(b, s => cell('td', pitchName(OPEN[s]))) + rowOf(c, s => cell('td', Math.round(hertz(OPEN[s]))))), el('p', 'muted', W.written)];
   },
-  strum: () => [ctrl, beat, strums(), says('two', () => strumOf(st.p).say),
-    el('h3', '', 'Stay on one chord'), group('chips', 'Stay on one chord', Object.keys(CHORDS).map(c => [c, c]), c => !st.x && st.c === c, c => set({ c, x:'' }, true)),
-    el('h3', '', 'Change every bar'), group('chips', 'Change every bar', CHANGES.map(([x]) => [x, x.split('-').length > 2 ? x.replace(/-/g, ' ') : x.replace('-', ' ↔ ')]), x => st.x === x, x => set({ x })),
-    says('two', () => st.x ? CHANGES.find(c => c[0] === st.x)[1] + ' Dashed rings show where your fingers go next.' : 'Down brushes all five strings toward the floor. Up comes back over the four long ones.')],
+  chords: () => {
+    const tiles = group('charts', 'Chord', Object.keys(CHORDS).map(c => [c, `<b>${c}</b>${chart(c)}<small>${W.numeral[c]}</small>`, c]), c => st.c === c, chord); follow(tiles, () => tiles.firstChild.classList.toggle('wait', hang === 2));
+    const b = follow(button('', () => hang === 2 ? chord('G') : leave(), 'btn'), b => { b.textContent = W.resolve.go[hang]; });
+    const pic = follow(el('div'), d => { const k = last.join(); if(d.dataset.k === k) return; d.dataset.k = k; d.className = last[0]; d.innerHTML = meet(pairOf(last[0], PAIRS[last[1]])); });
+    follow(ctrl, () => { ctrl.hidden = st.l === 'chords' && st.c !== 'scale'; });
+    return [tiles, says(() => W.chord[st.c], Object.values(W.chord)),
+      el('h3', '', W.resolve.title), says(() => W.resolve.say[hang], W.resolve.say), b,
+      el('h3', '', W.pairs.title), el('p', '', W.pairs.say), pairs(), spec(), pic, el('p', 'small muted', `${W.pairs.figure} ${W.pairs.note}`),
+      el('h3', '', W.key.title), el('div', 'key', KEY + `<p>${W.key.say}</p>`), pressed(button(W.key.show, () => { stop(); drop(); set({ c: st.c === 'scale' ? 'G' : 'scale' }); }, 'btn'), () => st.c === 'scale'), ctrl];
+  },
+  strum: () => [ctrl, beat, strums(), says(() => W.strum[st.p][1], Object.values(W.strum).map(x => x[1])),
+    el('h3', '', W.oneChord), group('chips', W.oneChord, Object.keys(CHORDS).map(c => [c, c]), c => !st.x && st.c === c, c => set({ c, x:'' }, true)),
+    el('h3', '', W.changes), group('chips', W.changes, CHANGES.map(x => [x, x.split('-').length > 2 ? x.replace(/-/g, ' ') : x.replace('-', ' ↔ ')]), x => st.x === x, x => set({ x })),
+    says(() => st.x ? `${W.change[st.x]} ${W.dashed}` : W.strokes, [W.strokes, ...Object.values(W.change).map(x => `${x} ${W.dashed}`)])],
   songs: () => {
-    const S = songOf(st.s), more = el('div', 'hear'); more.append(group('chips', 'What you hear', [['tune', 'Tune'], ['banjo', 'Banjo']], k => hear[k], k => { hear[k] = !hear[k]; face(); }), says('small muted', () => hear.banjo ? 'Turn the banjo off when you’re ready to be the banjo.' : 'The banjo is yours.'));
+    const S = songOf(st.s), more = el('div', 'hear'); more.append(group('chips', 'What you hear', Object.entries(W.parts), k => hear[k], k => { hear[k] = !hear[k]; face(); }), says(() => W.yours(hear.banjo), [W.yours(true), W.yours(false)]));
     bars.replaceChildren(...S.bars.map(([c, w]) => el('div', c.split('/')[0], c.split('/').map(x => `<b class="${x}">${x}</b>`).join('') + `<span>${w}</span>`))); bars.style.setProperty('--n', S.cols);
-    return [group('seg songs', 'Song', SONGS.map(s => [s.id, s.name]), s => st.s === s, s => lesson({ s, t:songOf(s).t })), ctrl, bars, el('p', '', S.say), more, beat, strums()];
+    return [group('seg songs', 'Song', SONGS.map(s => [s.id, s.name]), s => st.s === s, s => lesson({ s, t:songOf(s).t })), ctrl, bars, el('p', '', W.song[S.id]), more, beat, strums()];
   },
 };
 function lesson(x){                                                   // another lesson, or another song: the panel is built again
   const was = st.l; stop(); drop(); micOff(); Object.assign(st, x); if(st.l !== 'chords' && st.c === 'scale') st.c = 'G'; if(st.l !== was && !x.t) st.t = st.l === 'songs' ? songOf(st.s).t : 60;
-  sync = []; last = null; ctrl.hidden = false; document.body.dataset.l = st.l; $('lessons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === st.l)); panel.replaceChildren(...LAB[st.l]()); face();
+  sync = []; last = ['G', 0]; ctrl.hidden = false; document.body.dataset.l = st.l; $('lessons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === st.l)); panel.replaceChildren(...LAB[st.l]()); face();
 }
 for(const [l, name] of LESSONS){ const b = button(name, () => { if(st.l !== l) lesson({ l, ...(l === 'strum' ? { x:'' } : {}) }); }); b.dataset.l = l; $('lessons').append(b); }
-function speedFace(){ bpm.innerHTML = `${st.t} <span>beats a minute</span>`; tempo.value = st.t; }
+function speedFace(){ bpm.innerHTML = `${st.t} <span>${W.bpm}</span>`; tempo.value = st.t; }
 const speed = v => { st.t = Math.max(TMIN, Math.min(TMAX, v)); speedFace(); };
 tempo.addEventListener('input', () => speed(+tempo.value)); tempo.addEventListener('change', face); $('slower').addEventListener('click', () => { speed(st.t - 4); face(); }); $('faster').addEventListener('click', () => { speed(st.t + 4); face(); });
 
 /* ---------- the tuner: the microphone, only while it's on, nothing kept ---------- */
-const [micB, tread, which, read, needle] = ['mic', 'tread', 'which', 'read', 'needle'].map($); let mic = null, micGen = 0, want = 0;
-async function micOn(){
-  stop(); const gen = ++micGen; closeCtx(); const c = engine('play-and-record'); read.textContent = 'Asking for the microphone…'; tread.hidden = false; micFace(true); tuner.scrollIntoView({ block:'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  let stream; try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } }); }
-  catch(e){ if(gen === micGen){ micOff(); toast('No microphone here. Tap the strings and tune by ear.'); } return; }
-  if(gen !== micGen || ctx !== c){ stream.getTracks().forEach(t => t.stop()); if(gen === micGen) micOff(); return; }
-  const src = c.createMediaStreamSource(stream), an = c.createAnalyser(); an.fftSize = 4096; src.connect(an); mic = { stream, an, src, x:new Float32Array(4096), last:[], at:0 }; stream.getTracks()[0].addEventListener('ended', micOff); hear0(); mic.f = requestAnimationFrame(listen);
+// Nothing in it moves but the needle and its line (David, 2027-01-01: "The instructions shift the display when the tuning meter goes
+// down!!"): every row has its height before there is anything to show, and the instruction, which can be long, comes last.
+const [micB, tread, which, read, gauge] = ['mic', 'tread', 'which', 'read', 'gauge'].map($), [tnote, tstring, tcents, twant, theard] = ['tnote', 'tstring', 'tcents', 'twant', 'theard'].map($), T = W.tuner; let mic = null, micGen = 0, want = 0;
+const say = el('p'); read.append(stack(say, [T.wait, T.pluck(0), T.ok, T.bitFlat, T.bitSharp, T.flat, T.sharp, T.far(4, 'F♯'), T.none]));
+// the scale: cents across, widest apart in the middle. Each pluck draws its own line from the top down as it rings, two seconds
+// to the bottom, so it shows the note settling and a peg turning; the two plucks before it stay, fainter, to compare with.
+const GW = 330, GT = 32, GB = 122, LONG = 2000, gx = c => GW / 2 + (GW / 2 - 12) * gaugeAt(c);
+put(gauge, 'rect', { class:'zone', x:gx(-3), width:gx(3) - gx(-3), y:GT, height:GB - GT, rx:3 });
+for(const c of [0, 5, 10, 20, 50]) for(const k of c ? [-c, c] : [0]){ put(gauge, 'text', { x:gx(k), y:13 }, c); put(gauge, 'line', { class: c ? '' : 'mid', x1:gx(k), x2:gx(k), y1:GT - 8, y2:GB }); }
+for(const c of [1, 2, 3, 4, 15, 30, 40]) for(const k of [-c, c]) put(gauge, 'line', { class:'tk', x1:gx(k), x2:gx(k), y1:GT - 5, y2:GT });
+const [older, old, live] = ['g2', 'g1', 'live'].map(c => put(gauge, 'polyline', { class:c })), tip = put(gauge, 'circle', { class:'mk', r:4.5 }), arrow = put(gauge, 'path', { class:'mk', d:`M-9 ${GT - 15}H9L0 ${GT}Z` });
+function blank(){                                                     // nothing heard yet for this string
+  say.textContent = T.pluck(want); tnote.textContent = want ? noteName(OPEN[want]) : '–'; tstring.textContent = want ? `string ${want}` : ''; tcents.textContent = '– cents'; twant.textContent = want ? `target ${hertz(OPEN[want]).toFixed(1)} Hz` : ''; theard.textContent = '';
+  for(const e of [older, old, live]) e.setAttribute('points', ''); for(const e of [tip, arrow]) e.style.display = 'none'; gauge.classList.remove('ok'); tread.classList.remove('old'); if(mic) Object.assign(mic, { last:[], s:0, t0:0, line:[], to:null, shown:null, next:null });
 }
-const hear0 = () => { read.textContent = want ? `Pluck string ${want}.` : 'Pluck one string.'; needle.hidden = true; };
-function micFace(on){ micB.setAttribute('aria-pressed', on); micB.textContent = on ? 'Stop listening' : 'Tune with the microphone'; }
+async function micOn(){
+  stop(); const gen = ++micGen; closeCtx(); const c = engine('play-and-record'); blank(); say.textContent = T.wait; tread.hidden = false; micFace(true); read.scrollIntoView({ block:'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  let stream; try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } }); }
+  catch(e){ if(gen === micGen){ micOff(); toast(T.none); } return; }
+  if(gen !== micGen || ctx !== c){ stream.getTracks().forEach(t => t.stop()); if(gen === micGen) micOff(); return; }
+  const src = c.createMediaStreamSource(stream), an = c.createAnalyser(); an.fftSize = 4096; src.connect(an); mic = { stream, an, src, x:new Float32Array(4096), at:0, was:0, heard:0, low:1 }; blank(); stream.getTracks()[0].addEventListener('ended', micOff); mic.f = requestAnimationFrame(listen);
+}
+function micFace(on){ micB.setAttribute('aria-pressed', on); micB.textContent = on ? T.stop : T.go; }
 function micOff(){ micGen++; if(mic){ cancelAnimationFrame(mic.f); mic.stream.getTracks().forEach(t => t.stop()); mic = null; closeCtx(); } tread.hidden = true; micFace(false); }
 function listen(now){
-  if(!mic) return; mic.f = requestAnimationFrame(listen); if(now - mic.at < 60) return; mic.at = now; if(now < hush){ mic.last = []; return; }
-  mic.an.getFloatTimeDomainData(mic.x); let p = 0; for(const v of mic.x) p += v * v; if(Math.sqrt(p / 4096) < .003){ mic.last = []; return; }
+  if(!mic) return; mic.f = requestAnimationFrame(listen);
+  if(mic.to != null){ mic.nx += (mic.to - mic.nx) * (1 - Math.exp((mic.was - now) / 70)); arrow.setAttribute('transform', `translate(${mic.nx.toFixed(1)})`); } mic.was = now;
+  if(mic.to != null && now - mic.heard > 400) tread.classList.add('old');                                     // the string has died away: its last reading stays, greyed
+  if(mic.next && now - mic.since > 160){ say.textContent = mic.next[1]; gauge.classList.toggle('ok', mic.next[0] === 'ok'); mic.next = null; }   // a plucked string starts a little sharp, so the instruction waits until it has settled
+  if(now - mic.at < 30) return; mic.at = now; if(now < hush){ mic.last = []; return; }
+  mic.an.getFloatTimeDomainData(mic.x); let p = 0; for(const v of mic.x) p += v * v; p = Math.sqrt(p / 4096); if(p < .003){ mic.last = []; mic.low = p; return; }
   const r = mpm(mic.x, ctx.sampleRate, { fmin:80, fmax:800 }); if(!r || r.clarity < .9) return;
-  const m = 69 + 12 * Math.log2(r.freq / 440), L = mic.last; if(L.length && Math.abs(L[L.length - 1] - m) > .7) L.length = 0; L.push(m); if(L.length > 7) L.shift(); if(L.length < 4) return;   // the pluck itself, or a jump: wait for it to settle
-  const R = readString([...L].sort((a, b) => a - b)[L.length >> 1], want), say = `String ${R.s}, ${STRING[R.s]}. ${R.say}`; if(read.textContent !== say) read.textContent = say;
-  needle.hidden = false; needle.style.left = 50 + Math.max(-46, Math.min(46, R.cents * .46)) + '%'; hot([R.s]);
+  const m = 69 + 12 * Math.log2(r.freq / 440), L = mic.last; if(L.length && Math.abs(L.at(-1) - m) > .7) L.length = 0; L.push(m); if(L.length > 7) L.shift(); if(L.length < 3) return;   // the pluck itself, or a jump: wait for it to settle
+  const mid = n => { const a = L.slice(-n).sort((a, b) => a - b); return a[a.length >> 1]; }, R = readString(mid(7), want), other = R.s !== mic.s, c = Math.max(-GAUGE, Math.min(GAUGE, R.cents));
+  // a new line for a new pluck (quiet before it, or suddenly louder), another string, or when this one has reached the bottom
+  if(other || now - mic.heard > 300 || now - mic.t0 > LONG || (p > 1.8 * mic.low && now - mic.t0 > 300)){
+    older.setAttribute('points', other ? '' : old.getAttribute('points')); old.setAttribute('points', other ? '' : mic.line.join(' ')); mic.line = []; mic.t0 = now; mic.low = p;
+  }
+  mic.low = now - mic.t0 < 300 ? p : Math.min(mic.low * 1.02, p); mic.heard = now; tread.classList.remove('old');
+  const x = gx(Math.max(-GAUGE, Math.min(GAUGE, 100 * (mid(3) - OPEN[R.s])))).toFixed(1), y = (GT + 4 + (now - mic.t0) / LONG * (GB - GT - 8)).toFixed(1); mic.line.push(`${x},${y}`); live.setAttribute('points', mic.line.join(' ')); tip.setAttribute('cx', x); tip.setAttribute('cy', y);
+  if(mic.to == null){ mic.nx = gx(c); for(const e of [tip, arrow]) e.style.display = ''; } mic.to = gx(c);
+  if(other){ mic.s = R.s; mic.shown = mic.next = null; say.textContent = ''; gauge.classList.remove('ok'); tnote.textContent = noteName(OPEN[R.s]); tstring.textContent = `string ${R.s}`; twant.textContent = `target ${hertz(OPEN[R.s]).toFixed(1)} Hz`; }
+  if(mic.shown == null || Math.abs(R.cents - mic.shown) > .8){                                                 // the number moves only when the pitch has
+    const n = mic.shown = Math.round(R.cents), k = turnFor(n), t = k === 'far' ? T.far(R.s, R.heard) : T[k]; tcents.textContent = `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n)} ${Math.abs(n) === 1 ? 'cent' : 'cents'}`; theard.textContent = `heard ${hertz(OPEN[R.s] + R.cents / 100).toFixed(1)} Hz`; if(t === say.textContent) mic.next = null; else if(!mic.next || mic.next[1] !== t){ mic.next = [k, t]; mic.since = now; }
+  }
+  hot([R.s]);
 }
-micB.addEventListener('click', () => micB.getAttribute('aria-pressed') === 'true' ? micOff() : micOn());
-for(const s of [0, ...ORDER]){ const b = button(s ? `${s}` : 'Any', () => { want = s; which.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s === s)); if(mic){ mic.last = []; hear0(); } }); b.dataset.s = s; b.setAttribute('aria-label', s ? `String ${s}, ${STRING[s]}` : 'Any string'); b.setAttribute('aria-pressed', !s); which.append(b); }
+micB.addEventListener('click', () => micB.getAttribute('aria-pressed') === 'true' ? micOff() : micOn()); micFace(false);
+for(const s of [0, ...ORDER]){ const b = button(s ? `${s}` : 'Any', () => { want = s; which.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s === s)); if(mic) blank(); }); b.dataset.s = s; b.setAttribute('aria-label', s ? `String ${s}, ${STRING[s]}` : 'Any string'); b.setAttribute('aria-pressed', !s); which.append(b); }
 document.addEventListener('visibilitychange', () => { if(document.hidden){ stop(); drop(); micOff(); closeCtx(); } });
 
 /* ---------- first steps, and the link ---------- */
-const PATH = [
-  ['?l=tune', 'Tune up', 'Learn the strings by number while you’re there.'],
-  ['?l=strum&p=four&c=G&t=60', 'Strum with no left hand', 'Open strings are already a G chord. Count to four and keep it even.'],
-  ['?l=chords&c=D7', 'Meet D7', 'Two fingers. Hear how it leans back toward G.'],
-  ['?l=strum&p=one&x=G-D7&t=60', 'Change between G and D7', 'One strum a bar, then three beats to move your fingers.'],
-  ['?l=songs&s=lou&p=four&t=80', 'Play Skip to My Lou', 'Just those two chords. Sing it, and the tune tells you when to move.'],
-  ['?l=strum&p=one&x=G-C&t=60', 'Add C', 'Three fingers, so give this one a few days.'],
-  ['?l=songs&s=saints&p=four&t=100', 'Play When the Saints', 'All three chords. That’s enough for hundreds of songs.'],
-];
-for(const [q, b, s] of PATH){ const li = el('li'), a = el('a', '', `<b>${b}</b><span>${s}</span><i aria-hidden="true">›</i>`); a.href = q; a.addEventListener('click', e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); lesson(readLink(q)); scrollTo(0, 0); }); li.append(a); $('path').append(li); }
+for(const [q, b, s] of W.path){ const li = el('li'), a = el('a', '', `<b>${b}</b><span>${s}</span><i aria-hidden="true">›</i>`); a.href = q; a.addEventListener('click', e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); lesson(readLink(q)); scrollTo(0, 0); }); li.append(a); $('path').append(li); }
 let gone = 0; function toast(t){ $('toast').textContent = t; clearTimeout(gone); gone = setTimeout(() => { $('toast').textContent = ''; }, 3500); }
 $('share').addEventListener('click', async () => {
   const url = location.href, title = 'Banjo lab';
   if(navigator.share){ try{ await navigator.share({ title, url }); return; }catch(e){ if(e.name === 'AbortError') return; } }
-  try{ await navigator.clipboard.writeText(url); toast('Link copied. It opens this exact lesson.'); }catch(e){ toast(url); }
+  try{ await navigator.clipboard.writeText(url); toast(W.copied); }catch(e){ toast(url); }
 });
 goFace(); lesson({ t:st.t });
 </script>
