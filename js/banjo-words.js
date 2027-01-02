@@ -78,6 +78,7 @@ export const WORDS = {
   },
   parts: { tune:'Melody', banjo:'Banjo' }, yours: on => on ? 'Turn the banjo part off to play it yourself.' : 'The banjo part is off. You play it.',
   bpm: 'beats per minute',
+  stand: { open:'Music stand view', go:'Start', stop:'Stop', close:'Close', then:'then', when: bars => bars > 1 ? `in ${bars} bars` : bars ? 'next bar' : 'on beat 3' },
 
   // ---- first steps, in order: the address of each, its name, and why ----
   path: [
@@ -156,6 +157,7 @@ export const FOLK = {
   },
   parts: { tune:'Tune', banjo:'Banjo' }, yours: on => on ? 'Turn the banjo off when you’re ready to be the banjo.' : 'The banjo is yours.',
   bpm: 'beats a minute',
+  stand: { open:'Prop it on the music stand', go:'Start', stop:'Stop', close:'Close', then:'then', when: bars => bars > 1 ? `in ${bars} bars` : bars ? 'next bar' : 'on 3' },
   path: [
     ['?l=tune', 'Tune up', 'Learn the strings by number while you’re there.'],
     ['?l=strum&p=four&c=G&t=60', 'Strum with no left hand', 'Open strings are already a G chord. Count to four and keep it even.'],
